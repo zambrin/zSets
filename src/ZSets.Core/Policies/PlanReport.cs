@@ -53,7 +53,7 @@ public static class PlanReport
 
         foreach (var group in byProcess)
         {
-            var what = string.Join(" · ", group.Select(Action));
+            var what = string.Join(" · ", group.Select(Describe));
             sb.AppendLine(Inv, $"  {group.Key.Name,-32} {group.Key.Id,7}  {what}");
         }
 
@@ -120,7 +120,10 @@ public static class PlanReport
     private static string Fmt(int value, bool hex) =>
         hex ? "0x" + value.ToString("X", Inv) : value.ToString(Inv);
 
-    private static string Action(PolicyAction action) => action switch
+    /// <summary>Describes one action in a few words.</summary>
+    /// <param name="action">The action.</param>
+    /// <returns>Short text.</returns>
+    public static string Describe(PolicyAction action) => action switch
     {
         SetDefaultCpuSetsAction a => string.Create(Inv, $"CPU Set → {a.Side.ToString().ToUpperInvariant()} ({a.CpuSetIds.Count})"),
         SetEcoQoSAction => "EcoQoS",

@@ -17,6 +17,10 @@ internal static class Program
                                                    Show the CPU topology as Windows reports it
           zsets profiles                           List the profiles shipped with zSets
           zsets plan <profile> [--from <file>]     Show what a profile would do on this machine (dry run)
+          zsets apply <profile> [options]          Apply a profile; hold it until Enter/Ctrl+C, then restore
+          zsets restore                            Undo every recorded zSets change
+          zsets status                             Show whether a profile is applied and what would be undone
+          zsets diag [--out <file>]                Write a diagnostics zip (topology, logs, journal, process names)
           zsets --version                          Show the version and commit
           zsets --help                             Show this help
 
@@ -29,8 +33,18 @@ internal static class Program
           <profile>      A shipped profile name (see zsets profiles) or a path to a profile .json file
           --from <file>  Plan against a saved topology snapshot instead of this machine's CPU
 
-        zsets topology, profiles and plan only read information. They change nothing on the system and open no
-        process handle.
+        Options for apply:
+          <profile> | --profile <profile>
+                         A shipped profile name or a path to a profile .json file
+          --dry-run      Print the plan and change nothing (same as zsets plan)
+          --detach       Apply once and exit; the changes stay until zsets restore
+          --duration <s> Hold for <s> seconds, then restore (for scripted benchmark runs)
+          --interval <s> How often to look for new processes while holding (default 2)
+
+        zsets topology, profiles, plan, status and diag only read information: they change nothing and open no
+        process handle. zsets apply records every change, with the value it replaced, in an undo journal before making
+        it; zsets restore (or stopping zsets apply) puts the old values back. The game only ever gets a CPU Set.
+        State, journal and logs: %LOCALAPPDATA%\zSets (or ZSETS_HOME).
         """;
 
     private static int Main(string[] args)
@@ -45,10 +59,14 @@ internal static class Program
                 ["topology", .. var rest] => Topology(rest),
                 ["profiles"] => Profiles(),
                 ["plan", .. var rest] => Plan(rest),
+                ["apply", .. var rest] => ApplyCommand.Run(rest),
+                ["restore", .. var rest] => RestoreCommand.Restore(rest),
+                ["status", .. var rest] => RestoreCommand.Status(rest),
+                ["diag", .. var rest] => DiagCommand.Run(rest),
                 _ => Fail($"Unknown command: {string.Join(' ', args)}"),
             };
         }
-        catch (Exception ex) when (ex is TopologyException or PolicyException or System.ComponentModel.Win32Exception or IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is TopologyException or PolicyException or ZSets.Core.Applying.JournalException or System.ComponentModel.Win32Exception or IOException or UnauthorizedAccessException)
         {
             Console.Error.WriteLine($"error: {ex.Message}");
             return 1;
@@ -134,10 +152,7 @@ internal static class Program
             return Fail("plan needs a profile name or file. See: zsets profiles");
         }
 
-        var profile = File.Exists(profileArg)
-            ? ProfileJson.Deserialize(File.ReadAllText(profileArg))
-            : BuiltInProfiles.Find(profileArg)
-                ?? throw new PolicyException($"No profile file or shipped profile named '{profileArg}'. See: zsets profiles");
+        var profile = LoadProfile(profileArg);
 
         var snapshot = fromFile is null
             ? TopologyReader.Capture()
@@ -148,14 +163,30 @@ internal static class Program
         Console.WriteLine($"CPU         {topology.ProcessorName}");
         Console.Write(PlanReport.Format(plan));
         Console.WriteLine();
-        Console.WriteLine("Dry run: nothing was changed. Applying plans comes with zsets apply (milestone 5).");
+        Console.WriteLine("Dry run: nothing was changed. To apply it: zsets apply " + profileArg);
         return 0;
+    }
+
+    /// <summary>Loads a profile from a file path or by shipped name.</summary>
+    /// <param name="profileArg">Path or name.</param>
+    /// <returns>The validated profile.</returns>
+    internal static Profile LoadProfile(string profileArg) =>
+        File.Exists(profileArg)
+            ? ProfileJson.Deserialize(File.ReadAllText(profileArg))
+            : BuiltInProfiles.Find(profileArg)
+                ?? throw new PolicyException($"No profile file or shipped profile named '{profileArg}'. See: zsets profiles");
+
+    /// <summary>The version line: <c>zsets 0.1.0-alpha.0.12+sha</c>.</summary>
+    /// <returns>Text.</returns>
+    internal static string VersionText()
+    {
+        var info = typeof(Program).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+        return $"zsets {info ?? "unknown"}";
     }
 
     private static int Version()
     {
-        var info = typeof(Program).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
-        Console.WriteLine($"zsets {info ?? "unknown"}");
+        Console.WriteLine(VersionText());
         return 0;
     }
 
@@ -165,7 +196,7 @@ internal static class Program
         return 0;
     }
 
-    private static int Fail(string message)
+    internal static int Fail(string message)
     {
         Console.Error.WriteLine($"error: {message}");
         Console.Error.WriteLine();

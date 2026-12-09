@@ -7,8 +7,9 @@ multi-CCD AMD Ryzen CPUs later, using the documented **CPU Sets** API instead of
 noise out of the game's way.
 
 > [!IMPORTANT]
-> zSets is early work. Today it only **reads**: your CPU topology (`zsets topology`) and what a policy would do
-> (`zsets plan`, a dry run). Nothing in this version changes your system.
+> zSets is early work. `zsets apply` makes real, reversible changes: it records each one in an undo journal before
+> making it and puts everything back when you stop it (`zsets restore` does the same after a crash). Every other
+> command only reads.
 
 ## Why
 
@@ -43,7 +44,13 @@ The full set of rules is in [SECURITY.md](SECURITY.md) and [ADR-0005](docs/adr/0
    .\zsets.exe topology --from topology.json  # shows a saved snapshot
    .\zsets.exe profiles                       # profiles shipped with zSets
    .\zsets.exe plan cs2-inverse-game          # what that profile would do here (dry run)
+   .\zsets.exe apply cs2-inverse              # apply it; Enter or Ctrl+C restores everything
+   .\zsets.exe status                         # is anything applied?
+   .\zsets.exe restore                        # undo whatever the journal still holds
+   .\zsets.exe diag                           # zip with topology, logs and journal for a bug report
    ```
+
+   How applying works, what changes and how it is undone: [docs/applying.md](docs/applying.md).
 
 On an Intel Core i7-14700K the core map matches Sysinternals Coreinfo line by line:
 
@@ -59,9 +66,9 @@ On an Intel Core i7-14700K the core map matches Sysinternals Coreinfo line by li
 | --- | --- | --- |
 | 1 · Foundation | Solution, CI, docs, `zsets topology` | Done |
 | 2 · Lab | Baselines with PresentMon (CS2 benchmark map, Battlefield 6), open hypotheses | Planned |
-| 3 · Policy engine | Profiles and the pure policy engine (Game, Inverse, Inverse + Game), `zsets plan` | In progress |
+| 3 · Policy engine | Profiles and the pure policy engine (Game, Inverse, Inverse + Game), `zsets plan` | Done |
 | 4 · Power | Session power plan with backup and guaranteed restore | Planned |
-| 5 · Applier and CLI | `zsets apply / restore / diag`, undo journal, `--dry-run` | Planned |
+| 5 · Applier and CLI | `zsets apply / restore / status / diag`, undo journal, `--dry-run` | In progress |
 | 6 · Service and detection | Windows service, ETW process detection | Planned |
 | 7 · Tray app | WinUI 3 app: live status, profile editor, topology view | Planned |
 | 8 · Distribution | Code signing, installer, releases, anti-cheat matrix | Planned |
@@ -72,9 +79,10 @@ The dependency graph is in [docs/roadmap.md](docs/roadmap.md).
 
 - [Architecture](docs/architecture.md), with diagrams
 - [Policies and profiles](docs/policies.md)
+- [Applying profiles](docs/applying.md): commands, undo journal, restore
 - [Architecture decision records](docs/adr/README.md)
 - [Research notes and lab results](docs/research/README.md)
-- [Runbooks](docs/runbooks/README.md): baseline measurement, testing a PR build, resetting the system
+- [Runbooks](docs/runbooks/README.md): baseline measurement, applying a profile, testing a PR build, resetting the system
 - [Glossary](docs/glossary.md)
 - [Contributing](CONTRIBUTING.md)
 

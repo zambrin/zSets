@@ -74,6 +74,13 @@ jobs:
           & $exe profiles;                                     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           # The runner's CPU is not hybrid, so plan against the real i7-14700K fixture.
           & $exe plan cs2-inverse-game --from tests/ZSets.Core.Tests/Fixtures/i7-14700K.json; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # Applying needs a hybrid CPU, so only the read-only and empty-journal paths run here.
+          $env:ZSETS_HOME = Join-Path $env:RUNNER_TEMP "zsets-home"
+          & $exe apply cs2-game --dry-run --from tests/ZSets.Core.Tests/Fixtures/i7-14700K.json; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $exe status;                                       if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $exe restore;                                      if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $exe diag --out diag.zip;                          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not (Test-Path diag.zip)) { Write-Error "diag.zip missing"; exit 1 }
           "{0:N1} MB" -f ((Get-Item $exe).Length / 1MB)
 
       - name: Short commit id

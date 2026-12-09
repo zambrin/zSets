@@ -17,3 +17,4 @@ New ADRs start from [template.md](template.md) and land in the same pull request
 | [0010](0010-cs2-benchmark-map-as-lab-game.md) | Use CS2 on the community benchmark map as the lab game | Accepted |
 | [0011](0011-pure-policy-engine-and-profile-format.md) | Plan policies with a pure engine from JSON profiles | Accepted |
 | [0012](0012-never-touch-list-and-session-scope.md) | Protect a built-in never-touch list and keep Inverse to the game's session | Accepted |
+| [0013](0013-write-ahead-undo-journal-and-hold-mode.md) | Apply through a write-ahead undo journal and hold by default | Accepted |
