@@ -131,6 +131,7 @@ public static class PlanReport
     private static string Reason(SkipReason reason) => reason switch
     {
         SkipReason.Kernel => "kernel (PID 0/4)",
+        SkipReason.Game => "game (Inverse: not opened)",
         SkipReason.NeverTouch => "never-touch (built-in)",
         SkipReason.ProfileNeverTouch => "never-touch (profile)",
         SkipReason.OtherSession => "other session (services)",

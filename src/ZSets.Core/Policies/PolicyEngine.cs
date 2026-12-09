@@ -66,6 +66,10 @@ public static class PolicyEngine
                     // Only the CPU Set: no priority, no EcoQoS, nothing else on the game (ADR-0005).
                     gameActions.Add(new SetDefaultCpuSetsAction(process, PlanSide.Game, game.CpuSetIds));
                 }
+                else
+                {
+                    skipped.Add(new SkippedProcess(process, SkipReason.Game, "Inverse policy never opens the game"));
+                }
 
                 continue;
             }

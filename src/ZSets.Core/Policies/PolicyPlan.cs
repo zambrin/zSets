@@ -33,6 +33,8 @@ public enum SkipReason
 {
     /// <summary>Process ID 0 or 4 (Idle, System).</summary>
     Kernel,
+    /// <summary>The game itself, under the Inverse policy, which never opens the game.</summary>
+    Game,
     /// <summary>On the built-in never-touch list.</summary>
     NeverTouch,
     /// <summary>On the profile's own never-touch list.</summary>

@@ -33,7 +33,21 @@ public sealed class PolicyEngineTests
 
         Assert.Empty(ActionsOn(plan, Cs2));
         Assert.Equal([Cs2], plan.GameProcesses);
+        Assert.Contains(plan.Skipped, s => s.Process == Cs2 && s.Reason == SkipReason.Game);
         Assert.False(plan.SteersGame);
+    }
+
+    [Theory]
+    [InlineData(PolicyKind.Inverse)]
+    [InlineData(PolicyKind.InverseAndGame)]
+    public void Background_policies_account_for_every_process(PolicyKind policy)
+    {
+        // The Game policy ignores background processes, so only these two must list each process once.
+        var plan = Plan(Profile(policy));
+        var acted = plan.Actions.Select(a => a.Process).Distinct().ToList();
+
+        Assert.Equal(Desktop().Count, acted.Count + plan.Skipped.Count);
+        Assert.Empty(acted.Intersect(plan.Skipped.Select(s => s.Process)));
     }
 
     [Fact]

@@ -43,7 +43,7 @@ flowchart TB
     NP -- no --> GQ{Game executable?}
     GQ -- yes --> GS{Policy steers game?}
     GS -- yes --> GA["CPU Set → game cores<br/>(nothing else)"]
-    GS -- no --> GN[Leave alone]
+    GS -- no --> GN["Skip: game<br/>(Inverse never opens it)"]
     GQ -- no --> BQ{Policy steers background?}
     BQ -- no --> BN[Leave alone]
     BQ -- yes --> SE{"Same session as the game,<br/>or includeServices?"}
@@ -146,7 +146,7 @@ Built in, cannot be shortened by a profile ([ADR-0012](adr/0012-never-touch-list
 | Category | Processes |
 | --- | --- |
 | Windows core | `System`, `Idle`, `Secure System`, `Registry`, `Memory Compression`, `smss`, `csrss`, `wininit`, `winlogon`, `services`, `lsass`, `LsaIso`, `svchost`, `fontdrvhost`, `MsMpEng` |
-| Audio, compositor, input | `audiodg`, `dwm`, `ctfmon`, `TextInputHost`, `GameInput*`, `nvsphelper64`, `NVIDIA Overlay` |
+| Audio, compositor, input | `audiodg`, `dwm`, `ctfmon`, `TextInputHost`, `GameInput*`, `nvsphelper64`, `NVIDIA Overlay`, `gameoverlayui*` (Steam overlay), `XboxGameBar*`, `GameBar*` |
 | Drivers and peripherals | `WUDFHost`, `NVDisplay.Container`, `atiesrxx`, `atieclxx`, `RtkAudUService64`, `lghub*`, `Razer*`, `Rz*`, `FanControl`, `iCUE*`, `Corsair*`, `SteelSeries*` |
 | Anti-cheat | `EasyAntiCheat*`, `BEService*`, `EAAntiCheat*`, `vgc`, `vgtray`, `FACEIT*` |
 | Measurement | `PresentMon*` |

@@ -56,6 +56,9 @@ public static class NeverTouchList
         new("GameInput*", NeverTouchCategory.AudioVideoInput), // GameInput service: controller and keyboard input for games
         new("nvsphelper64", NeverTouchCategory.AudioVideoInput), // NVIDIA overlay/capture helper (FPS overlay, Reflex analyzer)
         new("NVIDIA Overlay", NeverTouchCategory.AudioVideoInput),
+        new("gameoverlayui*", NeverTouchCategory.AudioVideoInput), // Steam overlay, draws inside the game
+        new("XboxGameBar*", NeverTouchCategory.AudioVideoInput), // Game Bar overlay and widgets
+        new("GameBar*", NeverTouchCategory.AudioVideoInput),
 
         // Driver hosts and peripheral software.
         new("WUDFHost", NeverTouchCategory.DriversAndPeripherals),
