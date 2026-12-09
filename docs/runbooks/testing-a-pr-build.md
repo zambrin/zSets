@@ -7,7 +7,8 @@ Every pull request builds `zsets.exe` on GitHub Actions. To try it on the lab ma
 3. Unzip into `C:\zsets-lab\builds\<commit>\`. Windows SmartScreen may warn because the exe is not signed yet
    (code signing comes in milestone 8): choose *More info → Run anyway* only for builds from this repository.
 4. Run the command the pull request asks for, in a normal PowerShell unless the PR says admin is needed.
-5. Check the version matches the PR commit: `.\zsets.exe --version` ends with `+<commit>`.
+5. Check the build: `.\zsets.exe --version` prints the version and a commit hash. On pull request builds that hash is
+   GitHub's temporary merge commit, so it differs from the `<commit>` in the artifact name; that is expected.
 6. Send the output (or the files the PR asks for) back in the pull request or chat.
 
 ## Milestone 1 check
