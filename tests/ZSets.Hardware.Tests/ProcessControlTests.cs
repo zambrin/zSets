@@ -74,10 +74,13 @@ public sealed class ProcessControlTests : IDisposable
         Assert.True(_control.SetPowerThrottling(key, throttling.Value).IsOk);
         Assert.Equal(throttling.Value, _control.GetPowerThrottling(key).Value);
 
-        Assert.Equal(PriorityClass.Normal, _control.GetPriorityClass(key).Value);
-        Assert.True(_control.SetPriorityClass(key, PriorityClass.BelowNormal).IsOk);
-        Assert.Equal(PriorityClass.BelowNormal, _control.GetPriorityClass(key).Value);
-        Assert.True(_control.SetPriorityClass(key, PriorityClass.Normal).IsOk);
+        // The child inherits the test host's class (BelowNormal on GitHub runners), so start from whatever it is.
+        var priority = _control.GetPriorityClass(key);
+        Assert.True(priority.IsOk, $"GetPriorityClass: {priority.Status} {priority.ErrorCode}");
+        Assert.True(_control.SetPriorityClass(key, PriorityClass.Idle).IsOk);
+        Assert.Equal(PriorityClass.Idle, _control.GetPriorityClass(key).Value);
+        Assert.True(_control.SetPriorityClass(key, priority.Value).IsOk);
+        Assert.Equal(priority.Value, _control.GetPriorityClass(key).Value);
     }
 
     [Fact]
