@@ -3,8 +3,8 @@
 Every pull request builds `zsets.exe` on GitHub Actions.
 
 On the lab machine builds live in `C:\zsets-lab\builds\<UTC timestamp>_<commit>\`, for example
-`builds\2026-12-09_1805Z_848206a\zsets.exe`. The agent downloads the artifact and puts it there; the steps below are
-for doing it by hand.
+`builds\2026-12-09_1756Z_e3cda7a\zsets.exe`. The agent publishes the same commit with the same settings as CI and copies
+it there with a `SHA256.txt`; the steps below are for doing it by hand.
 
 1. Open the pull request → **Checks** → **ci** → the run's **Summary** page.
 2. Under **Artifacts**, download `zsets-<commit>`. It is a zip with `zsets.exe` inside.
