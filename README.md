@@ -1,5 +1,90 @@
 # zSets
 
-CPU Sets policies for games on hybrid (P/E-core) and multi-CCD CPUs, for Windows 11.
+[![ci](https://github.com/zambrin/zSets/actions/workflows/ci.yml/badge.svg)](https://github.com/zambrin/zSets/actions/workflows/ci.yml)
 
-> Work in progress. The project foundation lands through its first pull request.
+**zSets** keeps games on the right CPU cores on Windows 11. It targets hybrid CPUs (Intel P-cores and E-cores) first and
+multi-CCD AMD Ryzen CPUs later, using the documented **CPU Sets** API instead of hard affinity, and it moves background
+noise out of the game's way.
+
+> [!IMPORTANT]
+> zSets is early work. Today it only **reads** your CPU topology (`zsets topology`). Nothing in this version changes your
+> system.
+
+## Why
+
+Windows' scheduler and Intel Thread Director do a good job most of the time, but games still lose frames when background
+apps (launchers, browsers, RGB and peripheral software) land on the same cores as the game's main and render threads.
+zSets applies a small, reversible policy for the length of a game session:
+
+| Policy | What it does |
+| --- | --- |
+| **Game** | Gives the game process a default CPU Set (for example, all P-cores) |
+| **Inverse** | Moves known background processes to E-cores with EcoQoS and lower priority. Never touches the game |
+| **Inverse + Game** | Both, with no overlap between the two sets |
+
+See [ADR-0004](docs/adr/0004-three-policies-game-inverse-combined.md) for details.
+
+## Not a cheat
+
+zSets is built to stay far away from anything an anti-cheat looks for. It never reads or writes another process's
+memory, never injects code, never loads a driver and never enables `SeDebugPrivilege`. It only uses public Win32 APIs
+that Task Manager and Windows itself use, and every change is undone when the game exits.
+The full set of rules is in [SECURITY.md](SECURITY.md) and [ADR-0005](docs/adr/0005-non-invasive-by-design.md).
+
+## Quick start
+
+1. Open the latest green run of the [ci workflow](https://github.com/zambrin/zSets/actions/workflows/ci.yml) and download
+   the `zsets-<commit>` artifact.
+2. Unzip it and run, in a normal (non-admin) terminal:
+
+   ```powershell
+   .\zsets.exe topology
+   .\zsets.exe topology --out topology.json   # also saves the raw snapshot
+   .\zsets.exe topology --from topology.json  # shows a saved snapshot
+   ```
+
+On an Intel Core i7-14700K the core map matches Sysinternals Coreinfo line by line:
+
+```text
+**--------------------------  Physical Processor 0    [P-CORE] (Hyperthreaded)
+...
+----------------*-----------  Physical Processor 8    [E-CORE]
+```
+
+## Status and roadmap
+
+| Milestone | Scope | State |
+| --- | --- | --- |
+| 1 · Foundation | Solution, CI, docs, `zsets topology` | In progress |
+| 2 · Lab | Baselines with PresentMon (CS2 benchmark map, Battlefield 6), open hypotheses | Planned |
+| 3 · Policy engine | Profiles and the pure policy engine (Game, Inverse, Inverse + Game) | Planned |
+| 4 · Power | Session power plan with backup and guaranteed restore | Planned |
+| 5 · Applier and CLI | `zsets apply / restore / diag`, undo journal, `--dry-run` | Planned |
+| 6 · Service and detection | Windows service, ETW process detection | Planned |
+| 7 · Tray app | WinUI 3 app: live status, profile editor, topology view | Planned |
+| 8 · Distribution | Code signing, installer, releases, anti-cheat matrix | Planned |
+
+The dependency graph is in [docs/roadmap.md](docs/roadmap.md).
+
+## Documentation
+
+- [Architecture](docs/architecture.md), with diagrams
+- [Architecture decision records](docs/adr/README.md)
+- [Research notes and lab results](docs/research/README.md)
+- [Runbooks](docs/runbooks/README.md): baseline measurement, testing a PR build, resetting the system
+- [Glossary](docs/glossary.md)
+- [Contributing](CONTRIBUTING.md)
+
+## Building from source
+
+Requirements: .NET 10 SDK. Windows is needed to run; Core and its tests also build and run on Linux and macOS.
+
+```bash
+dotnet build
+dotnet test
+dotnet publish src/ZSets.Cli -c Release -r win-x64   # self-contained, trimmed single-file zsets.exe
+```
+
+## License
+
+[MIT](LICENSE).

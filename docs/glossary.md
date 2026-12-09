@@ -1,0 +1,26 @@
+# Glossary
+
+| Term | Meaning |
+| --- | --- |
+| **Logical processor (LP)** | A hardware thread the scheduler can run code on. A P-core with Hyper-Threading has two. |
+| **Physical core** | One execution core. Coreinfo calls it "Physical Processor". |
+| **P-core / E-core** | Intel hybrid Performance and Efficient cores. Windows tells them apart by `EfficiencyClass`. |
+| **EfficiencyClass** | Number Windows reports per CPU Set. Higher means faster and less efficient. |
+| **SMT / Hyper-Threading / HT** | Two logical processors sharing one physical core. Their pair is called *siblings*. |
+| **L2 cluster** | Cores sharing one L2 cache. On Raptor Lake, four E-cores share 4 MB of L2. |
+| **CCD** | Core Complex Die on AMD Ryzen. Each CCD has its own L3; crossing CCDs costs latency. |
+| **LLC** | Last-level cache (L3). `LastLevelCacheIndex` groups cores by LLC. |
+| **CPU Set** | Windows abstraction (since Windows 10) for a logical processor that processes and threads can be steered to. Soft: the OS can still run the thread elsewhere if it must. |
+| **CPU Set ID** | The number passed to `SetProcessDefaultCpuSets`. Not the same as the logical processor index (`0x100` + index on current Windows). |
+| **Affinity** | Hard restriction of a process or thread to a mask of logical processors. zSets avoids it ([ADR-0003](adr/0003-cpu-sets-over-affinity.md)). |
+| **Parked** | A core the power manager has put to sleep. Shown in `zsets topology` as `Parked`. |
+| **EcoQoS** | Power throttling mode for a process (`ProcessPowerThrottling`). Windows prefers E-cores and low clocks for it. |
+| **Thread Director** | Intel hardware feedback that tells Windows which threads benefit from P-cores. |
+| **Game / Inverse / Inverse + Game** | zSets policies: steer the game, steer the background away, or both ([ADR-0004](adr/0004-three-policies-game-inverse-combined.md)). |
+| **Undo journal** | File where zSets records every change and the previous value before applying it. |
+| **Baseline** | Performance measured with zSets off, used to judge every policy. |
+| **1% low** | Average FPS of the slowest 1% of frames. |
+| **p99 frame time** | Frame time below which 99% of frames fall. |
+| **PresentMon** | Intel's open-source tool that records per-frame timing through ETW. |
+| **ETW** | Event Tracing for Windows. zSets uses it to see processes start and stop without polling. |
+| **VBS / HVCI** | Virtualization-based security / Memory Integrity. When on, Windows runs on a hypervisor (Coreinfo shows `HYPERVISOR *`). |
