@@ -13,8 +13,8 @@ ADR-0004 asked for a never-touch list; the question is how strong it is.
 ## Decision
 
 - `NeverTouchList.BuiltIn` in `ZSets.Core` lists protected processes by category: Windows core (`csrss`, `lsass`,
-  `svchost`, ...), audio/compositor/input (`audiodg`, `dwm`, `ctfmon`, `TextInputHost`), driver hosts and peripheral
-  software (`WUDFHost`, NVIDIA/AMD display containers, Realtek audio, Logitech, Razer, Corsair, SteelSeries), anti-cheat
+  `svchost`, ...), audio/compositor/input (`audiodg`, `dwm`, `ctfmon`, `TextInputHost`, GameInput, NVIDIA overlay), driver hosts and peripheral
+  software (`WUDFHost`, NVIDIA/AMD display containers, Realtek audio, Logitech, Razer, Corsair, SteelSeries, FanControl), anti-cheat
   (EasyAntiCheat, BattlEye, EA Javelin, Vanguard, FACEIT), measurement (`PresentMon`) and zSets itself.
 - **Profiles can add names but never remove one.** The list wins over every other rule, including a background list
   that names a protected process. A game executable on the list is a profile error.

@@ -146,8 +146,8 @@ Built in, cannot be shortened by a profile ([ADR-0012](adr/0012-never-touch-list
 | Category | Processes |
 | --- | --- |
 | Windows core | `System`, `Idle`, `Secure System`, `Registry`, `Memory Compression`, `smss`, `csrss`, `wininit`, `winlogon`, `services`, `lsass`, `LsaIso`, `svchost`, `fontdrvhost`, `MsMpEng` |
-| Audio, compositor, input | `audiodg`, `dwm`, `ctfmon`, `TextInputHost` |
-| Drivers and peripherals | `WUDFHost`, `NVDisplay.Container`, `atiesrxx`, `atieclxx`, `RtkAudUService64`, `lghub*`, `Razer*`, `iCUE*`, `Corsair*`, `SteelSeries*` |
+| Audio, compositor, input | `audiodg`, `dwm`, `ctfmon`, `TextInputHost`, `GameInput*`, `nvsphelper64`, `NVIDIA Overlay` |
+| Drivers and peripherals | `WUDFHost`, `NVDisplay.Container`, `atiesrxx`, `atieclxx`, `RtkAudUService64`, `lghub*`, `Razer*`, `Rz*`, `FanControl`, `iCUE*`, `Corsair*`, `SteelSeries*` |
 | Anti-cheat | `EasyAntiCheat*`, `BEService*`, `EAAntiCheat*`, `vgc`, `vgtray`, `FACEIT*` |
 | Measurement | `PresentMon*` |
 | zSets | `zsets*` |

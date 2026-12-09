@@ -53,6 +53,9 @@ public static class NeverTouchList
         new("dwm", NeverTouchCategory.AudioVideoInput),
         new("ctfmon", NeverTouchCategory.AudioVideoInput),
         new("TextInputHost", NeverTouchCategory.AudioVideoInput),
+        new("GameInput*", NeverTouchCategory.AudioVideoInput), // GameInput service: controller and keyboard input for games
+        new("nvsphelper64", NeverTouchCategory.AudioVideoInput), // NVIDIA overlay/capture helper (FPS overlay, Reflex analyzer)
+        new("NVIDIA Overlay", NeverTouchCategory.AudioVideoInput),
 
         // Driver hosts and peripheral software.
         new("WUDFHost", NeverTouchCategory.DriversAndPeripherals),
@@ -62,6 +65,8 @@ public static class NeverTouchList
         new("RtkAudUService64", NeverTouchCategory.DriversAndPeripherals),
         new("lghub*", NeverTouchCategory.DriversAndPeripherals),
         new("Razer*", NeverTouchCategory.DriversAndPeripherals),
+        new("Rz*", NeverTouchCategory.DriversAndPeripherals), // Razer services such as RzEngineMon
+        new("FanControl", NeverTouchCategory.DriversAndPeripherals), // fan curves must keep reacting to load
         new("iCUE*", NeverTouchCategory.DriversAndPeripherals),
         new("Corsair*", NeverTouchCategory.DriversAndPeripherals),
         new("SteelSeries*", NeverTouchCategory.DriversAndPeripherals),
