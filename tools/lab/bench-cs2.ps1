@@ -41,8 +41,12 @@ $dir = Join-Path $Root "${stamp}_cs2_$Config"
 New-Item -ItemType Directory -Force -Path $dir | Out-Null
 
 function Get-Summary([string]$csv) {
-    $frames = Import-Csv $csv | Where-Object { $_.Application -eq "cs2.exe" -and $_.MsBetweenPresents -ne "NA" } |
-        ForEach-Object { [double]$_.MsBetweenPresents } | Where-Object { $_ -gt 0 }
+    # PresentMon 2.x (--v2_metrics) writes FrameTime in ms; 1.x wrote MsBetweenPresents.
+    $rows = Import-Csv $csv | Where-Object { $_.Application -eq "cs2.exe" }
+    $column = if ($rows -and $rows[0].PSObject.Properties.Name -contains "FrameTime") { "FrameTime" } else { "MsBetweenPresents" }
+    $frames = $rows | Where-Object { $_.$column -and $_.$column -ne "NA" } |
+        ForEach-Object { [double]::Parse($_.$column, [Globalization.CultureInfo]::InvariantCulture) } |
+        Where-Object { $_ -gt 0 }
     if (-not $frames) { return $null }
     $sorted = $frames | Sort-Object
     $count = $sorted.Count
@@ -76,7 +80,7 @@ $os = Get-CimInstance Win32_OperatingSystem
     "windows:       $($os.Caption) $($os.Version) build $($os.BuildNumber)"
     "power plan:    $((powercfg /getactivescheme) -join ' ')"
     "VBS:           $vbs"
-    "PresentMon:    $((Get-Item $PresentMon).VersionInfo.ProductVersion)"
+    "PresentMon:    $(@((Get-Item $PresentMon).VersionInfo.ProductVersion, "sha256 $((Get-FileHash $PresentMon).Hash.Substring(0, 12))" | Where-Object { $_ })[0])"
     "map version:   (fill in the Workshop 'Updated' date)"
     "settings:      (fill in resolution, preset, Reflex, fps_max)"
 ) | Set-Content -Encoding utf8 (Join-Path $dir "conditions.txt")

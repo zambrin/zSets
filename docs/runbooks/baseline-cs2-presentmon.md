@@ -61,13 +61,19 @@ graphs; use it as a viewer, not for the runs that go into results.
 Zip `C:\zsets-lab\bench\` and send it in the chat, together with the fixed conditions above. The lab milestone turns
 the CSVs into:
 
-| Metric | From |
+| Metric | From (PresentMon 2.x `--v2_metrics` columns) |
 | --- | --- |
-| Average FPS | `1000 / mean(MsBetweenPresents)` |
-| 1% low FPS | Average FPS of the slowest 1% of frames |
-| p99 frame time | 99th percentile of `MsBetweenPresents` |
-| CPU-bound share | Share of frames where `MsCPUBusy` is close to the frame time |
+| Average FPS | `1000 / mean(FrameTime)` |
+| 1% low FPS | `1000 / mean` of the slowest 1% of `FrameTime` |
+| p99 frame time | 99th percentile of `FrameTime` |
+| CPU vs GPU limit | `CPUBusy` against `GPUBusy` per frame |
 | Run-to-run noise | Spread between the runs; a policy must beat it to count |
+
+Note: the map's own "P1" in the console covers the whole map and is computed differently, so it does not match
+PresentMon's 1% low over the 60-second window. Compare like with like.
+
+**Use VSync off (NVIDIA Control Panel "Use the 3D application setting", in-game VSync off) for zSets measurements.**
+With G-Sync + VSync on, the frame rate is held under the monitor's refresh rate, so CPU-side gains do not show.
 
 ## Optional: CPU trace
 
