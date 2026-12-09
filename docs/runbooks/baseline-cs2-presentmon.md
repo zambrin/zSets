@@ -7,7 +7,7 @@ system.
 
 1. **PresentMon (console).** Download the newest `PresentMon-2.x.y-x64.exe` from
    [GameTechDev/PresentMon releases](https://github.com/GameTechDev/PresentMon/releases) and save it as
-   `C:\zsets-lab\tools\PresentMon.exe`. (CapFrameX is optional; it uses PresentMon underneath.)
+   `C:\zsets-lab\tools\PresentMon.exe`. Copy `tools/lab/bench-cs2.ps1` next to it.
 2. **Benchmark map.** In Steam, open the CS2 Workshop, search for **"CS2 FPS BENCHMARK"** by *Angel*, and subscribe.
    Write down the map's "Updated" date: it goes in every result.
 3. **CS2 launch options** (Steam → CS2 → Properties): `-console`. This opens the developer console where the map prints
@@ -28,21 +28,33 @@ Keep these identical for every run of every configuration:
 
 ## Each run
 
-Do **3 runs** (5 is better). For each run `N`:
+The script `tools/lab/bench-cs2.ps1` does the PresentMon part and names everything consistently. On the lab machine it
+is at `C:\zsets-lab\tools\bench-cs2.ps1`. In an **admin** PowerShell:
 
-1. In CS2: Play → Workshop Maps → **CS2 FPS BENCHMARK** → Go.
-2. As soon as the map loads, in an **admin** PowerShell:
+```powershell
+Set-ExecutionPolicy -Scope Process Bypass
+C:\zsets-lab\tools\bench-cs2.ps1 -Config stock -Runs 3
+```
 
-   ```powershell
-   C:\zsets-lab\tools\PresentMon.exe --process_name cs2.exe `
-     --output_file C:\zsets-lab\bench\cs2-stock-runN.csv `
-     --delay 5 --timed 60 --terminate_after_timed --v2_metrics --no_console_stats
-   ```
+For each run it asks you to start the map, waits `-Delay` seconds (5), records `-Seconds` seconds (60) of `cs2.exe`
+frames, asks you to paste the map's console result, and prints average FPS, 1% low and p99 frame time. Between runs,
+go back to the main menu and wait 30 seconds. Results go to `C:\zsets-lab\bench\<UTC timestamp>_cs2_<config>\`
+with `conditions.txt` (fill in the map version and video settings), `runN.csv`, `runN.txt` and `summary.csv`.
 
-   This waits 5 seconds and records 60 seconds of frames.
-3. When the map ends, open the console (`` ` `` key) and copy the result lines (average FPS and P1) into
-   `C:\zsets-lab\bench\cs2-stock-runN.txt`.
-4. Go back to the main menu, wait 30 seconds, next run.
+By hand, each run is:
+
+```powershell
+C:\zsets-lab\tools\PresentMon.exe --process_name cs2.exe `
+  --output_file C:\zsets-lab\bench\cs2-stock-runN.csv `
+  --delay 5 --timed 60 --terminate_after_timed --v2_metrics --no_console_stats
+```
+
+## Why PresentMon and not CapFrameX
+
+Both measure the same thing: CapFrameX records through PresentMon. PresentMon's console exe is the tool of record here
+because it runs from a script with fixed parameters, writes plain CSV that the analysis tool (#5) and later
+`zsets` can read, and needs no UI clicks that could vary between runs. CapFrameX is still handy to look at frame-time
+graphs; use it as a viewer, not for the runs that go into results.
 
 ## What to send
 
