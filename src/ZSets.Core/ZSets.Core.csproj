@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>ZSets.Core</RootNamespace>
+    <Description>Platform-independent zSets logic: CPU topology model, policies and profiles. No Win32 calls.</Description>
+  </PropertyGroup>
+</Project>

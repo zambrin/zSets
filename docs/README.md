@@ -1,0 +1,13 @@
+# zSets documentation
+
+| Section | What is there |
+| --- | --- |
+| [architecture.md](architecture.md) | Modules, the life of a game session, data flow and the topology model, with diagrams |
+| [roadmap.md](roadmap.md) | Milestones and how they depend on each other |
+| [adr/](adr/README.md) | Architecture decision records: one file per decision |
+| [research/](research/README.md) | Hypotheses, lab machine inventory, measurement results |
+| [runbooks/](runbooks/README.md) | Step-by-step procedures: baseline, testing a PR build, resetting the system |
+| [plans/](plans/) | Implementation plan of each milestone, written before the code |
+| [glossary.md](glossary.md) | Terms used across the project |
+
+Diagrams are written in [Mermaid](https://mermaid.js.org/), which GitHub renders in Markdown files.

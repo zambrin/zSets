@@ -1,0 +1,36 @@
+name: Bug report
+description: Something zSets did wrong, or something it left changed on the system.
+labels: ["type:bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you ran, what you expected and what you got.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: zSets version
+      description: Output of `zsets --version`.
+    validations:
+      required: true
+  - type: input
+    id: cpu
+    attributes:
+      label: CPU and Windows build
+      placeholder: Intel Core i7-14700K, Windows 11 25H2 (26200.xxxx)
+    validations:
+      required: true
+  - type: textarea
+    id: topology
+    attributes:
+      label: Topology
+      description: Output of `zsets topology` (or attach `zsets topology --out topology.json`).
+      render: text
+  - type: textarea
+    id: state
+    attributes:
+      label: Was the system left changed?
+      description: Power plan, process priorities or CPU Sets that stayed after zSets exited. `powercfg /getactivescheme` output helps.

@@ -1,0 +1,30 @@
+name: Experiment
+description: A measured test of a hypothesis (A/B run with PresentMon, ETW trace, etc.).
+labels: ["type:experiment"]
+body:
+  - type: textarea
+    id: hypothesis
+    attributes:
+      label: Hypothesis
+      description: What we believe and how it would show in the numbers.
+    validations:
+      required: true
+  - type: textarea
+    id: setup
+    attributes:
+      label: Setup
+      description: Game, scene or benchmark map, settings, configurations compared (A = stock, B = ...), runs per configuration.
+    validations:
+      required: true
+  - type: textarea
+    id: metrics
+    attributes:
+      label: Metrics and pass criteria
+      description: For example average FPS, 1% low, p99 frame time; what difference counts as a win given run-to-run noise.
+    validations:
+      required: true
+  - type: textarea
+    id: results
+    attributes:
+      label: Results
+      description: Fill in after running. Link the write-up in docs/research/.

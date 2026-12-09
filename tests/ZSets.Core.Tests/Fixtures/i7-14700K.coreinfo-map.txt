@@ -1,0 +1,20 @@
+**--------------------------  Physical Processor 0    [P-CORE] (Hyperthreaded)
+--**------------------------  Physical Processor 1    [P-CORE] (Hyperthreaded)
+----**----------------------  Physical Processor 2    [P-CORE] (Hyperthreaded)
+------**--------------------  Physical Processor 3    [P-CORE] (Hyperthreaded)
+--------**------------------  Physical Processor 4    [P-CORE] (Hyperthreaded)
+----------**----------------  Physical Processor 5    [P-CORE] (Hyperthreaded)
+------------**--------------  Physical Processor 6    [P-CORE] (Hyperthreaded)
+--------------**------------  Physical Processor 7    [P-CORE] (Hyperthreaded)
+----------------*-----------  Physical Processor 8    [E-CORE]
+-----------------*----------  Physical Processor 9    [E-CORE]
+------------------*---------  Physical Processor 10   [E-CORE]
+-------------------*--------  Physical Processor 11   [E-CORE]
+--------------------*-------  Physical Processor 12   [E-CORE]
+---------------------*------  Physical Processor 13   [E-CORE]
+----------------------*-----  Physical Processor 14   [E-CORE]
+-----------------------*----  Physical Processor 15   [E-CORE]
+------------------------*---  Physical Processor 16   [E-CORE]
+-------------------------*--  Physical Processor 17   [E-CORE]
+--------------------------*-  Physical Processor 18   [E-CORE]
+---------------------------*  Physical Processor 19   [E-CORE]
