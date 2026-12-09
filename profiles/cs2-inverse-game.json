@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "name": "cs2-inverse-game",
-  "description": "CS2, Inverse + Game: cs2.exe on the P-cores, apps in your session on the E-cores with EcoQoS and BelowNormal.",
+  "description": "CS2, Inverse + Game: cs2.exe on the P-cores, apps in your session on the E-cores with EcoQoS and BelowNormal; Steam, Discord and overlays are left alone (lab 2026-12-09).",
   "executables": ["cs2.exe"],
   "policy": "InverseAndGame",
   "gameCores": { "performanceCores": true, "smt": "AllThreads", "efficiencyClusters": 0 },
@@ -13,5 +13,5 @@
     "processes": [],
     "includeServices": false
   },
-  "neverTouch": []
+  "neverTouch": ["steam*", "Discord*", "EOSOverlay*"]
 }

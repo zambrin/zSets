@@ -49,10 +49,44 @@ Versus stock measured in the same session:
    Neither policy alone shows this. A likely cause is a process the game waits on (Steam client, overlay, voice) now
    throttled with EcoQoS on the E-cores while the game has no spare core of its own; not yet confirmed.
 
+## Second session: bisecting Inverse + Game, and Only P-cores + Inverse (23:00–23:40Z)
+
+Same conditions, one session, 3 runs each. `ig-noeco` = Inverse + Game with CPU Sets only (no EcoQoS, priority
+unchanged); `ig-nosteam` = Inverse + Game with `steam*`, `gameoverlayui*`, `Discord*` and `EOSOverlay*` left alone.
+Folders `C:\zsets-lab\bench\2026-12-09_2254Z_cs2_stock2\` to `..._2335Z_cs2_onlyp-inverse\`.
+
+| Config | In-game option | Avg FPS | 1% low | 0.1% low | p99 frame time | Mean CPUBusy | Frames > 20 ms (3 runs) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| stock2 | No preference | 650.7 | 222.2 | 187.9 | 4.26 ms | 1.46 ms | 1 |
+| inverse-game2 | No preference | 654.9 | 216.4 | 149.2 | 4.23 ms | 1.45 ms | 3 |
+| ig-noeco | No preference | 652.1 | 210.0 | 127.9 | 4.22 ms | 1.45 ms | 6 |
+| **ig-nosteam** | No preference | 654.3 | **225.2** | **200.9** | 4.24 ms | 1.45 ms | **0** (none over 15 ms) |
+| onlyp2 | Only P-cores | **678.3** | **232.0** | 195.3 | **4.08 ms** | 1.39 ms | 1 |
+| onlyp-inverse | Only P-cores | 674.2 | 209.5 | 109.1 | 4.11 ms | 1.40 ms | 9 |
+
+The single > 20 ms frame of stock2, onlyp2 and inverse-game2 run 1 is at ~5.1 s, the first frames of the capture.
+
+### Findings
+
+5. **The hitches come from where Steam/Discord run, not from throttling them.** They come back in inverse-game2,
+   stay with EcoQoS and priority off (ig-noeco), and disappear when Steam, its overlay and Discord are left alone
+   (ig-nosteam: no frame over 15 ms in 3 runs, best 0.1% low of the session). CS2 talks to the Steam client and to
+   overlays synchronously; with those confined to the E-cores, some game frames wait for them. Which of Steam and
+   Discord matters is not split yet.
+6. **Inverse on top of Only P-cores hurts too** (1% low −9.7%, 0.1% low −44% vs onlyp2) for the same reason: the
+   shipped `cs2-inverse` also moved Steam and Discord.
+7. **Only P-cores reproduces:** +4.2% average and +4.4% 1% low over stock2 in the same session. It remains the bar.
+8. **ig-nosteam is the first zSets result above stock** (1% low +1.4%, 0.1% low +7%, average +0.6%), but below
+   Only P-cores, as H8 predicts.
+
+### Change
+
+The shipped `cs2-inverse` and `cs2-inverse-game` profiles now leave `steam*`, `Discord*` and `EOSOverlay*` alone
+(`gameoverlayui*` is already on the built-in list).
+
 ## Next
 
-- Do not ship `cs2-inverse-game` as a recommendation until finding 4 is explained. Repeat it, then bisect: EcoQoS off,
-  priority unchanged, and Steam/overlay processes on the never-touch list.
-- Measure in one session: stock, Only P-cores, and **Only P-cores + `cs2-inverse`** (the game's own pool sizing plus
-  a quiet P-core side), which is the most promising combination now.
+- Only P-cores + the new `cs2-inverse` (Steam and Discord left alone) in one session against Only P-cores alone.
+- Split Steam vs Discord, and decide whether they belong on the built-in never-touch list for every game.
+- Repeat `cs2-inverse-game` with the new profile before recommending it.
 - H4 with a loaded background.
