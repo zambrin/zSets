@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "name": "cs2-inverse",
-  "description": "CS2, Inverse: the game is never opened; apps in your session move to the E-cores with EcoQoS and BelowNormal.",
+  "description": "CS2, Inverse: the game is never opened; apps in your session move to the E-cores with EcoQoS and BelowNormal; Steam, Discord and overlays are left alone (lab 2026-12-09).",
   "executables": ["cs2.exe"],
   "policy": "Inverse",
   "gameCores": { "performanceCores": true, "smt": "AllThreads", "efficiencyClusters": 0 },
@@ -13,5 +13,5 @@
     "processes": [],
     "includeServices": false
   },
-  "neverTouch": []
+  "neverTouch": ["steam*", "Discord*", "EOSOverlay*"]
 }
