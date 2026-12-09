@@ -4,13 +4,14 @@ Use this if anything looks changed after zSets ran. Each step is safe to run eve
 
 ## 1. Let zSets undo its own changes
 
-From milestone 5 on:
-
 ```powershell
-zsets restore
+zsets status    # is a profile applied, and what would be undone?
+zsets restore   # stops a holding zsets apply and replays the undo journal
 ```
 
-This replays the undo journal: power plan, priorities, EcoQoS and CPU Sets of background processes.
+This replays the undo journal (`%LOCALAPPDATA%\zSets\journal.json`): priorities, EcoQoS and CPU Sets, and from
+milestone 4 the power plan. Exit code 3 means some entries could not be undone (usually an elevated process seen from
+a normal terminal): run `zsets restore` again from an elevated terminal. See [applying.md](../applying.md).
 
 ## 2. Power plan
 

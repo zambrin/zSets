@@ -17,7 +17,9 @@
 | **EcoQoS** | Power throttling mode for a process (`ProcessPowerThrottling`). Windows prefers E-cores and low clocks for it. |
 | **Thread Director** | Intel hardware feedback that tells Windows which threads benefit from P-cores. |
 | **Game / Inverse / Inverse + Game** | zSets policies: steer the game, steer the background away, or both ([ADR-0004](adr/0004-three-policies-game-inverse-combined.md)). |
-| **Undo journal** | File where zSets records every change and the previous value before applying it. |
+| **Undo journal** | File (`%LOCALAPPDATA%\zSets\journal.json`) where zSets records every change and the previous value before applying it; `zsets restore` replays it ([applying.md](applying.md)). |
+| **Holding** | `zsets apply` staying open, picking up new processes every 2 s and restoring when stopped ([ADR-0013](adr/0013-write-ahead-undo-journal-and-hold-mode.md)). |
+| **Process key** | Process ID plus creation time; tells a process apart from a later one that reuses its ID. |
 | **Baseline** | Performance measured with zSets off, used to judge every policy. |
 | **1% low** | Average FPS of the slowest 1% of frames. |
 | **p99 frame time** | Frame time below which 99% of frames fall. |
