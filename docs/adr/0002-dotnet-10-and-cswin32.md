@@ -22,7 +22,8 @@ Most of the logic (topology, policies) should be testable on Linux, where the de
 - One toolchain for CLI, service and WinUI 3 app.
 - CsWin32 generates correct struct layouts from Microsoft's metadata, which matters for variable-length records such as
   `SYSTEM_CPU_SET_INFORMATION` and `CACHE_RELATIONSHIP`.
-- The self-contained exe is large (about 40 MB compressed). Trimming can be evaluated in milestone 8.
+- The self-contained exe is trimmed and compressed (about 11 MB instead of 44 MB untrimmed). Core and Win32 are marked
+  AOT-compatible so the trim analyzers run on every build; JSON uses source generation.
 - `ZSets.Core` and its tests build and run on Linux, so most bugs are caught without Windows.
 
 ## Alternatives considered

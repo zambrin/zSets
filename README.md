@@ -82,7 +82,7 @@ Requirements: .NET 10 SDK. Windows is needed to run; Core and its tests also bui
 ```bash
 dotnet build
 dotnet test
-dotnet publish src/ZSets.Cli -c Release -r win-x64 --self-contained -p:PublishSingleFile=true
+dotnet publish src/ZSets.Cli -c Release -r win-x64   # self-contained, trimmed single-file zsets.exe
 ```
 
 ## License

@@ -54,23 +54,24 @@ jobs:
       - name: Test
         run: dotnet test --no-build --configuration Release
 
-      - name: Publish zsets.exe (win-x64, self-contained, single file)
+      - name: Publish zsets.exe (win-x64, self-contained, trimmed single file)
         run: >
           dotnet publish src/ZSets.Cli/ZSets.Cli.csproj
           --configuration Release
           --runtime win-x64
-          --self-contained
-          -p:PublishSingleFile=true
-          -p:EnableCompressionInSingleFile=true
           -p:DebugType=embedded
+          -p:GenerateDocumentationFile=false
           --output artifacts/publish
 
       - name: Smoke test
         shell: pwsh
         run: |
-          ./artifacts/publish/zsets.exe --version
-          ./artifacts/publish/zsets.exe topology
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $exe = "./artifacts/publish/zsets.exe"
+          & $exe --version;          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $exe topology;           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $exe topology --json --out smoke.json | Out-Null; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $exe topology --from smoke.json | Out-Null;       if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "{0:N1} MB" -f ((Get-Item $exe).Length / 1MB)
 
       - name: Short commit id
         id: sha
