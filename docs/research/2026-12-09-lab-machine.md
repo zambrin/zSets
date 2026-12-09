@@ -20,8 +20,21 @@ Source: Sysinternals Coreinfo v4.02 (`coreinfo64 -accepteula`).
 
 The full Logical to Physical Processor Map is stored as a test fixture
 (`tests/ZSets.Core.Tests/Fixtures/i7-14700K.coreinfo-map.txt`) and `zsets topology` must reproduce it line by line.
-The JSON fixture `i7-14700K.json` was synthesized from this Coreinfo output; it is replaced by real
-`zsets topology --out` output once that runs on the machine (CPU Set IDs and `CoreIndex` values to be confirmed).
+
+### What Windows reports (`zsets topology`, 2026-12-09 17:43 UTC)
+
+The JSON fixture `i7-14700K.json` is the real output of `zsets topology --out` on this machine, captured at idle.
+It matches Coreinfo exactly (same core map, same three 4 MB E-core L2 clusters, 33 MB L3) and adds what Coreinfo does
+not show:
+
+| Field | Value | Meaning for zSets |
+| --- | --- | --- |
+| CPU Set IDs | `0x100`–`0x11B` (= `0x100` + logical index) | Policies must use these IDs, never the logical index |
+| `CoreIndex` | P-cores: index of the first thread (0, 2, … 14); E-cores: own index | SMT siblings share `CoreIndex`, as assumed |
+| `EfficiencyClass` | P = 1, E = 0 | Two-tier hybrid |
+| `LastLevelCacheIndex` | 0 for all | One L3 domain |
+| `SchedulingClass` | **P4 and P5 (logical 8–11) = 2**, other P-cores = 1, E-cores = 0 | P4 and P5 are the favored cores (highest turbo). The game's main thread benefits most from them, so Inverse must never place background work there |
+| Parked flags | At idle, 21 of 28 logical processors parked; at least one thread of P1, P2, P4, P5 awake, all E-cores parked | Stock Balanced parks aggressively (consistent with `CPMINCORES1` = 0%); hypothesis H5 |
 
 ## Firmware
 

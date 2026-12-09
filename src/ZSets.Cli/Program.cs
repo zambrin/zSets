@@ -12,13 +12,15 @@ internal static class Program
         zsets - CPU Sets policies for games on hybrid and multi-CCD CPUs
 
         Usage:
-          zsets topology [--json] [--out <file>]   Show the CPU topology as Windows reports it
+          zsets topology [--json] [--out <file>] [--from <file>]
+                                                   Show the CPU topology as Windows reports it
           zsets --version                          Show the version and commit
           zsets --help                             Show this help
 
         Options for topology:
           --json         Print the raw snapshot as JSON (the test fixture format)
           --out <file>   Also write the JSON snapshot to <file>
+          --from <file>  Read a saved JSON snapshot instead of this machine
 
         zsets topology only reads information. It changes nothing on the system.
         """;
@@ -47,6 +49,7 @@ internal static class Program
     {
         var json = false;
         string? outFile = null;
+        string? fromFile = null;
         for (var i = 0; i < options.Length; i++)
         {
             switch (options[i])
@@ -57,12 +60,17 @@ internal static class Program
                 case "--out" when i + 1 < options.Length:
                     outFile = options[++i];
                     break;
+                case "--from" when i + 1 < options.Length:
+                    fromFile = options[++i];
+                    break;
                 default:
                     return Fail($"Unknown option for topology: {options[i]}");
             }
         }
 
-        var snapshot = TopologyReader.Capture();
+        var snapshot = fromFile is null
+            ? TopologyReader.Capture()
+            : TopologyJson.Deserialize(File.ReadAllText(fromFile));
         var text = TopologyJson.Serialize(snapshot);
         if (outFile is not null)
         {

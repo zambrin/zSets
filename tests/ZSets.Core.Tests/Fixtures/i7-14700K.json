@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "source": "synthesized from Coreinfo v4.02 output (2026-12-09); replace with `zsets topology --json` output",
+  "source": "GetSystemCpuSetInformation + GetLogicalProcessorInformationEx",
   "processorName": "Intel(R) Core(TM) i7-14700K",
-  "capturedAtUtc": "2026-12-09T00:00:00+00:00",
+  "capturedAtUtc": "2026-12-09T17:43:58.3326927+00:00",
   "cpuSets": [
     {
       "id": 256,
@@ -12,8 +12,8 @@
       "lastLevelCacheIndex": 0,
       "numaNodeIndex": 0,
       "efficiencyClass": 1,
-      "flags": "None",
-      "schedulingClass": 0
+      "flags": "Parked",
+      "schedulingClass": 1
     },
     {
       "id": 257,
@@ -23,8 +23,8 @@
       "lastLevelCacheIndex": 0,
       "numaNodeIndex": 0,
       "efficiencyClass": 1,
-      "flags": "None",
-      "schedulingClass": 0
+      "flags": "Parked",
+      "schedulingClass": 1
     },
     {
       "id": 258,
@@ -34,8 +34,8 @@
       "lastLevelCacheIndex": 0,
       "numaNodeIndex": 0,
       "efficiencyClass": 1,
-      "flags": "None",
-      "schedulingClass": 0
+      "flags": "Parked",
+      "schedulingClass": 1
     },
     {
       "id": 259,
@@ -46,7 +46,7 @@
       "numaNodeIndex": 0,
       "efficiencyClass": 1,
       "flags": "None",
-      "schedulingClass": 0
+      "schedulingClass": 1
     },
     {
       "id": 260,
@@ -57,7 +57,7 @@
       "numaNodeIndex": 0,
       "efficiencyClass": 1,
       "flags": "None",
-      "schedulingClass": 0
+      "schedulingClass": 1
     },
     {
       "id": 261,
@@ -67,8 +67,8 @@
       "lastLevelCacheIndex": 0,
       "numaNodeIndex": 0,
       "efficiencyClass": 1,
-      "flags": "None",
-      "schedulingClass": 0
+      "flags": "Parked",
+      "schedulingClass": 1
     },
     {
       "id": 262,
@@ -78,8 +78,8 @@
       "lastLevelCacheIndex": 0,
       "numaNodeIndex": 0,
       "efficiencyClass": 1,
-      "flags": "None",
-      "schedulingClass": 0
+      "flags": "Parked",
+      "schedulingClass": 1
     },
     {
       "id": 263,
@@ -89,8 +89,8 @@
       "lastLevelCacheIndex": 0,
       "numaNodeIndex": 0,
       "efficiencyClass": 1,
-      "flags": "None",
-      "schedulingClass": 0
+      "flags": "Parked",
+      "schedulingClass": 1
     },
     {
       "id": 264,
@@ -101,7 +101,7 @@
       "numaNodeIndex": 0,
       "efficiencyClass": 1,
       "flags": "None",
-      "schedulingClass": 0
+      "schedulingClass": 2
     },
     {
       "id": 265,
@@ -111,8 +111,8 @@
       "lastLevelCacheIndex": 0,
       "numaNodeIndex": 0,
       "efficiencyClass": 1,
-      "flags": "None",
-      "schedulingClass": 0
+      "flags": "Parked",
+      "schedulingClass": 2
     },
     {
       "id": 266,
@@ -122,8 +122,8 @@
       "lastLevelCacheIndex": 0,
       "numaNodeIndex": 0,
       "efficiencyClass": 1,
-      "flags": "None",
-      "schedulingClass": 0
+      "flags": "Parked",
+      "schedulingClass": 2
     },
     {
       "id": 267,
@@ -134,7 +134,7 @@
       "numaNodeIndex": 0,
       "efficiencyClass": 1,
       "flags": "None",
-      "schedulingClass": 0
+      "schedulingClass": 2
     },
     {
       "id": 268,
@@ -144,8 +144,8 @@
       "lastLevelCacheIndex": 0,
       "numaNodeIndex": 0,
       "efficiencyClass": 1,
-      "flags": "None",
-      "schedulingClass": 0
+      "flags": "Parked",
+      "schedulingClass": 1
     },
     {
       "id": 269,
@@ -155,8 +155,8 @@
       "lastLevelCacheIndex": 0,
       "numaNodeIndex": 0,
       "efficiencyClass": 1,
-      "flags": "None",
-      "schedulingClass": 0
+      "flags": "Parked",
+      "schedulingClass": 1
     },
     {
       "id": 270,
@@ -166,8 +166,8 @@
       "lastLevelCacheIndex": 0,
       "numaNodeIndex": 0,
       "efficiencyClass": 1,
-      "flags": "None",
-      "schedulingClass": 0
+      "flags": "Parked",
+      "schedulingClass": 1
     },
     {
       "id": 271,
@@ -177,8 +177,8 @@
       "lastLevelCacheIndex": 0,
       "numaNodeIndex": 0,
       "efficiencyClass": 1,
-      "flags": "None",
-      "schedulingClass": 0
+      "flags": "Parked",
+      "schedulingClass": 1
     },
     {
       "id": 272,
@@ -188,7 +188,7 @@
       "lastLevelCacheIndex": 0,
       "numaNodeIndex": 0,
       "efficiencyClass": 0,
-      "flags": "None",
+      "flags": "Parked",
       "schedulingClass": 0
     },
     {
@@ -199,7 +199,7 @@
       "lastLevelCacheIndex": 0,
       "numaNodeIndex": 0,
       "efficiencyClass": 0,
-      "flags": "None",
+      "flags": "Parked",
       "schedulingClass": 0
     },
     {
@@ -210,7 +210,7 @@
       "lastLevelCacheIndex": 0,
       "numaNodeIndex": 0,
       "efficiencyClass": 0,
-      "flags": "None",
+      "flags": "Parked",
       "schedulingClass": 0
     },
     {
@@ -221,7 +221,7 @@
       "lastLevelCacheIndex": 0,
       "numaNodeIndex": 0,
       "efficiencyClass": 0,
-      "flags": "None",
+      "flags": "Parked",
       "schedulingClass": 0
     },
     {
@@ -232,7 +232,7 @@
       "lastLevelCacheIndex": 0,
       "numaNodeIndex": 0,
       "efficiencyClass": 0,
-      "flags": "None",
+      "flags": "Parked",
       "schedulingClass": 0
     },
     {
@@ -243,7 +243,7 @@
       "lastLevelCacheIndex": 0,
       "numaNodeIndex": 0,
       "efficiencyClass": 0,
-      "flags": "None",
+      "flags": "Parked",
       "schedulingClass": 0
     },
     {
@@ -254,7 +254,7 @@
       "lastLevelCacheIndex": 0,
       "numaNodeIndex": 0,
       "efficiencyClass": 0,
-      "flags": "None",
+      "flags": "Parked",
       "schedulingClass": 0
     },
     {
@@ -265,7 +265,7 @@
       "lastLevelCacheIndex": 0,
       "numaNodeIndex": 0,
       "efficiencyClass": 0,
-      "flags": "None",
+      "flags": "Parked",
       "schedulingClass": 0
     },
     {
@@ -276,7 +276,7 @@
       "lastLevelCacheIndex": 0,
       "numaNodeIndex": 0,
       "efficiencyClass": 0,
-      "flags": "None",
+      "flags": "Parked",
       "schedulingClass": 0
     },
     {
@@ -287,7 +287,7 @@
       "lastLevelCacheIndex": 0,
       "numaNodeIndex": 0,
       "efficiencyClass": 0,
-      "flags": "None",
+      "flags": "Parked",
       "schedulingClass": 0
     },
     {
@@ -298,7 +298,7 @@
       "lastLevelCacheIndex": 0,
       "numaNodeIndex": 0,
       "efficiencyClass": 0,
-      "flags": "None",
+      "flags": "Parked",
       "schedulingClass": 0
     },
     {
@@ -309,17 +309,34 @@
       "lastLevelCacheIndex": 0,
       "numaNodeIndex": 0,
       "efficiencyClass": 0,
-      "flags": "None",
+      "flags": "Parked",
       "schedulingClass": 0
     }
   ],
   "caches": [
     {
-      "level": 2,
-      "kind": "Unified",
-      "sizeBytes": 2097152,
+      "level": 1,
+      "kind": "Data",
+      "sizeBytes": 49152,
       "lineSize": 64,
-      "associativity": 16,
+      "associativity": 12,
+      "processors": [
+        {
+          "group": 0,
+          "index": 0
+        },
+        {
+          "group": 0,
+          "index": 1
+        }
+      ]
+    },
+    {
+      "level": 1,
+      "kind": "Instruction",
+      "sizeBytes": 32768,
+      "lineSize": 64,
+      "associativity": 8,
       "processors": [
         {
           "group": 0,
@@ -340,188 +357,11 @@
       "processors": [
         {
           "group": 0,
-          "index": 2
+          "index": 0
         },
         {
           "group": 0,
-          "index": 3
-        }
-      ]
-    },
-    {
-      "level": 2,
-      "kind": "Unified",
-      "sizeBytes": 2097152,
-      "lineSize": 64,
-      "associativity": 16,
-      "processors": [
-        {
-          "group": 0,
-          "index": 4
-        },
-        {
-          "group": 0,
-          "index": 5
-        }
-      ]
-    },
-    {
-      "level": 2,
-      "kind": "Unified",
-      "sizeBytes": 2097152,
-      "lineSize": 64,
-      "associativity": 16,
-      "processors": [
-        {
-          "group": 0,
-          "index": 6
-        },
-        {
-          "group": 0,
-          "index": 7
-        }
-      ]
-    },
-    {
-      "level": 2,
-      "kind": "Unified",
-      "sizeBytes": 2097152,
-      "lineSize": 64,
-      "associativity": 16,
-      "processors": [
-        {
-          "group": 0,
-          "index": 8
-        },
-        {
-          "group": 0,
-          "index": 9
-        }
-      ]
-    },
-    {
-      "level": 2,
-      "kind": "Unified",
-      "sizeBytes": 2097152,
-      "lineSize": 64,
-      "associativity": 16,
-      "processors": [
-        {
-          "group": 0,
-          "index": 10
-        },
-        {
-          "group": 0,
-          "index": 11
-        }
-      ]
-    },
-    {
-      "level": 2,
-      "kind": "Unified",
-      "sizeBytes": 2097152,
-      "lineSize": 64,
-      "associativity": 16,
-      "processors": [
-        {
-          "group": 0,
-          "index": 12
-        },
-        {
-          "group": 0,
-          "index": 13
-        }
-      ]
-    },
-    {
-      "level": 2,
-      "kind": "Unified",
-      "sizeBytes": 2097152,
-      "lineSize": 64,
-      "associativity": 16,
-      "processors": [
-        {
-          "group": 0,
-          "index": 14
-        },
-        {
-          "group": 0,
-          "index": 15
-        }
-      ]
-    },
-    {
-      "level": 2,
-      "kind": "Unified",
-      "sizeBytes": 4194304,
-      "lineSize": 64,
-      "associativity": 16,
-      "processors": [
-        {
-          "group": 0,
-          "index": 16
-        },
-        {
-          "group": 0,
-          "index": 17
-        },
-        {
-          "group": 0,
-          "index": 18
-        },
-        {
-          "group": 0,
-          "index": 19
-        }
-      ]
-    },
-    {
-      "level": 2,
-      "kind": "Unified",
-      "sizeBytes": 4194304,
-      "lineSize": 64,
-      "associativity": 16,
-      "processors": [
-        {
-          "group": 0,
-          "index": 20
-        },
-        {
-          "group": 0,
-          "index": 21
-        },
-        {
-          "group": 0,
-          "index": 22
-        },
-        {
-          "group": 0,
-          "index": 23
-        }
-      ]
-    },
-    {
-      "level": 2,
-      "kind": "Unified",
-      "sizeBytes": 4194304,
-      "lineSize": 64,
-      "associativity": 16,
-      "processors": [
-        {
-          "group": 0,
-          "index": 24
-        },
-        {
-          "group": 0,
-          "index": 25
-        },
-        {
-          "group": 0,
-          "index": 26
-        },
-        {
-          "group": 0,
-          "index": 27
+          "index": 1
         }
       ]
     },
@@ -640,6 +480,750 @@
           "group": 0,
           "index": 26
         },
+        {
+          "group": 0,
+          "index": 27
+        }
+      ]
+    },
+    {
+      "level": 1,
+      "kind": "Data",
+      "sizeBytes": 49152,
+      "lineSize": 64,
+      "associativity": 12,
+      "processors": [
+        {
+          "group": 0,
+          "index": 2
+        },
+        {
+          "group": 0,
+          "index": 3
+        }
+      ]
+    },
+    {
+      "level": 1,
+      "kind": "Instruction",
+      "sizeBytes": 32768,
+      "lineSize": 64,
+      "associativity": 8,
+      "processors": [
+        {
+          "group": 0,
+          "index": 2
+        },
+        {
+          "group": 0,
+          "index": 3
+        }
+      ]
+    },
+    {
+      "level": 2,
+      "kind": "Unified",
+      "sizeBytes": 2097152,
+      "lineSize": 64,
+      "associativity": 16,
+      "processors": [
+        {
+          "group": 0,
+          "index": 2
+        },
+        {
+          "group": 0,
+          "index": 3
+        }
+      ]
+    },
+    {
+      "level": 1,
+      "kind": "Data",
+      "sizeBytes": 49152,
+      "lineSize": 64,
+      "associativity": 12,
+      "processors": [
+        {
+          "group": 0,
+          "index": 4
+        },
+        {
+          "group": 0,
+          "index": 5
+        }
+      ]
+    },
+    {
+      "level": 1,
+      "kind": "Instruction",
+      "sizeBytes": 32768,
+      "lineSize": 64,
+      "associativity": 8,
+      "processors": [
+        {
+          "group": 0,
+          "index": 4
+        },
+        {
+          "group": 0,
+          "index": 5
+        }
+      ]
+    },
+    {
+      "level": 2,
+      "kind": "Unified",
+      "sizeBytes": 2097152,
+      "lineSize": 64,
+      "associativity": 16,
+      "processors": [
+        {
+          "group": 0,
+          "index": 4
+        },
+        {
+          "group": 0,
+          "index": 5
+        }
+      ]
+    },
+    {
+      "level": 1,
+      "kind": "Data",
+      "sizeBytes": 49152,
+      "lineSize": 64,
+      "associativity": 12,
+      "processors": [
+        {
+          "group": 0,
+          "index": 6
+        },
+        {
+          "group": 0,
+          "index": 7
+        }
+      ]
+    },
+    {
+      "level": 1,
+      "kind": "Instruction",
+      "sizeBytes": 32768,
+      "lineSize": 64,
+      "associativity": 8,
+      "processors": [
+        {
+          "group": 0,
+          "index": 6
+        },
+        {
+          "group": 0,
+          "index": 7
+        }
+      ]
+    },
+    {
+      "level": 2,
+      "kind": "Unified",
+      "sizeBytes": 2097152,
+      "lineSize": 64,
+      "associativity": 16,
+      "processors": [
+        {
+          "group": 0,
+          "index": 6
+        },
+        {
+          "group": 0,
+          "index": 7
+        }
+      ]
+    },
+    {
+      "level": 1,
+      "kind": "Data",
+      "sizeBytes": 49152,
+      "lineSize": 64,
+      "associativity": 12,
+      "processors": [
+        {
+          "group": 0,
+          "index": 8
+        },
+        {
+          "group": 0,
+          "index": 9
+        }
+      ]
+    },
+    {
+      "level": 1,
+      "kind": "Instruction",
+      "sizeBytes": 32768,
+      "lineSize": 64,
+      "associativity": 8,
+      "processors": [
+        {
+          "group": 0,
+          "index": 8
+        },
+        {
+          "group": 0,
+          "index": 9
+        }
+      ]
+    },
+    {
+      "level": 2,
+      "kind": "Unified",
+      "sizeBytes": 2097152,
+      "lineSize": 64,
+      "associativity": 16,
+      "processors": [
+        {
+          "group": 0,
+          "index": 8
+        },
+        {
+          "group": 0,
+          "index": 9
+        }
+      ]
+    },
+    {
+      "level": 1,
+      "kind": "Data",
+      "sizeBytes": 49152,
+      "lineSize": 64,
+      "associativity": 12,
+      "processors": [
+        {
+          "group": 0,
+          "index": 10
+        },
+        {
+          "group": 0,
+          "index": 11
+        }
+      ]
+    },
+    {
+      "level": 1,
+      "kind": "Instruction",
+      "sizeBytes": 32768,
+      "lineSize": 64,
+      "associativity": 8,
+      "processors": [
+        {
+          "group": 0,
+          "index": 10
+        },
+        {
+          "group": 0,
+          "index": 11
+        }
+      ]
+    },
+    {
+      "level": 2,
+      "kind": "Unified",
+      "sizeBytes": 2097152,
+      "lineSize": 64,
+      "associativity": 16,
+      "processors": [
+        {
+          "group": 0,
+          "index": 10
+        },
+        {
+          "group": 0,
+          "index": 11
+        }
+      ]
+    },
+    {
+      "level": 1,
+      "kind": "Data",
+      "sizeBytes": 49152,
+      "lineSize": 64,
+      "associativity": 12,
+      "processors": [
+        {
+          "group": 0,
+          "index": 12
+        },
+        {
+          "group": 0,
+          "index": 13
+        }
+      ]
+    },
+    {
+      "level": 1,
+      "kind": "Instruction",
+      "sizeBytes": 32768,
+      "lineSize": 64,
+      "associativity": 8,
+      "processors": [
+        {
+          "group": 0,
+          "index": 12
+        },
+        {
+          "group": 0,
+          "index": 13
+        }
+      ]
+    },
+    {
+      "level": 2,
+      "kind": "Unified",
+      "sizeBytes": 2097152,
+      "lineSize": 64,
+      "associativity": 16,
+      "processors": [
+        {
+          "group": 0,
+          "index": 12
+        },
+        {
+          "group": 0,
+          "index": 13
+        }
+      ]
+    },
+    {
+      "level": 1,
+      "kind": "Data",
+      "sizeBytes": 49152,
+      "lineSize": 64,
+      "associativity": 12,
+      "processors": [
+        {
+          "group": 0,
+          "index": 14
+        },
+        {
+          "group": 0,
+          "index": 15
+        }
+      ]
+    },
+    {
+      "level": 1,
+      "kind": "Instruction",
+      "sizeBytes": 32768,
+      "lineSize": 64,
+      "associativity": 8,
+      "processors": [
+        {
+          "group": 0,
+          "index": 14
+        },
+        {
+          "group": 0,
+          "index": 15
+        }
+      ]
+    },
+    {
+      "level": 2,
+      "kind": "Unified",
+      "sizeBytes": 2097152,
+      "lineSize": 64,
+      "associativity": 16,
+      "processors": [
+        {
+          "group": 0,
+          "index": 14
+        },
+        {
+          "group": 0,
+          "index": 15
+        }
+      ]
+    },
+    {
+      "level": 1,
+      "kind": "Data",
+      "sizeBytes": 32768,
+      "lineSize": 64,
+      "associativity": 8,
+      "processors": [
+        {
+          "group": 0,
+          "index": 16
+        }
+      ]
+    },
+    {
+      "level": 1,
+      "kind": "Instruction",
+      "sizeBytes": 65536,
+      "lineSize": 64,
+      "associativity": 8,
+      "processors": [
+        {
+          "group": 0,
+          "index": 16
+        }
+      ]
+    },
+    {
+      "level": 2,
+      "kind": "Unified",
+      "sizeBytes": 4194304,
+      "lineSize": 64,
+      "associativity": 16,
+      "processors": [
+        {
+          "group": 0,
+          "index": 16
+        },
+        {
+          "group": 0,
+          "index": 17
+        },
+        {
+          "group": 0,
+          "index": 18
+        },
+        {
+          "group": 0,
+          "index": 19
+        }
+      ]
+    },
+    {
+      "level": 1,
+      "kind": "Data",
+      "sizeBytes": 32768,
+      "lineSize": 64,
+      "associativity": 8,
+      "processors": [
+        {
+          "group": 0,
+          "index": 17
+        }
+      ]
+    },
+    {
+      "level": 1,
+      "kind": "Instruction",
+      "sizeBytes": 65536,
+      "lineSize": 64,
+      "associativity": 8,
+      "processors": [
+        {
+          "group": 0,
+          "index": 17
+        }
+      ]
+    },
+    {
+      "level": 1,
+      "kind": "Data",
+      "sizeBytes": 32768,
+      "lineSize": 64,
+      "associativity": 8,
+      "processors": [
+        {
+          "group": 0,
+          "index": 18
+        }
+      ]
+    },
+    {
+      "level": 1,
+      "kind": "Instruction",
+      "sizeBytes": 65536,
+      "lineSize": 64,
+      "associativity": 8,
+      "processors": [
+        {
+          "group": 0,
+          "index": 18
+        }
+      ]
+    },
+    {
+      "level": 1,
+      "kind": "Data",
+      "sizeBytes": 32768,
+      "lineSize": 64,
+      "associativity": 8,
+      "processors": [
+        {
+          "group": 0,
+          "index": 19
+        }
+      ]
+    },
+    {
+      "level": 1,
+      "kind": "Instruction",
+      "sizeBytes": 65536,
+      "lineSize": 64,
+      "associativity": 8,
+      "processors": [
+        {
+          "group": 0,
+          "index": 19
+        }
+      ]
+    },
+    {
+      "level": 1,
+      "kind": "Data",
+      "sizeBytes": 32768,
+      "lineSize": 64,
+      "associativity": 8,
+      "processors": [
+        {
+          "group": 0,
+          "index": 20
+        }
+      ]
+    },
+    {
+      "level": 1,
+      "kind": "Instruction",
+      "sizeBytes": 65536,
+      "lineSize": 64,
+      "associativity": 8,
+      "processors": [
+        {
+          "group": 0,
+          "index": 20
+        }
+      ]
+    },
+    {
+      "level": 2,
+      "kind": "Unified",
+      "sizeBytes": 4194304,
+      "lineSize": 64,
+      "associativity": 16,
+      "processors": [
+        {
+          "group": 0,
+          "index": 20
+        },
+        {
+          "group": 0,
+          "index": 21
+        },
+        {
+          "group": 0,
+          "index": 22
+        },
+        {
+          "group": 0,
+          "index": 23
+        }
+      ]
+    },
+    {
+      "level": 1,
+      "kind": "Data",
+      "sizeBytes": 32768,
+      "lineSize": 64,
+      "associativity": 8,
+      "processors": [
+        {
+          "group": 0,
+          "index": 21
+        }
+      ]
+    },
+    {
+      "level": 1,
+      "kind": "Instruction",
+      "sizeBytes": 65536,
+      "lineSize": 64,
+      "associativity": 8,
+      "processors": [
+        {
+          "group": 0,
+          "index": 21
+        }
+      ]
+    },
+    {
+      "level": 1,
+      "kind": "Data",
+      "sizeBytes": 32768,
+      "lineSize": 64,
+      "associativity": 8,
+      "processors": [
+        {
+          "group": 0,
+          "index": 22
+        }
+      ]
+    },
+    {
+      "level": 1,
+      "kind": "Instruction",
+      "sizeBytes": 65536,
+      "lineSize": 64,
+      "associativity": 8,
+      "processors": [
+        {
+          "group": 0,
+          "index": 22
+        }
+      ]
+    },
+    {
+      "level": 1,
+      "kind": "Data",
+      "sizeBytes": 32768,
+      "lineSize": 64,
+      "associativity": 8,
+      "processors": [
+        {
+          "group": 0,
+          "index": 23
+        }
+      ]
+    },
+    {
+      "level": 1,
+      "kind": "Instruction",
+      "sizeBytes": 65536,
+      "lineSize": 64,
+      "associativity": 8,
+      "processors": [
+        {
+          "group": 0,
+          "index": 23
+        }
+      ]
+    },
+    {
+      "level": 1,
+      "kind": "Data",
+      "sizeBytes": 32768,
+      "lineSize": 64,
+      "associativity": 8,
+      "processors": [
+        {
+          "group": 0,
+          "index": 24
+        }
+      ]
+    },
+    {
+      "level": 1,
+      "kind": "Instruction",
+      "sizeBytes": 65536,
+      "lineSize": 64,
+      "associativity": 8,
+      "processors": [
+        {
+          "group": 0,
+          "index": 24
+        }
+      ]
+    },
+    {
+      "level": 2,
+      "kind": "Unified",
+      "sizeBytes": 4194304,
+      "lineSize": 64,
+      "associativity": 16,
+      "processors": [
+        {
+          "group": 0,
+          "index": 24
+        },
+        {
+          "group": 0,
+          "index": 25
+        },
+        {
+          "group": 0,
+          "index": 26
+        },
+        {
+          "group": 0,
+          "index": 27
+        }
+      ]
+    },
+    {
+      "level": 1,
+      "kind": "Data",
+      "sizeBytes": 32768,
+      "lineSize": 64,
+      "associativity": 8,
+      "processors": [
+        {
+          "group": 0,
+          "index": 25
+        }
+      ]
+    },
+    {
+      "level": 1,
+      "kind": "Instruction",
+      "sizeBytes": 65536,
+      "lineSize": 64,
+      "associativity": 8,
+      "processors": [
+        {
+          "group": 0,
+          "index": 25
+        }
+      ]
+    },
+    {
+      "level": 1,
+      "kind": "Data",
+      "sizeBytes": 32768,
+      "lineSize": 64,
+      "associativity": 8,
+      "processors": [
+        {
+          "group": 0,
+          "index": 26
+        }
+      ]
+    },
+    {
+      "level": 1,
+      "kind": "Instruction",
+      "sizeBytes": 65536,
+      "lineSize": 64,
+      "associativity": 8,
+      "processors": [
+        {
+          "group": 0,
+          "index": 26
+        }
+      ]
+    },
+    {
+      "level": 1,
+      "kind": "Data",
+      "sizeBytes": 32768,
+      "lineSize": 64,
+      "associativity": 8,
+      "processors": [
+        {
+          "group": 0,
+          "index": 27
+        }
+      ]
+    },
+    {
+      "level": 1,
+      "kind": "Instruction",
+      "sizeBytes": 65536,
+      "lineSize": 64,
+      "associativity": 8,
+      "processors": [
         {
           "group": 0,
           "index": 27

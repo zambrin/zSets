@@ -40,6 +40,7 @@ The full set of rules is in [SECURITY.md](SECURITY.md) and [ADR-0005](docs/adr/0
    ```powershell
    .\zsets.exe topology
    .\zsets.exe topology --out topology.json   # also saves the raw snapshot
+   .\zsets.exe topology --from topology.json  # shows a saved snapshot
    ```
 
 On an Intel Core i7-14700K the core map matches Sysinternals Coreinfo line by line:

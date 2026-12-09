@@ -152,12 +152,15 @@ Rules the builder applies:
   2 MB L2 and E-cores come in three clusters of four sharing 4 MB.
 - `LastLevelCacheIndex` groups cores by L3. On a dual-CCD Ryzen that gives two domains, which is what the AMD policies
   will use.
+- `SchedulingClass` is kept per logical processor. Cores with the highest class are reported as **preferred cores**
+  (on the i7-14700K, P4 and P5: the favored cores with the highest turbo).
 - CPU Set IDs are kept as reported (`0x100` and up on current Windows) and never derived from logical indexes.
 
 ### Reference machine: Intel Core i7-14700K
 
 ```text
 P-cores  0-7  : logical 0-15, SMT pairs (0,1) (2,3) ... (14,15), 2 MB L2 each, EfficiencyClass 1
+                 P4 and P5 (logical 8-11) have SchedulingClass 2: preferred (favored) cores
 E-cores  8-11 : logical 16-19, shared 4 MB L2 (cluster A)
 E-cores 12-15 : logical 20-23, shared 4 MB L2 (cluster B)
 E-cores 16-19 : logical 24-27, shared 4 MB L2 (cluster C)

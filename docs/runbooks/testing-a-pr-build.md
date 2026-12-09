@@ -1,10 +1,14 @@
 # Testing a pull request build
 
-Every pull request builds `zsets.exe` on GitHub Actions. To try it on the lab machine:
+Every pull request builds `zsets.exe` on GitHub Actions.
+
+On the lab machine builds live in `C:\zsets-lab\builds\<UTC timestamp>_<commit>\`, for example
+`builds\2026-12-09_1805Z_848206a\zsets.exe`. The agent downloads the artifact and puts it there; the steps below are
+for doing it by hand.
 
 1. Open the pull request → **Checks** → **ci** → the run's **Summary** page.
 2. Under **Artifacts**, download `zsets-<commit>`. It is a zip with `zsets.exe` inside.
-3. Unzip into `C:\zsets-lab\builds\<commit>\`. Windows SmartScreen may warn because the exe is not signed yet
+3. Unzip into `C:\zsets-lab\builds\<UTC timestamp>_<commit>\`. Windows SmartScreen may warn because the exe is not signed yet
    (code signing comes in milestone 8): choose *More info → Run anyway* only for builds from this repository.
 4. Run the command the pull request asks for, in a normal PowerShell unless the PR says admin is needed.
 5. Check the build: `.\zsets.exe --version` prints the version and a commit hash. On pull request builds that hash is
@@ -17,6 +21,8 @@ Every pull request builds `zsets.exe` on GitHub Actions. To try it on the lab ma
 .\zsets.exe topology
 .\zsets.exe topology --out C:\zsets-lab\topology-i7-14700K.json
 ```
+
+To look at a saved snapshot again, or one from another machine: `.\zsets.exe topology --from <file.json>`.
 
 Pass when the "Logical to physical map" block is identical to Coreinfo's "Logical to Physical Processor Map", there are
 three shared L2 clusters of four E-cores, and no command asked for admin rights.

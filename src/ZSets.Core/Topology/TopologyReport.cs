@@ -20,6 +20,11 @@ public static class TopologyReport
         sb.AppendLine(Inv,
             $"Logical processors: {topology.LogicalProcessors.Count} | Physical cores: {topology.Cores.Count} | Groups: {topology.Groups.Count} | Last-level cache domains: {topology.LastLevelCacheDomains.Count}");
         sb.AppendLine(Inv, $"Hybrid: {(topology.IsHybrid ? "yes" : "no")} | {Summary(topology)}");
+        var preferred = PreferredCores(topology);
+        if (preferred.Count > 0)
+        {
+            sb.AppendLine(Inv, $"Preferred cores (highest scheduling class): {string.Join(", ", preferred.Select(Label))}");
+        }
         sb.AppendLine();
 
         sb.AppendLine("Logical to physical map (compare with Coreinfo):");
@@ -29,18 +34,14 @@ public static class TopologyReport
         }
 
         sb.AppendLine();
-        sb.AppendLine("Core  Kind          Class  LLC  NUMA  L2 cluster  Logical processors (CPU Set ID)  State");
+        sb.AppendLine("Core  Kind          Class  Sched  LLC  NUMA  L2 cluster  Logical processors (CPU Set ID)  State");
         foreach (var core in topology.Cores)
         {
             var lps = string.Join(", ", core.LogicalProcessors.Select(lp => $"{lp.Ref} (0x{lp.CpuSetId:X})"));
-            var state = string.Join(" ", core.LogicalProcessors
-                .Select(lp => lp.Flags)
-                .Where(f => f != CpuSetState.None)
-                .Distinct()
-                .Select(f => f.ToString()));
+            var state = State(core);
             var cluster = core.ClusterNumber < 0 ? "?" : $"L2#{core.ClusterNumber}";
             sb.AppendLine(Inv,
-                $"{Label(core),-5} {core.Kind,-13} {core.EfficiencyClass,5}  {core.LastLevelCacheIndex,3}  {core.NumaNodeIndex,4}  {cluster,-10}  {lps,-31}  {(state.Length == 0 ? "-" : state)}");
+                $"{Label(core),-5} {core.Kind,-13} {core.EfficiencyClass,5}  {core.Primary.SchedulingClass,5}  {core.LastLevelCacheIndex,3}  {core.NumaNodeIndex,4}  {cluster,-10}  {lps,-31}  {(state.Length == 0 ? "-" : state)}");
         }
 
         var shared = topology.Clusters.Where(c => c.CoreNumbers.Count > 1).ToList();
@@ -87,6 +88,39 @@ public static class TopologyReport
         }
 
         return lines;
+    }
+
+    /// <summary>
+    /// Cores whose scheduling class is the highest on the machine, when classes differ. On Intel parts these are the
+    /// "favored" cores that reach the highest turbo clocks.
+    /// </summary>
+    /// <param name="topology">The topology.</param>
+    /// <returns>The preferred cores, or an empty list when every core has the same class.</returns>
+    public static IReadOnlyList<PhysicalCore> PreferredCores(CpuTopology topology)
+    {
+        ArgumentNullException.ThrowIfNull(topology);
+        var classes = topology.Cores.Select(c => c.Primary.SchedulingClass).Distinct().ToList();
+        if (classes.Count < 2)
+        {
+            return [];
+        }
+
+        var max = classes.Max();
+        return [.. topology.Cores.Where(c => c.Primary.SchedulingClass == max)];
+    }
+
+    private static string State(PhysicalCore core)
+    {
+        var flags = core.LogicalProcessors.Select(lp => lp.Flags).Distinct().ToList();
+        if (flags.Count == 1)
+        {
+            return flags[0] == CpuSetState.None ? string.Empty : flags[0].ToString();
+        }
+
+        // Threads of one core differ (for example one SMT sibling parked): show each thread.
+        return string.Join(" ", core.LogicalProcessors
+            .Where(lp => lp.Flags != CpuSetState.None)
+            .Select(lp => string.Create(Inv, $"{lp.Ref}:{lp.Flags}")));
     }
 
     private static string Label(PhysicalCore core) => core.Kind switch

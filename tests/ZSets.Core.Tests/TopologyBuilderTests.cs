@@ -68,6 +68,14 @@ public sealed class TopologyBuilderTests
     }
 
     [Fact]
+    public void I7_14700K_fixture_is_a_real_capture_with_parked_cores()
+    {
+        var snapshot = Fixtures.I7_14700K();
+        Assert.StartsWith("GetSystemCpuSetInformation", snapshot.Source, StringComparison.Ordinal);
+        Assert.Contains(I7.LogicalProcessors, lp => lp.Flags.HasFlag(CpuSetState.Parked));
+    }
+
+    [Fact]
     public void Uniform_CPU_is_not_hybrid()
     {
         var t = TopologyBuilder.Build(Fixtures.Uniform(8));

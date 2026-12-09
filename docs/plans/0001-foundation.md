@@ -33,5 +33,5 @@ organization, plus the first real feature, `zsets topology`, checked against Cor
 
 ## Follow-ups
 
-- Replace the synthesized fixture with real `zsets topology --out` output from the lab machine.
+- ~~Replace the synthesized fixture with real `zsets topology --out` output from the lab machine.~~ Done (#2).
 - Enable the `main` ruleset once the `build` check has run once.
