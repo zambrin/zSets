@@ -123,7 +123,10 @@ public static class TopologyReport
             .Select(lp => string.Create(Inv, $"{lp.Ref}:{lp.Flags}")));
     }
 
-    private static string Label(PhysicalCore core) => core.Kind switch
+    /// <summary>Short label of a core: <c>P3</c>, <c>E12</c>, <c>M5</c> (intermediate) or <c>C0</c> (uniform).</summary>
+    /// <param name="core">The core.</param>
+    /// <returns>The label.</returns>
+    public static string Label(PhysicalCore core) => core.Kind switch
     {
         CoreKind.Performance => $"P{core.Number}",
         CoreKind.Efficiency => $"E{core.Number}",

@@ -1,0 +1,129 @@
+namespace ZSets.Core.Policies;
+
+/// <summary>Which processes a profile steers (ADR-0004).</summary>
+public enum PolicyKind
+{
+    /// <summary>Default CPU Set on the game only. Background processes are left alone.</summary>
+    Game,
+    /// <summary>Background processes are moved off the game's cores, with EcoQoS and lower priority. The game is never opened.</summary>
+    Inverse,
+    /// <summary>Both: the game on its cores and the background on the rest, with no core shared.</summary>
+    InverseAndGame,
+}
+
+/// <summary>How many hardware threads of each SMT core the game gets.</summary>
+public enum SmtUse
+{
+    /// <summary>Both threads of each P-core (16 logical processors on an i7-14700K).</summary>
+    AllThreads,
+    /// <summary>Only the first thread of each P-core ("no-SMT" profile). The sibling is left idle, not given to the background.</summary>
+    OneThreadPerCore,
+}
+
+/// <summary>Priority class given to background processes by the Inverse policy. The game's priority is never changed.</summary>
+public enum BackgroundPriority
+{
+    /// <summary>Leave the priority class as it is.</summary>
+    Unchanged,
+    /// <summary><c>BELOW_NORMAL_PRIORITY_CLASS</c>.</summary>
+    BelowNormal,
+    /// <summary><c>IDLE_PRIORITY_CLASS</c>.</summary>
+    Idle,
+}
+
+/// <summary>Which background processes the Inverse policy steers.</summary>
+public enum BackgroundScope
+{
+    /// <summary>Every process that is not the game and not on the never-touch list.</summary>
+    AllOther,
+    /// <summary>Only the processes named in <see cref="BackgroundRules.Processes"/>.</summary>
+    Listed,
+}
+
+/// <summary>
+/// A per-game profile: which executables are the game, which policy to use and on which cores. Read from JSON with
+/// <see cref="ProfileJson"/>; see <c>docs/policies.md</c> for the format.
+/// </summary>
+/// <remarks>
+/// Properties have setters, not <c>init</c>: the System.Text.Json source generator sets every <c>init</c> property in
+/// one object initializer and would replace the defaults below with <c>default(T)</c> for missing JSON members.
+/// </remarks>
+public sealed record Profile
+{
+    /// <summary>The schema version this build writes and understands.</summary>
+    public const int CurrentSchemaVersion = 1;
+
+    /// <summary>Format version of the document.</summary>
+    public int SchemaVersion { get; set; } = CurrentSchemaVersion;
+
+    /// <summary>Short unique name, for example <c>cs2-inverse</c>.</summary>
+    public required string Name { get; set; }
+
+    /// <summary>Free text shown to the user.</summary>
+    public string? Description { get; set; }
+
+    /// <summary>Executable names of the game, for example <c>cs2.exe</c>. Case is ignored; <c>.exe</c> is optional.</summary>
+    public required IReadOnlyList<string> Executables { get; set; }
+
+    /// <summary>Which policy to apply.</summary>
+    public PolicyKind Policy { get; set; } = PolicyKind.Inverse;
+
+    /// <summary>
+    /// The game's cores. With the Inverse policy the game is not steered, but these cores (and their SMT siblings) are
+    /// still the ones kept free of background work.
+    /// </summary>
+    public GameCores GameCores { get; set; } = new();
+
+    /// <summary>What the Inverse policy does to background processes.</summary>
+    public BackgroundRules Background { get; set; } = new();
+
+    /// <summary>
+    /// Extra process names this profile must never steer, on top of the built-in <see cref="NeverTouchList"/>.
+    /// Supports <c>*</c> wildcards.
+    /// </summary>
+    public IReadOnlyList<string> NeverTouch { get; set; } = [];
+}
+
+/// <summary>Selects the game's cores from the topology.</summary>
+public sealed record GameCores
+{
+    /// <summary>Include every P-core. Requires a hybrid CPU.</summary>
+    public bool PerformanceCores { get; set; } = true;
+
+    /// <summary>Threads per P-core.</summary>
+    public SmtUse Smt { get; set; } = SmtUse.AllThreads;
+
+    /// <summary>
+    /// Also give the game the first <c>N</c> E-core clusters (cores that share one L2). On an i7-14700K, 2 adds
+    /// 8 E-cores for 24 logical processors in total ("P + 2 E clusters").
+    /// </summary>
+    public int EfficiencyClusters { get; set; }
+}
+
+/// <summary>What the Inverse policy does to background processes.</summary>
+public sealed record BackgroundRules
+{
+    /// <summary>
+    /// Restrict background processes to the last <c>N</c> E-core clusters that the game does not use. <c>null</c> means
+    /// every core the game does not use, except the preferred (favored) cores.
+    /// </summary>
+    public int? EfficiencyClusters { get; set; }
+
+    /// <summary>Turn on EcoQoS (power throttling) for background processes.</summary>
+    public bool EcoQoS { get; set; } = true;
+
+    /// <summary>Priority class for background processes.</summary>
+    public BackgroundPriority Priority { get; set; } = BackgroundPriority.BelowNormal;
+
+    /// <summary>Which processes count as background.</summary>
+    public BackgroundScope Scope { get; set; } = BackgroundScope.AllOther;
+
+    /// <summary>Process names steered when <see cref="Scope"/> is <see cref="BackgroundScope.Listed"/>. Supports <c>*</c>.</summary>
+    public IReadOnlyList<string> Processes { get; set; } = [];
+
+    /// <summary>
+    /// Also steer processes outside the game's Windows session (services in session 0). Off by default: services host
+    /// audio, input and drivers.
+    /// </summary>
+    public bool IncludeServices { get; set; }
+}

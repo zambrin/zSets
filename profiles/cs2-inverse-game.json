@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "name": "cs2-inverse-game",
+  "description": "CS2, Inverse + Game: cs2.exe on the P-cores, apps in your session on the E-cores with EcoQoS and BelowNormal.",
+  "executables": ["cs2.exe"],
+  "policy": "InverseAndGame",
+  "gameCores": { "performanceCores": true, "smt": "AllThreads", "efficiencyClusters": 0 },
+  "background": {
+    "efficiencyClusters": null,
+    "ecoQoS": true,
+    "priority": "BelowNormal",
+    "scope": "AllOther",
+    "processes": [],
+    "includeServices": false
+  },
+  "neverTouch": []
+}

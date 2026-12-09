@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "name": "example-p-plus-2e",
+  "description": "Example, Inverse + Game: game on 16 P-core threads + 2 E-core clusters (24 logical processors, for a game with 24 job threads); background on the last E-core cluster.",
+  "executables": ["game.exe"],
+  "policy": "InverseAndGame",
+  "gameCores": { "performanceCores": true, "smt": "AllThreads", "efficiencyClusters": 2 },
+  "background": {
+    "efficiencyClusters": 1,
+    "ecoQoS": true,
+    "priority": "BelowNormal",
+    "scope": "AllOther",
+    "processes": [],
+    "includeServices": false
+  },
+  "neverTouch": []
+}

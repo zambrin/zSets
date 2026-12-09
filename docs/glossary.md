@@ -24,3 +24,8 @@
 | **PresentMon** | Intel's open-source tool that records per-frame timing through ETW. |
 | **ETW** | Event Tracing for Windows. zSets uses it to see processes start and stop without polling. |
 | **VBS / HVCI** | Virtualization-based security / Memory Integrity. When on, Windows runs on a hypervisor (Coreinfo shows `HYPERVISOR *`). |
+| **Profile** | JSON file that names a game's executables, a policy and its core layout ([policies.md](policies.md)). |
+| **Plan** | What the policy engine decides for one profile on one machine: cores, actions, skipped processes, warnings. `zsets plan` prints it. |
+| **Never-touch list** | Processes no policy ever steers (`audiodg`, `dwm`, `csrss`, driver hosts, anti-cheat, ...). Profiles can add to it, never remove ([ADR-0012](adr/0012-never-touch-list-and-session-scope.md)). |
+| **Preferred / favored cores** | Cores with the highest `SchedulingClass` (P4 and P5 on the i7-14700K). They never get background work. |
+| **No-SMT profile** | Game gets one thread per P-core; the SMT siblings stay idle and are not given to the background. |

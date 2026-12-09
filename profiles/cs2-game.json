@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "name": "cs2-game",
+  "description": "CS2, Game: default CPU Set of all P-core threads (16) on cs2.exe. Compare with the in-game Only P-cores option (H8).",
+  "executables": ["cs2.exe"],
+  "policy": "Game",
+  "gameCores": { "performanceCores": true, "smt": "AllThreads", "efficiencyClusters": 0 },
+  "neverTouch": []
+}
