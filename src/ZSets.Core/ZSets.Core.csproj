@@ -5,4 +5,8 @@
     <Description>Platform-independent zSets logic: CPU topology model, policies and profiles. No Win32 calls.</Description>
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
+  <ItemGroup>
+    <!-- Profiles shipped with zSets: profiles/*.json at the repository root, embedded as ZSets.Profiles.<name>.json. -->
+    <EmbeddedResource Include="..\..\profiles\*.json" LogicalName="ZSets.Profiles.%(Filename)%(Extension)" />
+  </ItemGroup>
 </Project>

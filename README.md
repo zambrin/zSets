@@ -7,8 +7,8 @@ multi-CCD AMD Ryzen CPUs later, using the documented **CPU Sets** API instead of
 noise out of the game's way.
 
 > [!IMPORTANT]
-> zSets is early work. Today it only **reads** your CPU topology (`zsets topology`). Nothing in this version changes your
-> system.
+> zSets is early work. Today it only **reads**: your CPU topology (`zsets topology`) and what a policy would do
+> (`zsets plan`, a dry run). Nothing in this version changes your system.
 
 ## Why
 
@@ -19,10 +19,10 @@ zSets applies a small, reversible policy for the length of a game session:
 | Policy | What it does |
 | --- | --- |
 | **Game** | Gives the game process a default CPU Set (for example, all P-cores) |
-| **Inverse** | Moves known background processes to E-cores with EcoQoS and lower priority. Never touches the game |
+| **Inverse** | Moves background apps to E-cores with EcoQoS and lower priority. Never touches the game |
 | **Inverse + Game** | Both, with no overlap between the two sets |
 
-See [ADR-0004](docs/adr/0004-three-policies-game-inverse-combined.md) for details.
+See [docs/policies.md](docs/policies.md) for the layouts, the profile format and the never-touch list.
 
 ## Not a cheat
 
@@ -41,6 +41,8 @@ The full set of rules is in [SECURITY.md](SECURITY.md) and [ADR-0005](docs/adr/0
    .\zsets.exe topology
    .\zsets.exe topology --out topology.json   # also saves the raw snapshot
    .\zsets.exe topology --from topology.json  # shows a saved snapshot
+   .\zsets.exe profiles                       # profiles shipped with zSets
+   .\zsets.exe plan cs2-inverse-game          # what that profile would do here (dry run)
    ```
 
 On an Intel Core i7-14700K the core map matches Sysinternals Coreinfo line by line:
@@ -55,9 +57,9 @@ On an Intel Core i7-14700K the core map matches Sysinternals Coreinfo line by li
 
 | Milestone | Scope | State |
 | --- | --- | --- |
-| 1 · Foundation | Solution, CI, docs, `zsets topology` | In progress |
+| 1 · Foundation | Solution, CI, docs, `zsets topology` | Done |
 | 2 · Lab | Baselines with PresentMon (CS2 benchmark map, Battlefield 6), open hypotheses | Planned |
-| 3 · Policy engine | Profiles and the pure policy engine (Game, Inverse, Inverse + Game) | Planned |
+| 3 · Policy engine | Profiles and the pure policy engine (Game, Inverse, Inverse + Game), `zsets plan` | In progress |
 | 4 · Power | Session power plan with backup and guaranteed restore | Planned |
 | 5 · Applier and CLI | `zsets apply / restore / diag`, undo journal, `--dry-run` | Planned |
 | 6 · Service and detection | Windows service, ETW process detection | Planned |
@@ -69,6 +71,7 @@ The dependency graph is in [docs/roadmap.md](docs/roadmap.md).
 ## Documentation
 
 - [Architecture](docs/architecture.md), with diagrams
+- [Policies and profiles](docs/policies.md)
 - [Architecture decision records](docs/adr/README.md)
 - [Research notes and lab results](docs/research/README.md)
 - [Runbooks](docs/runbooks/README.md): baseline measurement, testing a PR build, resetting the system

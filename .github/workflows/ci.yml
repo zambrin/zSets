@@ -71,6 +71,8 @@ jobs:
           & $exe topology;           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & $exe topology --json --out smoke.json | Out-Null; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & $exe topology --from smoke.json | Out-Null;       if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $exe profiles;                                     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $exe plan cs2-inverse --from smoke.json;          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           "{0:N1} MB" -f ((Get-Item $exe).Length / 1MB)
 
       - name: Short commit id

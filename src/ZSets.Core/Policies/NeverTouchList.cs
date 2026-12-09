@@ -1,0 +1,89 @@
+namespace ZSets.Core.Policies;
+
+/// <summary>Why a process is on the built-in never-touch list.</summary>
+public enum NeverTouchCategory
+{
+    /// <summary>Kernel and session-critical Windows processes.</summary>
+    WindowsCore,
+    /// <summary>Audio, compositor and input: steering them causes crackle, stutter or input lag.</summary>
+    AudioVideoInput,
+    /// <summary>User-mode driver hosts and peripheral software (mice, keyboards, headsets, RGB).</summary>
+    DriversAndPeripherals,
+    /// <summary>Anti-cheat processes and services (ADR-0005).</summary>
+    AntiCheat,
+    /// <summary>Measurement tools: steering them would skew the numbers.</summary>
+    Measurement,
+    /// <summary>zSets itself.</summary>
+    Self,
+}
+
+/// <summary>One built-in never-touch rule.</summary>
+/// <param name="Pattern">Process name pattern (see <see cref="ProcessNamePattern"/>).</param>
+/// <param name="Category">Why it is protected.</param>
+public sealed record NeverTouchEntry(string Pattern, NeverTouchCategory Category);
+
+/// <summary>
+/// Processes no policy ever steers, whatever a profile says (ADR-0004, ADR-0011). Profiles can add names to it but can
+/// never remove one. The game's own executables may not appear here either.
+/// </summary>
+public static class NeverTouchList
+{
+    /// <summary>The built-in entries.</summary>
+    public static IReadOnlyList<NeverTouchEntry> BuiltIn { get; } =
+    [
+        // Windows core. Most of them deny a limited handle anyway; listing them keeps the plan honest.
+        new("System", NeverTouchCategory.WindowsCore),
+        new("Idle", NeverTouchCategory.WindowsCore),
+        new("Secure System", NeverTouchCategory.WindowsCore),
+        new("Registry", NeverTouchCategory.WindowsCore),
+        new("Memory Compression", NeverTouchCategory.WindowsCore),
+        new("smss", NeverTouchCategory.WindowsCore),
+        new("csrss", NeverTouchCategory.WindowsCore),
+        new("wininit", NeverTouchCategory.WindowsCore),
+        new("winlogon", NeverTouchCategory.WindowsCore),
+        new("services", NeverTouchCategory.WindowsCore),
+        new("lsass", NeverTouchCategory.WindowsCore),
+        new("LsaIso", NeverTouchCategory.WindowsCore),
+        new("svchost", NeverTouchCategory.WindowsCore), // hosts Windows Audio, input and many driver services
+        new("fontdrvhost", NeverTouchCategory.WindowsCore),
+        new("MsMpEng", NeverTouchCategory.WindowsCore),
+
+        // Audio, compositor and input.
+        new("audiodg", NeverTouchCategory.AudioVideoInput),
+        new("dwm", NeverTouchCategory.AudioVideoInput),
+        new("ctfmon", NeverTouchCategory.AudioVideoInput),
+        new("TextInputHost", NeverTouchCategory.AudioVideoInput),
+
+        // Driver hosts and peripheral software.
+        new("WUDFHost", NeverTouchCategory.DriversAndPeripherals),
+        new("NVDisplay.Container", NeverTouchCategory.DriversAndPeripherals),
+        new("atiesrxx", NeverTouchCategory.DriversAndPeripherals),
+        new("atieclxx", NeverTouchCategory.DriversAndPeripherals),
+        new("RtkAudUService64", NeverTouchCategory.DriversAndPeripherals),
+        new("lghub*", NeverTouchCategory.DriversAndPeripherals),
+        new("Razer*", NeverTouchCategory.DriversAndPeripherals),
+        new("iCUE*", NeverTouchCategory.DriversAndPeripherals),
+        new("Corsair*", NeverTouchCategory.DriversAndPeripherals),
+        new("SteelSeries*", NeverTouchCategory.DriversAndPeripherals),
+
+        // Anti-cheat.
+        new("EasyAntiCheat*", NeverTouchCategory.AntiCheat),
+        new("BEService*", NeverTouchCategory.AntiCheat),
+        new("EAAntiCheat*", NeverTouchCategory.AntiCheat),
+        new("vgc", NeverTouchCategory.AntiCheat),
+        new("vgtray", NeverTouchCategory.AntiCheat),
+        new("FACEIT*", NeverTouchCategory.AntiCheat),
+
+        // Measurement.
+        new("PresentMon*", NeverTouchCategory.Measurement),
+
+        // zSets.
+        new("zsets*", NeverTouchCategory.Self),
+    ];
+
+    /// <summary>Finds the built-in entry that protects a process.</summary>
+    /// <param name="processName">Process name.</param>
+    /// <returns>The entry, or null when the process is not protected by the built-in list.</returns>
+    public static NeverTouchEntry? Find(string processName) =>
+        BuiltIn.FirstOrDefault(e => ProcessNamePattern.Matches(e.Pattern, processName));
+}

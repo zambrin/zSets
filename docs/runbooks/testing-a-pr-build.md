@@ -15,6 +15,19 @@ it there with a `SHA256.txt`; the steps below are for doing it by hand.
    GitHub's temporary merge commit, so it differs from the `<commit>` in the artifact name; that is expected.
 6. Send the output (or the files the PR asks for) back in the pull request or chat.
 
+## Milestone 3 check (policy engine)
+
+```powershell
+.\zsets.exe profiles
+.\zsets.exe plan cs2-inverse-game
+.\zsets.exe plan cs2-game-nosmt
+```
+
+Run them with CS2 closed, then again with CS2 open at the main menu. Pass when: the game cores and background cores match
+the table in [policies.md](../policies.md#layouts-on-the-i7-14700k); `cs2` shows up as "running as" with only a CPU Set
+action (never EcoQoS or priority); `audiodg`, `dwm`, `csrss` and your peripheral software are under "Left alone"; nothing
+asked for admin rights. Nothing is changed by these commands.
+
 ## Milestone 1 check
 
 ```powershell

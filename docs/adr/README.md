@@ -15,3 +15,5 @@ New ADRs start from [template.md](template.md) and land in the same pull request
 | [0008](0008-intel-hybrid-first.md) | Support Intel hybrid CPUs first, AMD multi-CCD later | Accepted |
 | [0009](0009-trunk-based-flow-and-windows-ci.md) | Trunk-based flow, Windows CI, everything in English | Accepted |
 | [0010](0010-cs2-benchmark-map-as-lab-game.md) | Use CS2 on the community benchmark map as the lab game | Accepted |
+| [0011](0011-pure-policy-engine-and-profile-format.md) | Plan policies with a pure engine from JSON profiles | Accepted |
+| [0012](0012-never-touch-list-and-session-scope.md) | Protect a built-in never-touch list and keep Inverse to the game's session | Accepted |
