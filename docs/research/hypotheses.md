@@ -12,3 +12,4 @@ never by reasoning alone.
 | H5 | Keeping P-cores unparked (`CPMINCORES1` > 0) during a session improves 1% lows on the 14700K | Stock Balanced lets every P-core park | A/B with the zSets test plan vs stock, 3 runs each |
 | H6 | VBS / Memory Integrity changes the size of any gain | The lab machine runs with a hypervisor | Record VBS state in every result; one optional run with VBS off, restored afterwards |
 | H7 | 24 job threads on 16 P-core logical processors queue up | Game policy on all P-cores may lose to stock on Battlefield 6 | Compare Game (P only) vs P + 2 E clusters with matching job count |
+| H8 | A default CPU Set of P-cores leaves CS2's thread pool at 19 workers, unlike the in-game "Only P-cores" (7) | The game sizes its pool from physical cores; 19 workers on 16 P-core threads may queue and lose to the built-in option | Apply the Game policy with zSets, read `sys_info` in the console, and A/B against config E of the CS2 baseline |

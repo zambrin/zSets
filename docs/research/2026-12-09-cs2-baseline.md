@@ -64,12 +64,53 @@ The map's own console result (whole map, its own P1 definition):
    act on. Spread between runs is ~1% (average) and under 1% (1% low). Run 2 had one 23 ms hitch, which shows in its
    0.1% low.
 
-**Reference baseline for zSets A/B: config C** (1280×960, low, VSync off, Reflex On + Boost, Game CPU usage
+**Stock reference for zSets A/B: config C** (1280×960, low, VSync off, Reflex On + Boost, Game CPU usage
 "No preference").
+
+## Built-in core preference (Game CPU usage)
+
+CS2 also offers a "Game CPU usage" choice. Two more series at config C (same settings, only that option changed).
+`sys_info` in the CS2 console shows how it changes the engine's thread pool:
+
+| Game CPU usage | Engine thread pool |
+| --- | --- |
+| No preference (config C) | 19 threads |
+| Prefer P-cores | 19 threads |
+| Only P-cores | **7 threads** |
+
+So the pool is sized from **physical cores minus one** (20 − 1 = 19; 8 P-cores − 1 = 7), not from logical processors.
+
+| Config | Run | Avg FPS | 1% low | 0.1% low | p99 frame time | Mean CPUBusy |
+| --- | --- | --- | --- | --- | --- | --- |
+| C · No preference | 1–3 | 664.9 / 663.7 / 658.0 | 223.2 / 221.6 / 222.5 | 196.4 / 181.5 / 202.1 | 4.27 / 4.25 / 4.30 ms | 1.43 ms |
+| D · Prefer P-cores | 1–3 | 690.0 / 684.4 / 679.8 | 224.1\* / 230.7 / 231.1 | 166.2\* / 209.8 / 203.8 | 4.14 / 4.14 / 4.13 ms | 1.38 ms |
+| E · Only P-cores | 1–3 | 697.0 / 681.7 / 683.1 | 227.6\* / 234.9 / 234.5 | 173.0\* / 209.2 / 210.9 | 4.09 / 4.06 / 4.07 ms | 1.37 ms |
+
+\* Run 1 of D and E each had one ~36 ms hitch while the present mode briefly switched to "Hardware: Independent Flip"
+(something drew over the game, such as a notification). It drags those runs' 1% and 0.1% lows down; it is not caused by
+the setting.
+
+Map console results: D 755.6 / 727.3 / 725.6 avg (P1 261.4 / 247.9 / 256.8); E 762.3 / 732.4 / 751.8 avg
+(P1 266.7 / 260.6 / 270.0).
+
+Versus C (means of 3 runs; in brackets, runs 2–3 only):
+
+| | Avg FPS | 1% low | p99 frame time |
+| --- | --- | --- | --- |
+| D · Prefer P-cores | +3.4% | +2.8% (+3.8%) | −3.0% |
+| E · Only P-cores | +3.8% | +4.5% (+5.5%) | −4.7% |
+
+### Findings
+
+6. **Keeping CS2 off the E-cores helps, beyond noise** (noise ~1%). Only P-cores is best on every metric even though it
+   runs 7 worker threads instead of 19: on this CPU the E-cores cost more than the extra workers bring.
+7. **This is the bar for the zSets Game policy.** A CPU Set of P-cores applied from outside does not change what the game
+   counts as cores, so CS2 would keep 19 workers on 16 P-core threads (new hypothesis H8). zSets must match "Only
+   P-cores", and the Inverse policy can add on top of it by clearing background work off the P-cores.
 
 ## Next
 
-- Competing baselines at config C: the same 3 runs with Game CPU usage set to **"Prefer P-cores"** and to
-  **"Only P-cores"**. These are the built-in equivalent of the zSets Game policy, so zSets has to beat or match them,
-  and the Inverse policy can be combined with them.
-- A/B against config C once the Inverse policy can be applied (milestone 5), and the H5 power plan test before that.
+- Use **E (Only P-cores)** as the bar for the Game policy and **C** as the stock reference; repeat C, D and E on the same
+  day as any zSets A/B, since background state drifts.
+- Keep notifications and overlays quiet during runs (Do Not Disturb) to avoid present-mode switches.
+- A/B against C and E once the Inverse policy can be applied (milestone 5), and the H5 power plan test before that.
