@@ -145,7 +145,7 @@ public sealed partial class WatchService : BackgroundService, IServiceApi
 
         var topology = TopologyBuilder.Build(TopologyReader.Capture());
         var store = new FileJournalStore(ServicePaths.Journal);
-        var controller = new AutoApplyController(topology, new Win32ProcessControl(), store, TimeProvider.System, Environment.ProcessId, IsHeldByCli);
+        var controller = new AutoApplyController(topology, new Win32ProcessControl(), store, TimeProvider.System, Environment.ProcessId, IsHeldByCli, new Win32PowerControl());
 
         // A journal left by a killed service or a power loss is undone before anything else (ADR-0013).
         var recovered = controller.Recover();

@@ -25,7 +25,7 @@ is the first thing to measure.
 - A profile has a `power` section. `mode: Coexist` is the default: the plan is never read for writing, never changed.
   `mode: Session` ("zSets in control") names the settings to change, by `powercfg` alias or `subgroup/setting` GUID pair;
   each value is written for AC and DC. The profile validator checks aliases, ranges and duplicates.
-- `PowerSession` (Core) follows the game: when the plan has a game process it copies the **currently active** plan into a
+- `PowerSession` (Core) follows the game, in `zsets apply` and in the service's `AutoApplyController`: when the plan has a game process it copies the **currently active** plan into a
   new plan `zSets session (<profile>)`, writes the settings and activates it; when the game leaves it reactivates the
   previous plan and deletes the copy. A failed activation is undone at once and not retried until the game exits.
 - Write-ahead: the new plan's GUID is chosen first and a `powerPlan` journal entry `{previousScheme, sessionScheme}` is
@@ -42,7 +42,7 @@ is the first thing to measure.
 
 - Nothing changes for profiles without a `power` section; the shipped ones stay Coexist except `cs2-game-power`.
 - A killed `zsets apply` leaves the copy active until the next `zsets apply`, `zsets restore` or logon. The service
-  (#16) will restore it right away.
+  (ADR-0016) drives the same `PowerSession` and replays its own journal when it starts.
 - If `zsets.exe` is moved or deleted before the next logon, the `RunOnce` entry fails harmlessly; `zsets restore` or
   `powercfg /setactive` still fix it.
 - Windows 11's power mode slider (overlay) is not touched; its interaction with a copied plan is measured in the lab.

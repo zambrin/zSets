@@ -89,9 +89,16 @@ flowchart TD
     D -- denied / error --> J[Kept in the journal<br/>for an elevated zsets restore]
 ```
 
+## In the service
+
+The zSets service ([ADR-0016](adr/0016-windows-service-with-etw-detection.md)) drives the same `PowerSession`: the plan
+comes on when the service starts a session for a game and goes away when the game exits, the profile is disabled, the
+service is paused or stopped. A journal left by a killed service is replayed when it starts (`Recover`). The service
+runs as LocalSystem, so it does not use the per-user `RunOnce` net below.
+
 ## Safety nets
 
-- `zsets apply` replays a leftover journal when it starts.
+- `zsets apply` and the service replay a leftover journal when they start.
 - While a copy is active, `HKCU\Software\Microsoft\Windows\CurrentVersion\RunOnce` holds `"zsets.exe" restore` (value
   `zSets restore`): the next logon after a reboot or a kill puts the plan back. A clean restore removes it.
 - `zsets status` and `zsets power` print the active plan and mark a zSets copy with `· created by zSets`.
@@ -107,4 +114,3 @@ Plans are per machine but any user can switch them. If creating or writing the c
 
 - The Windows 11 power mode slider (an overlay on top of the plan) is left alone; what it does to a copied plan is a lab
   question.
-- The background service (#16) will drive the same `PowerSession` from process start and exit events.
