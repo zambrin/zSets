@@ -20,7 +20,8 @@ Goal: measure a zSets profile on the CS2 benchmark map against the stock baselin
 | `stock` | No preference | off | (baseline) |
 | `onlyp` | Only P-cores | off | (baseline, config E) |
 | `inverse` | No preference | `zsets apply cs2-inverse` | `stock` |
-| `game` | No preference | `zsets apply cs2-game` | `onlyp` (hypothesis H8) |
+| `game` | No preference | `zsets apply cs2-game` (whole chain: Steam, helpers, cs2) | `stock` and `onlyp` (H8, ADR-0014) |
+| `game-exe` | No preference | `zsets apply cs2-game-exe` (cs2.exe alone, as before ADR-0014) | `game` |
 | `inverse-game` | No preference | `zsets apply cs2-inverse-game` | `stock` and `onlyp` |
 
 ## Each configuration
@@ -32,7 +33,8 @@ Goal: measure a zSets profile on the CS2 benchmark map against the stock baselin
    C:\zsets-lab\builds\<build>\zsets.exe apply cs2-inverse
    ```
 
-   Check the output: `Result:` should show the processes as `applied`; `access denied` on a few elevated processes
+   Check the output: the `Chain` line should read `steam.exe (…) [launcher] → cs2.exe (…)` with the web helpers; if it
+   says `none` or warns about no known launcher, CS2 was not started from Steam. `Result:` should show the processes as `applied`; `access denied` on a few elevated processes
    is expected. With the Game policy, `cs2` must show `CPU Set → GAME (16): applied`.
 3. In an **admin** PowerShell, run the measurement script with the config name:
 

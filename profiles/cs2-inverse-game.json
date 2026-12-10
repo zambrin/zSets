@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "name": "cs2-inverse-game",
-  "description": "CS2, Inverse + Game: cs2.exe on the P-cores, apps in your session on the E-cores with EcoQoS and BelowNormal. Steam is on the built-in never-touch list.",
+  "description": "CS2, Inverse + Game: the game chain (Steam, its web helpers, cs2.exe and its children) on the P-cores, other apps in your session on the E-cores with EcoQoS and BelowNormal.",
   "executables": ["cs2.exe"],
   "policy": "InverseAndGame",
   "gameCores": { "performanceCores": true, "smt": "AllThreads", "efficiencyClusters": 0 },

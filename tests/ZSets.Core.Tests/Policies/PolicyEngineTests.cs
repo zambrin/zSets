@@ -241,7 +241,7 @@ public sealed class PolicyEngineTests
     {
         var plan = Plan(Profile(PolicyKind.Inverse));
 
-        Assert.Empty(plan.Warnings);
+        Assert.DoesNotContain(plan.Warnings, w => w.Contains("still sees", StringComparison.Ordinal));
     }
 
     [Fact]

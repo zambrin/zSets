@@ -172,6 +172,7 @@ internal static class ApplyCommand
             var processes = ProcessLister.Snapshot();
             var plan = PolicyEngine.Plan(topology, profile, processes, session);
             IReadOnlyList<ActionOutcome> outcomes;
+            IReadOnlyList<RestoreOutcome> released;
             lock (gate)
             {
                 if (restored)
@@ -179,7 +180,17 @@ internal static class ApplyCommand
                     break;
                 }
 
+                // First undo what no longer fits (Steam after the game exits), then apply the plan (ADR-0014).
+                released = applier.Release(plan, processes.Select(p => p.Id));
                 outcomes = applier.Apply(plan, processes.Select(p => p.Id));
+            }
+
+            if (released.Count > 0)
+            {
+                var text = ApplyReport.FormatRestore(released);
+                RunLog.Write("released (left its side):" + Environment.NewLine + text);
+                Console.WriteLine($"{DateTime.Now:HH:mm:ss} released (left the game chain or changed side):");
+                Console.Write(text);
             }
 
             Report(plan, outcomes, first);

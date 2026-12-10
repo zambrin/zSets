@@ -35,6 +35,8 @@ public enum SkipReason
     Kernel,
     /// <summary>The game itself, under the Inverse policy, which never opens the game.</summary>
     Game,
+    /// <summary>A member of the game chain (launcher, helper, child) under the Inverse policy, which leaves it free.</summary>
+    GameChain,
     /// <summary>On the built-in never-touch list.</summary>
     NeverTouch,
     /// <summary>On the profile's own never-touch list.</summary>
@@ -59,6 +61,7 @@ public sealed record SkippedProcess(ProcessInfo Process, SkipReason Reason, stri
 /// <param name="Game">The game's cores. With the Inverse policy these are the cores kept free of background work.</param>
 /// <param name="Background">Background cores; null for the Game policy.</param>
 /// <param name="GameProcesses">Running processes that match the game's executables.</param>
+/// <param name="Chain">The game chain (ADR-0014); empty when the game is not running or the profile turns chains off.</param>
 /// <param name="SessionId">The Windows session the background rules apply to.</param>
 /// <param name="Actions">Actions, game first.</param>
 /// <param name="Skipped">Processes left alone.</param>
@@ -68,6 +71,7 @@ public sealed record PolicyPlan(
     CoreAssignment Game,
     CoreAssignment? Background,
     IReadOnlyList<ProcessInfo> GameProcesses,
+    GameChain Chain,
     int SessionId,
     IReadOnlyList<PolicyAction> Actions,
     IReadOnlyList<SkippedProcess> Skipped,

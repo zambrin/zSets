@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "name": "cs2-game-nosmt",
-  "description": "CS2, Game, no-SMT: one thread per P-core (8 logical processors). The SMT siblings stay idle.",
+  "description": "CS2, Game, no-SMT: the game chain on one thread per P-core (8 logical processors). The SMT siblings stay idle.",
   "executables": ["cs2.exe"],
   "policy": "Game",
   "gameCores": { "performanceCores": true, "smt": "OneThreadPerCore", "efficiencyClusters": 0 },

@@ -28,6 +28,7 @@ public static class PlanReport
             (plan.GameProcesses.Count == 0
                 ? "not running"
                 : "running as " + string.Join(", ", plan.GameProcesses.Select(g => string.Create(Inv, $"{g.Name} (PID {g.Id}, session {g.SessionId})")))));
+        sb.AppendLine("Chain       " + DescribeChain(plan));
         sb.AppendLine();
 
         sb.AppendLine(Inv, $"{(plan.SteersGame ? "Game cores" : "Kept free"),-11} {Describe(plan.Game)}");
@@ -79,6 +80,53 @@ public static class PlanReport
         }
 
         return sb.ToString();
+    }
+
+    /// <summary>Describes the game chain in one line.</summary>
+    /// <param name="plan">The plan.</param>
+    /// <returns>Text such as <c>steam.exe (launcher) → cs2.exe · 1 child · 9 launcher helpers</c>.</returns>
+    public static string DescribeChain(PolicyPlan plan)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        if (!plan.Profile.Chain.Enabled)
+        {
+            return "off (only the game's executables)";
+        }
+
+        var chain = plan.Chain;
+        if (chain.Members.Count == 0)
+        {
+            return "none (game not running)";
+        }
+
+        string Names(ChainRole role) => string.Join(", ", chain.Members.Where(m => m.Role == role)
+            .Select(m => string.Create(Inv, $"{m.Process.Name} ({m.Process.Id})")));
+        int Count(ChainRole role) => chain.Members.Count(m => m.Role == role);
+
+        var top = new List<string>();
+        if (Count(ChainRole.Launcher) > 0)
+        {
+            top.Add(Names(ChainRole.Launcher) + " [launcher]");
+        }
+
+        if (Count(ChainRole.Ancestor) > 0)
+        {
+            top.Add(Names(ChainRole.Ancestor));
+        }
+
+        top.Add(Names(ChainRole.Game));
+        var text = string.Create(Inv, $"{chain.Members.Count} process(es): {string.Join(" → ", top)}");
+        if (Count(ChainRole.Descendant) is var children and > 0)
+        {
+            text += string.Create(Inv, $" · {children} child process(es)");
+        }
+
+        if (Count(ChainRole.LauncherChild) is var helpers and > 0)
+        {
+            text += string.Create(Inv, $" · {helpers} launcher helper(s)");
+        }
+
+        return text;
     }
 
     /// <summary>Describes an assignment: counts, cores, logical processors and CPU Set IDs.</summary>
@@ -135,6 +183,7 @@ public static class PlanReport
     {
         SkipReason.Kernel => "kernel (PID 0/4)",
         SkipReason.Game => "game (Inverse: not opened)",
+        SkipReason.GameChain => "game chain (Inverse: left free)",
         SkipReason.NeverTouch => "never-touch (built-in)",
         SkipReason.ProfileNeverTouch => "never-touch (profile)",
         SkipReason.OtherSession => "other session (services)",

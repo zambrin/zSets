@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "name": "cs2-game-exe",
+  "description": "CS2, Game on cs2.exe alone (chain off, the behavior before ADR-0014): all P-core threads (16). For comparison with cs2-game.",
+  "executables": ["cs2.exe"],
+  "policy": "Game",
+  "gameCores": { "performanceCores": true, "smt": "AllThreads", "efficiencyClusters": 0 },
+  "chain": { "enabled": false },
+  "neverTouch": []
+}

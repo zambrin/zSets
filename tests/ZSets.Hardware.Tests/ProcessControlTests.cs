@@ -50,6 +50,23 @@ public sealed class ProcessControlTests : IDisposable
     }
 
     [Fact]
+    public void Process_list_gives_parent_and_creation_time_without_a_handle()
+    {
+        var snapshot = ProcessLister.Snapshot();
+
+        var child = Assert.Single(snapshot, p => p.Id == _child.Id);
+        Assert.Equal("PING", child.Name.ToUpperInvariant());
+        Assert.Equal(Environment.ProcessId, child.ParentId);
+        Assert.Equal(Key().CreationTime, child.CreationTime);
+        Assert.Contains(snapshot, p => p.Id == 4 && p.Name == "System");
+        Assert.Contains(snapshot, p => p.Id == 0);
+
+        // The test host and its child form a chain when the child is the "game".
+        var chain = GameChain.Build(snapshot, [child], new ChainRules());
+        Assert.Equal(ChainRole.Game, chain.Find(child.Id)!.Role);
+    }
+
+    [Fact]
     public void CPU_Sets_round_trip()
     {
         var key = Key();
@@ -98,6 +115,7 @@ public sealed class ProcessControlTests : IDisposable
             new CoreAssignment([], []),
             null,
             [],
+            GameChain.Empty,
             0,
             [new SetDefaultCpuSetsAction(process, PlanSide.Background, ids), new SetEcoQoSAction(process), new SetPriorityAction(process, BackgroundPriority.Idle)],
             [],

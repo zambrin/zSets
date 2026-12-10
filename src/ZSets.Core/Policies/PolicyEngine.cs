@@ -34,6 +34,7 @@ public static class PolicyEngine
             .OrderBy(p => p.Id)
             .ToList();
         var sessionId = gameProcesses.Count > 0 ? gameProcesses[0].SessionId : interactiveSessionId;
+        var chain = GameChain.Build(processes, gameProcesses, profile.Chain);
 
         var gameActions = new List<PolicyAction>();
         var backgroundActions = new List<PolicyAction>();
@@ -47,7 +48,8 @@ public static class PolicyEngine
                 continue;
             }
 
-            if (NeverTouchList.Find(process.Name) is { } entry)
+            var member = chain.Find(process.Id);
+            if (NeverTouchList.Find(process.Name) is { } entry && !(member is not null && NeverTouchList.AllowsGameChain(entry)))
             {
                 skipped.Add(new SkippedProcess(process, SkipReason.NeverTouch, $"{entry.Category}: {entry.Pattern}"));
                 continue;
@@ -59,16 +61,21 @@ public static class PolicyEngine
                 continue;
             }
 
-            if (gameProcesses.Contains(process))
+            var isGame = gameProcesses.Contains(process);
+            if (isGame || member is not null)
             {
                 if (steersGame)
                 {
-                    // Only the CPU Set: no priority, no EcoQoS, nothing else on the game (ADR-0005).
+                    // Only the CPU Set: no priority, no EcoQoS, nothing else on the game or its chain (ADR-0005).
                     gameActions.Add(new SetDefaultCpuSetsAction(process, PlanSide.Game, game.CpuSetIds));
+                }
+                else if (isGame)
+                {
+                    skipped.Add(new SkippedProcess(process, SkipReason.Game, "Inverse policy never opens the game"));
                 }
                 else
                 {
-                    skipped.Add(new SkippedProcess(process, SkipReason.Game, "Inverse policy never opens the game"));
+                    skipped.Add(new SkippedProcess(process, SkipReason.GameChain, member!.Role.ToString()));
                 }
 
                 continue;
@@ -109,21 +116,28 @@ public static class PolicyEngine
             game,
             background,
             gameProcesses,
+            chain,
             sessionId,
             [.. gameActions, .. backgroundActions],
             skipped,
-            Warnings(topology, profile, game, gameProcesses, steersGame));
+            Warnings(topology, profile, game, gameProcesses, chain, steersGame));
     }
 
     private static bool IsKernel(ProcessInfo process) => process.Id is 0 or 4;
 
     private static List<string> Warnings(
-        CpuTopology topology, Profile profile, CoreAssignment game, List<ProcessInfo> gameProcesses, bool steersGame)
+        CpuTopology topology, Profile profile, CoreAssignment game, List<ProcessInfo> gameProcesses, GameChain chain, bool steersGame)
     {
         var warnings = new List<string>();
         if (gameProcesses.Count == 0)
         {
             warnings.Add($"The game is not running (no process named {string.Join(" or ", profile.Executables)}).");
+        }
+
+        if (profile.Chain.Enabled && gameProcesses.Count > 0 && chain.Launchers.Count == 0)
+        {
+            warnings.Add(
+                "No known launcher started the game: the chain stops below the shell. Add the launcher to chain.launchers if it has one.");
         }
 
         if (steersGame)

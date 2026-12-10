@@ -71,6 +71,24 @@ public static class ProfileValidator
             problems.Add("neverTouch and background.processes cannot have empty entries.");
         }
 
+        if (profile.Chain.Launchers.Any(string.IsNullOrWhiteSpace))
+        {
+            problems.Add("chain.launchers cannot have empty entries.");
+        }
+
+        foreach (var launcher in profile.Chain.Launchers.Where(l => !string.IsNullOrWhiteSpace(l)))
+        {
+            if (profile.Executables.Where(e => !string.IsNullOrWhiteSpace(e)).FirstOrDefault(e => ProcessNamePattern.Matches(launcher, e)) is { } exe)
+            {
+                problems.Add($"chain.launchers entry '{launcher}' matches the game executable '{exe}'.");
+            }
+
+            if (ProcessNamePattern.FirstMatch(GameChain.Boundaries, launcher.Replace("*", string.Empty, StringComparison.Ordinal)) is { } boundary)
+            {
+                problems.Add($"chain.launchers entry '{launcher}' names the shell process '{boundary}', which never joins a chain.");
+            }
+        }
+
         return problems;
     }
 

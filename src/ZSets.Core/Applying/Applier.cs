@@ -86,6 +86,45 @@ public sealed class Applier(IProcessControl control, JournalSession journal, Tim
         return outcomes;
     }
 
+    /// <summary>
+    /// Undoes, right away, the changes recorded for running processes that the plan no longer puts on the same side:
+    /// for example Steam after the game exits (it left the game chain), or a process that joined the chain after it was
+    /// moved to the background. Call it before <see cref="Apply"/> with the same plan, so a released process can be
+    /// applied again for its new side in the same pass.
+    /// </summary>
+    /// <param name="plan">The current plan.</param>
+    /// <param name="running">Every running process ID. Entries of exited processes are left for the final restore.</param>
+    /// <returns>One outcome per released entry, newest first.</returns>
+    public IReadOnlyList<RestoreOutcome> Release(PolicyPlan plan, IEnumerable<int> running)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        ArgumentNullException.ThrowIfNull(running);
+        var alive = running.ToHashSet();
+        var wanted = plan.Actions
+            .Select(a => (a.Process.Id, Side: a is SetDefaultCpuSetsAction c ? c.Side : PlanSide.Background))
+            .ToHashSet();
+
+        var stale = journal.Entries
+            .OfType<ProcessJournalEntry>()
+            .Where(e => alive.Contains(e.ProcessId) && !wanted.Contains((e.ProcessId, e.Side)))
+            .Reverse()
+            .ToList();
+        if (stale.Count == 0)
+        {
+            return [];
+        }
+
+        var outcomes = stale.Select(e => Restorer.RestoreOne(control, e)).ToList();
+        journal.RemoveAll(outcomes.Where(o => o.Settled).Select(o => o.Entry));
+        foreach (var entry in stale)
+        {
+            // Let Apply open it again for the side it is on now (or leave it alone if it is on no side).
+            _handled.Remove(entry.ProcessId);
+        }
+
+        return outcomes;
+    }
+
     private ActionOutcome ApplyOne(ProcessKey key, PolicyAction action) => action switch
     {
         SetDefaultCpuSetsAction a => ApplyCpuSets(key, a),

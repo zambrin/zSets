@@ -89,14 +89,21 @@ journal matters for background apps that keep running.
 stateDiagram-v2
     [*] --> Applying: zsets apply
     Applying --> Holding: first pass done
-    Holding --> Applying: every 2 s (new processes only)
+    Holding --> Applying: every 2 s (release what left its side, then new processes)
     Holding --> Restoring: Enter · Ctrl+C · zsets restore · --duration elapsed
     Holding --> Restoring: window closed · log off · shutdown (restored inside the handler)
     Restoring --> [*]: journal deleted (exit 0) or entries left (exit 3)
 ```
 
-While holding, a game that starts later or restarts gets its CPU Set as soon as it appears. With the Inverse policy,
-new background apps in the game's session are moved too.
+While holding, a game that starts later or restarts gets its CPU Set as soon as it appears, and so do new members of
+its chain ([ADR-0014](adr/0014-game-process-chain.md)). With the Inverse policy, new background apps in the game's
+session are moved too.
+
+Each pass first **releases** changes that no longer fit: a running process whose journal entries are for a side the new
+plan no longer gives it. Steam leaves the chain when the game exits, so its CPU Set goes back at once, while Steam keeps
+running and `zsets apply` keeps holding. A process moved to the background that then joins the chain gets its CPU
+Set, EcoQoS and priority back the same way. Releases follow the restore rules above (same process, value still ours)
+and print as `released (left the game chain or changed side)`.
 
 ## Files
 

@@ -13,7 +13,8 @@ public enum NeverTouchCategory
     AntiCheat,
     /// <summary>
     /// Game platform clients the game calls synchronously (Steam). Confining them to the E-cores stalls game frames
-    /// (lab, 2026-12-10).
+    /// (lab, 2026-12-10). They are never moved to the background; inside the game chain they may join the game's side
+    /// (ADR-0014).
     /// </summary>
     GameClients,
     /// <summary>Measurement tools: steering them would skew the numbers.</summary>
@@ -97,6 +98,18 @@ public static class NeverTouchList
         // zSets.
         new("zsets*", NeverTouchCategory.Self),
     ];
+
+    /// <summary>
+    /// Tells whether an entry still lets a process join the game's side when it is in the game chain. Only game
+    /// clients do: every other entry protects the process from both sides.
+    /// </summary>
+    /// <param name="entry">The entry.</param>
+    /// <returns>True for <see cref="NeverTouchCategory.GameClients"/>.</returns>
+    public static bool AllowsGameChain(NeverTouchEntry entry)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        return entry.Category == NeverTouchCategory.GameClients;
+    }
 
     /// <summary>Finds the built-in entry that protects a process.</summary>
     /// <param name="processName">Process name.</param>
