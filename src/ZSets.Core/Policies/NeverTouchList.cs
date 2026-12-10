@@ -11,6 +11,11 @@ public enum NeverTouchCategory
     DriversAndPeripherals,
     /// <summary>Anti-cheat processes and services (ADR-0005).</summary>
     AntiCheat,
+    /// <summary>
+    /// Game platform clients the game calls synchronously (Steam). Confining them to the E-cores stalls game frames
+    /// (lab, 2026-12-10).
+    /// </summary>
+    GameClients,
     /// <summary>Measurement tools: steering them would skew the numbers.</summary>
     Measurement,
     /// <summary>zSets itself.</summary>
@@ -59,6 +64,10 @@ public static class NeverTouchList
         new("gameoverlayui*", NeverTouchCategory.AudioVideoInput), // Steam overlay, draws inside the game
         new("XboxGameBar*", NeverTouchCategory.AudioVideoInput), // Game Bar overlay and widgets
         new("GameBar*", NeverTouchCategory.AudioVideoInput),
+
+        // Game platform clients. CS2 stalled 20-55 ms per hitch when Steam ran only on the E-cores
+        // (docs/research/2026-12-09-cs2-zsets-policies.md, findings 5 and 9).
+        new("steam*", NeverTouchCategory.GameClients), // steam, steamwebhelper, steamservice
 
         // Driver hosts and peripheral software.
         new("WUDFHost", NeverTouchCategory.DriversAndPeripherals),

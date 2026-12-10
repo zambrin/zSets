@@ -84,9 +84,39 @@ The single > 20 ms frame of stock2, onlyp2 and inverse-game2 run 1 is at ~5.1 s,
 The shipped `cs2-inverse` and `cs2-inverse-game` profiles now leave `steam*`, `Discord*` and `EOSOverlay*` alone
 (`gameoverlayui*` is already on the built-in list).
 
+## Third session: Steam vs Discord, and Only P-cores + fixed Inverse (2026-12-10, 04:08–04:45Z)
+
+Build `bcfe9d1`. Same map, settings and method (3 runs after a warm-up). Two lab profiles split the
+`ig-nosteam` change: `ig-keepsteam` leaves only `steam*` alone (Discord moves to the E-cores), `ig-keepdiscord`
+leaves only `Discord*` alone (Steam moves). `onlyp-inverse2` is the in-game Only P-cores option plus the fixed
+`cs2-inverse`.
+
+| Config | Game CPU usage | Avg FPS | 1% low | 0.1% low | p99 frame time | Mid-run hitches > 20 ms |
+| --- | --- | --- | --- | --- | --- | --- |
+| stock3 | No preference | 645.9 | 218.6 | 179.6 | 4.31 ms | none |
+| **ig-keepsteam** | No preference | 673.5 | **225.8** | 177.6 | 4.15 ms | **none** |
+| ig-keepdiscord | No preference | 661.9 | 197.9 | 91.1 | 4.18 ms | 3 / 4 / 7 per run (22–57 ms) |
+| **onlyp3** | Only P-cores | **689.5** | **236.0** | **198.8** | **4.00 ms** | none |
+| onlyp-inverse2 | Only P-cores | 685.7 | 228.3 | 181.8 | 4.10 ms | none |
+
+The only frames over 20 ms in stock3, ig-keepsteam, onlyp3 and onlyp-inverse2 are in the first ~5 s of the capture.
+
+### Findings
+
+9. **Steam is the cause.** With Steam on the E-cores the hitches come back (ig-keepdiscord: 0.1% low −49% vs
+   stock3); with Steam left alone and Discord on the E-cores there are none (ig-keepsteam: average +4.3%,
+   1% low +3.3% vs stock3). Discord on the E-cores is fine.
+10. **Only P-cores is still the best result**, +6.8% average and +8.0% 1% low over stock3.
+11. **Inverse adds nothing on top of Only P-cores** once Steam is left alone: onlyp-inverse2 is within noise of,
+    and slightly below, onlyp3 (−0.6% average, −3.3% 1% low), with no hitches.
+
+### Change
+
+`steam*` is now on the built-in never-touch list (new category *Game clients*), so every profile leaves Steam
+alone. The shipped `cs2-inverse` and `cs2-inverse-game` profiles drop their `steam*` and `Discord*` entries and keep
+`EOSOverlay*`.
+
 ## Next
 
-- Only P-cores + the new `cs2-inverse` (Steam and Discord left alone) in one session against Only P-cores alone.
-- Split Steam vs Discord, and decide whether they belong on the built-in never-touch list for every game.
 - Repeat `cs2-inverse-game` with the new profile before recommending it.
 - H4 with a loaded background.
