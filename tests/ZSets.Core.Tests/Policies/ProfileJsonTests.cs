@@ -60,6 +60,35 @@ public sealed class ProfileJsonTests
         Assert.Equal(BackgroundPriority.BelowNormal, profile.Background.Priority);
         Assert.False(profile.Background.IncludeServices);
         Assert.Empty(profile.NeverTouch);
+        Assert.True(profile.Chain.Enabled);
+        Assert.True(profile.Chain.IncludeLauncherTree);
+        Assert.Empty(profile.Chain.Launchers);
+    }
+
+    [Fact]
+    public void Chain_section_is_read()
+    {
+        var profile = ProfileJson.Deserialize("""
+            { "name": "c", "executables": ["game.exe"],
+              "chain": { "enabled": false, "launchers": ["MyStore*"], "includeLauncherTree": false } }
+            """);
+
+        Assert.False(profile.Chain.Enabled);
+        Assert.False(profile.Chain.IncludeLauncherTree);
+        Assert.Equal(["MyStore*"], profile.Chain.Launchers);
+        Assert.Equal(profile.Chain.Launchers, ProfileJson.Deserialize(ProfileJson.Serialize(profile)).Chain.Launchers);
+    }
+
+    [Theory]
+    [InlineData("""["game"]""", "matches the game executable")]
+    [InlineData("""["explorer"]""", "shell process")]
+    [InlineData("""[" "]""", "empty entries")]
+    public void Bad_chain_launchers_are_rejected(string launchers, string message)
+    {
+        var ex = Assert.Throws<PolicyException>(() => ProfileJson.Deserialize(
+            $$"""{ "name": "c", "executables": ["game.exe"], "chain": { "launchers": {{launchers}} } }"""));
+
+        Assert.Contains(message, ex.Message, StringComparison.Ordinal);
     }
 
     [Fact]

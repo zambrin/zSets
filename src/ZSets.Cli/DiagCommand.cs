@@ -63,7 +63,7 @@ internal static class DiagCommand
                 var sb = new StringBuilder();
                 foreach (var p in processes.OrderBy(p => p.SessionId).ThenBy(p => p.Name, StringComparer.OrdinalIgnoreCase))
                 {
-                    sb.AppendLine($"{p.Id,7}  session {p.SessionId}  {p.Name}");
+                    sb.AppendLine($"{p.Id,7}  session {p.SessionId}  parent {p.ParentId,7}  created {p.CreationTime,20}  {p.Name}");
                 }
 
                 return sb.ToString();

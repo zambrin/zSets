@@ -77,6 +77,9 @@ public sealed record Profile
     /// <summary>What the Inverse policy does to background processes.</summary>
     public BackgroundRules Background { get; set; } = new();
 
+    /// <summary>How the game chain (launcher ancestry, launcher helpers, children) is built (ADR-0014).</summary>
+    public ChainRules Chain { get; set; } = new();
+
     /// <summary>
     /// Extra process names this profile must never steer, on top of the built-in <see cref="NeverTouchList"/>.
     /// Supports <c>*</c> wildcards.
@@ -126,4 +129,26 @@ public sealed record BackgroundRules
     /// audio, input and drivers.
     /// </summary>
     public bool IncludeServices { get; set; }
+}
+
+/// <summary>How the game chain is built (ADR-0014). The chain gets the game's side of every policy.</summary>
+public sealed record ChainRules
+{
+    /// <summary>
+    /// Build the chain. Off means only the processes named in <see cref="Profile.Executables"/> are the game, as
+    /// before ADR-0014.
+    /// </summary>
+    public bool Enabled { get; set; } = true;
+
+    /// <summary>
+    /// Extra launcher names where the walk up from the game stops, on top of <see cref="GameChain.KnownLaunchers"/>.
+    /// Supports <c>*</c>.
+    /// </summary>
+    public IReadOnlyList<string> Launchers { get; set; } = [];
+
+    /// <summary>
+    /// Also put the launcher's other descendants in the chain, such as <c>steamwebhelper.exe</c>, which draws the Steam
+    /// overlay.
+    /// </summary>
+    public bool IncludeLauncherTree { get; set; } = true;
 }

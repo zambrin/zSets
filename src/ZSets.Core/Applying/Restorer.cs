@@ -46,7 +46,7 @@ public static class Restorer
         return outcomes;
     }
 
-    private static RestoreOutcome RestoreOne(IProcessControl control, JournalEntry entry) => entry switch
+    internal static RestoreOutcome RestoreOne(IProcessControl control, JournalEntry entry) => entry switch
     {
         CpuSetsEntry e => Undo(
             e,

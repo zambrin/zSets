@@ -2,8 +2,9 @@
 
 How zSets decides which process goes on which core. The decisions are in
 [ADR-0004](adr/0004-three-policies-game-inverse-combined.md),
-[ADR-0011](adr/0011-pure-policy-engine-and-profile-format.md) and
-[ADR-0012](adr/0012-never-touch-list-and-session-scope.md); the code is `src/ZSets.Core/Policies`.
+[ADR-0011](adr/0011-pure-policy-engine-and-profile-format.md),
+[ADR-0012](adr/0012-never-touch-list-and-session-scope.md) and
+[ADR-0014](adr/0014-game-process-chain.md); the code is `src/ZSets.Core/Policies`.
 
 ## The engine
 
@@ -11,7 +12,7 @@ How zSets decides which process goes on which core. The decisions are in
 flowchart LR
     T["CpuTopology<br/>(zsets topology)"] --> E
     P["Profile JSON<br/>profiles/*.json"] --> V[ProfileValidator] --> E
-    L["Process list<br/>ID · name · session<br/>(no handles)"] --> E
+    L["Process list<br/>ID · name · session · parent · created<br/>(no handles)"] --> E
     E["PolicyEngine.Plan<br/>(pure, no Win32)"] --> PL
     PL["PolicyPlan<br/>game cores · background cores<br/>actions · skipped · warnings"]
     PL --> R["zsets plan<br/>(dry run, today)"]
@@ -25,8 +26,9 @@ flowchart TB
     S[Validate profile] --> G["Select game cores<br/>P-cores (all threads or one per core)<br/>+ first N E-core clusters"]
     G --> Q{Policy steers<br/>background?}
     Q -- "Inverse, Inverse + Game" --> B["Select background cores<br/>cores with no game thread<br/>minus preferred cores<br/>(optionally last N E clusters)"]
-    Q -- Game --> C
-    B --> C[Classify each process]
+    Q -- Game --> CH
+    B --> CH["Build the game chain<br/>launcher → game → children<br/>(ADR-0014)"]
+    CH --> C[Classify each process]
     C --> W["Warnings<br/>game not running · thread pool (H8)"]
 ```
 
@@ -36,14 +38,14 @@ Each process goes through the same checks, in this order; the first match decide
 flowchart TB
     P[Process] --> K{PID 0 or 4?}
     K -- yes --> SK[Skip: kernel]
-    K -- no --> N{Built-in never-touch?}
+    K -- no --> N{"Built-in never-touch?<br/>(game clients: only outside the chain)"}
     N -- yes --> SN[Skip: never-touch]
     N -- no --> NP{Profile neverTouch?}
     NP -- yes --> SP[Skip: profile never-touch]
-    NP -- no --> GQ{Game executable?}
+    NP -- no --> GQ{"Game executable<br/>or in the game chain?"}
     GQ -- yes --> GS{Policy steers game?}
     GS -- yes --> GA["CPU Set → game cores<br/>(nothing else)"]
-    GS -- no --> GN["Skip: game<br/>(Inverse never opens it)"]
+    GS -- no --> GN["Skip: game / game chain<br/>(Inverse leaves it free)"]
     GQ -- no --> BQ{Policy steers background?}
     BQ -- no --> BN[Leave alone]
     BQ -- yes --> SE{"Same session as the game,<br/>or includeServices?"}
@@ -52,6 +54,46 @@ flowchart TB
     LS -- yes --> SL[Skip: not listed]
     LS -- no --> BA["CPU Set → background cores<br/>+ EcoQoS + priority"]
 ```
+
+## The game chain
+
+The game is not one process. A store starts it, the store's helpers draw its overlay and talk to it, and the game
+starts children of its own. zSets treats all of them as one unit, the **game chain**
+([ADR-0014](adr/0014-game-process-chain.md)):
+
+```mermaid
+flowchart TB
+    EX["explorer.exe<br/>(shell: never in a chain)"] --> ST["steam.exe<br/>launcher: the ceiling"]
+    EX --> DC["Discord.exe, chrome.exe …<br/>background"]
+    ST --> WH["steamwebhelper.exe ×N<br/>launcher helpers"]
+    ST --> OV["gameoverlayui64.exe<br/>(never-touch: overlay)"]
+    ST --> G["cs2.exe<br/>game"]
+    G --> CH["children of the game"]
+    classDef chain fill:#dbeafe,stroke:#1d4ed8
+    class ST,WH,G,CH chain
+```
+
+1. **Up:** from each game process, follow the parent ID until a known launcher (included) or a shell/session process
+   (`explorer`, `sihost`, `userinit`, `winlogon`, `services`, `svchost` …, excluded) or another session. Processes in
+   between (bootstrappers) join as ancestors.
+2. **Launcher tree:** the launcher's other descendants join (turn off with `chain.includeLauncherTree: false`).
+3. **Down:** every descendant of the game joins.
+4. A parent counts only if it was created before the child, so a reused process ID is never followed.
+
+Known launchers: `steam`, `EpicGamesLauncher`, `Battle.net`, `EADesktop`, `EALauncher`, `GalaxyClient`,
+`UbisoftConnect`, `upc`, `RiotClientServices`, `XboxPcApp`, `GameLaunchHelper`. A profile adds its own in
+`chain.launchers`.
+
+| Policy | Game chain | Rest of the game's session |
+| --- | --- | --- |
+| Game | game cores (CPU Set only) | untouched |
+| Inverse | untouched | background cores, EcoQoS, priority |
+| Inverse + Game | game cores (CPU Set only) | background cores, EcoQoS, priority |
+
+`zsets plan` prints the chain, for example
+`Chain       6 process(es): steam.exe (6200) [launcher] → cs2.exe (7000) · 1 child process(es) · 3 launcher helper(s)`.
+While `zsets apply` holds, a process that leaves the chain (Steam after the game exits) gets its old CPU Set back at
+the next pass; see [applying.md](applying.md#holding).
 
 ## Layouts on the i7-14700K
 
@@ -113,6 +155,11 @@ Schema version 1. Only `name` and `executables` are required; everything else ha
     "processes": [],                    // names for scope Listed; * wildcards allowed
     "includeServices": false            // also steer session-0 services
   },
+  "chain": {                            // the game chain (ADR-0014)
+    "enabled": true,                    // false: only the executables above are the game
+    "launchers": [],                    // extra launcher names where the walk up stops; * allowed
+    "includeLauncherTree": true         // the launcher's helpers (steamwebhelper) join the chain
+  },
   "neverTouch": []                      // extra protected names; * wildcards allowed
 }
 ```
@@ -122,7 +169,8 @@ Rules checked when a profile is read (all problems are reported at once):
 - unknown members are errors (a typo such as `polcy` fails);
 - `executables` is not empty, has no wildcard and names nothing on a never-touch list;
 - the game gets at least one core; `background.efficiencyClusters` is 1 or more when set;
-- `scope: Listed` needs `processes`.
+- `scope: Listed` needs `processes`;
+- `chain.launchers` has no empty entry, does not match the game's executables and names no shell process.
 
 Rules checked against the CPU: P-cores need a hybrid CPU; the E-core clusters asked for must exist; something must be
 left for the background.
@@ -133,10 +181,11 @@ left for the background.
 
 | Profile | Policy | Game | Background |
 | --- | --- | --- | --- |
-| `cs2-inverse` | Inverse | untouched (P-cores kept free) | E-cores, EcoQoS, BelowNormal |
-| `cs2-game` | Game | 16 P-core threads | untouched |
-| `cs2-game-nosmt` | Game | 8 P-core threads (one per core) | untouched |
-| `cs2-inverse-game` | Inverse + Game | 16 P-core threads | E-cores, EcoQoS, BelowNormal |
+| `cs2-inverse` | Inverse | chain untouched (P-cores kept free) | E-cores, EcoQoS, BelowNormal |
+| `cs2-game` | Game | chain (Steam, helpers, cs2) on 16 P-core threads | untouched |
+| `cs2-game-exe` | Game | only `cs2.exe` on 16 P-core threads (chain off, the pre-ADR-0014 behavior) | untouched |
+| `cs2-game-nosmt` | Game | chain on 8 P-core threads (one per core) | untouched |
+| `cs2-inverse-game` | Inverse + Game | chain on 16 P-core threads | E-cores, EcoQoS, BelowNormal |
 | `example-p-plus-2e` | Inverse + Game | 24 threads (P + 2 E clusters) | last E cluster |
 
 ## Never-touch list
@@ -148,7 +197,7 @@ Built in, cannot be shortened by a profile ([ADR-0012](adr/0012-never-touch-list
 | Windows core | `System`, `Idle`, `Secure System`, `Registry`, `Memory Compression`, `smss`, `csrss`, `wininit`, `winlogon`, `services`, `lsass`, `LsaIso`, `svchost`, `fontdrvhost`, `MsMpEng` |
 | Audio, compositor, input | `audiodg`, `dwm`, `ctfmon`, `TextInputHost`, `GameInput*`, `nvsphelper64`, `NVIDIA Overlay`, `gameoverlayui*` (Steam overlay), `XboxGameBar*`, `GameBar*` |
 | Drivers and peripherals | `WUDFHost`, `NVDisplay.Container`, `atiesrxx`, `atieclxx`, `RtkAudUService64`, `lghub*`, `Razer*`, `Rz*`, `FanControl`, `iCUE*`, `Corsair*`, `SteelSeries*` |
-| Game clients | `steam*` (Steam client: games call it synchronously; on E-cores it stalled CS2 frames) |
+| Game clients | `steam*` (Steam client: games call it synchronously; on E-cores it stalled CS2 frames). Never moved to the background; inside the game chain it may get the game's cores |
 | Anti-cheat | `EasyAntiCheat*`, `BEService*`, `EAAntiCheat*`, `vgc`, `vgtray`, `FACEIT*` |
 | Measurement | `PresentMon*` |
 | zSets | `zsets*` |
