@@ -116,7 +116,38 @@ The only frames over 20 ms in stock3, ig-keepsteam, onlyp3 and onlyp-inverse2 ar
 alone. The shipped `cs2-inverse` and `cs2-inverse-game` profiles drop their `steam*` and `Discord*` entries and keep
 `EOSOverlay*`.
 
+## Fourth session: the game chain (2026-12-10, 05:25–05:50Z)
+
+Build 7e60a1e (PR #26, [ADR-0014](../adr/0014-game-process-chain.md)). The chain on the lab PC was
+`steam [launcher] → cs2` plus 10 `steamwebhelper` processes; `gameoverlayui64` stays never-touch. Same settings and
+method as session 3, 3 runs per config after a warm-up run. stock3 and onlyp3 from session 3 (1h40 earlier) are the
+references; they were not repeated, so differences of 1–2% between sessions are within drift.
+
+| Config | Game CPU usage | zSets | Avg FPS | 1% low | 0.1% low | p99 frame time | Mid-run hitches > 20 ms |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| stock3 | No preference | off | 645.9 | 218.6 | 179.6 | 4.31 ms | none |
+| ig-keepsteam (session 3) | No preference | Inverse + Game, Steam left alone | 673.5 (+4.3%) | 225.8 (+3.3%) | 177.6 (−1.1%) | 4.15 ms | none |
+| onlyp3 | Only P-cores | off | 689.5 (+6.7%) | 236.0 (+7.9%) | 198.8 (+10.6%) | 4.00 ms | none |
+| **game-chain** | No preference | `cs2-game` (chain on P-cores) | 681.1 (+5.4%) | 226.7 (+3.7%) | 178.6 (−0.6%) | 4.12 ms | none |
+| **ig-chain** | No preference | `cs2-inverse-game` (chain on P, rest on E) | 680.7 (+5.4%) | 229.2 (+4.8%) | 189.8 (+5.7%) | 4.12 ms | none |
+| **onlyp-chain** | Only P-cores | `cs2-game` (chain on P-cores) | **699.0 (+8.2%)** | **236.7 (+8.3%)** | **200.1 (+11.4%)** | **3.99 ms** | none |
+
+Percentages are against stock3. The only frames over 20 ms are in the first 0.5 s of each capture. Run-to-run
+standard deviation of the average: game-chain 7.0 FPS, ig-chain 1.1, onlyp-chain 4.6.
+
+### Findings
+
+12. **Moving the launcher with the game makes the Game policy work.** Game on `cs2.exe` alone gave +0.9% (session 1);
+    the whole chain on the P-cores gives +5.4% average and +3.7% 1% low, with no hitches. Still below the game's own
+    Only P-cores, so H8 (thread pool sized for 20 cores) still costs something.
+13. **ig-chain is the best zSets-only result** and the most consistent one: same average as game-chain, better
+    1% and 0.1% lows (+5.7% where ig-keepsteam lost 1.1%), runs within 1 FPS of each other.
+14. **Only P-cores + the chain is the best result so far** (+8.2% / +8.3% / +11.4%), but its lead over onlyp3
+    (+1.4% average, +0.3% 1% low) is inside the run-to-run noise. Worth a same-session A/B before claiming it.
+
 ## Next
 
-- Repeat `cs2-inverse-game` with the new profile before recommending it.
+- Same-session A/B of `onlyp3` vs `onlyp-chain`, with a fresh stock, to see whether the chain adds anything on top
+  of Only P-cores.
+- `cs2-inverse-game` (ig-chain) is the candidate default for players who do not use Only P-cores.
 - H4 with a loaded background.
