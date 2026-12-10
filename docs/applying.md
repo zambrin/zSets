@@ -14,6 +14,7 @@ safety rules it follows are in [ADR-0005](adr/0005-non-invasive-by-design.md).
 | `zsets apply <profile> --detach` | Applies once and exits; changes stay until `zsets restore` | Yes |
 | `zsets restore` | Stops a holding `zsets apply` (it restores on its way out), then undoes whatever is left in the journal | Puts values back |
 | `zsets status` | Shows whether `zsets apply` is running and what the journal would undo | No |
+| `zsets power [<profile>]` | Shows the active power plan and the processor settings zSets knows; with a profile, what its session plan would change ([power.md](power.md)) | No |
 | `zsets diag [--out file.zip]` | Writes a zip with version, topology, journal, recent logs, process names and the plan of each shipped profile | No |
 
 `<profile>` is a shipped profile name (`zsets profiles`) or a path to a profile `.json`. `--profile <name>` also works.
@@ -33,6 +34,7 @@ not enable any privilege to get around a denial.
 | Background | Default CPU Set | `SetProcessDefaultCpuSets` | `QUERY_LIMITED` + `SET_LIMITED` |
 | Background | EcoQoS on (other throttling bits kept) | `SetProcessInformation(ProcessPowerThrottling)` | `QUERY_LIMITED` + `SET_LIMITED` |
 | Background | Priority class lowered, never raised | `SetPriorityClass` | `QUERY_LIMITED` + `SET_INFORMATION` |
+| System | Session power plan while the game runs (profiles with `power.mode: Session` only) | `PowerDuplicateScheme`, `PowerSetActiveScheme` | none (per-user plans) |
 
 The game only ever gets its CPU Set. Every call reads the current value first, checks the process's creation time (so a
 reused process ID is never touched) and closes the handle before returning. A process is opened once per session:
@@ -80,6 +82,9 @@ flowchart TD
     Put -- denied / error --> K[Kept in the journal<br/>for a later zsets restore]
 ```
 
+A `powerPlan` entry follows its own rules ([power.md](power.md#restore)): reactivate the previous plan if the zSets
+copy is still active, then delete the copy.
+
 When every entry is settled the journal file is deleted. A CPU Set or EcoQoS change dies with its process anyway; the
 journal matters for background apps that keep running.
 
@@ -98,6 +103,10 @@ stateDiagram-v2
 While holding, a game that starts later or restarts gets its CPU Set as soon as it appears, and so do new members of
 its chain ([ADR-0014](adr/0014-game-process-chain.md)). With the Inverse policy, new background apps in the game's
 session are moved too.
+
+Each pass also switches the session power plan on when the game is in the plan and off when it leaves, for profiles
+that ask for one ([power.md](power.md)). A leftover journal from a killed or crashed run is replayed when `zsets apply`
+starts.
 
 Each pass first **releases** changes that no longer fit: a running process whose journal entries are for a side the new
 plan no longer gives it. Steam leaves the chain when the game exits, so its CPU Set goes back at once, while Steam keeps

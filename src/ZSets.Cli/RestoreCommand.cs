@@ -37,12 +37,13 @@ internal static class RestoreCommand
         var journal = JournalSession.Open(store);
         if (journal is null)
         {
+            LogonRestore.Unregister();
             Console.WriteLine("Nothing to restore: no zSets changes are recorded.");
             return 0;
         }
 
         Console.WriteLine($"Restoring {journal.Entries.Count} change(s) from profile {journal.Profile}...");
-        var outcomes = Restorer.Restore(new Win32ProcessControl(), journal);
+        var outcomes = Restorer.Restore(new Win32ProcessControl(), journal, new Win32PowerControl());
         var text = ApplyReport.FormatRestore(outcomes);
         RunLog.Write("restore" + Environment.NewLine + text);
         Console.Write(text);
@@ -52,6 +53,7 @@ internal static class RestoreCommand
             return 3;
         }
 
+        LogonRestore.Unregister();
         return 0;
     }
 
@@ -69,6 +71,7 @@ internal static class RestoreCommand
         Console.Write(journal is null || journal.Entries.Count == 0
             ? "No zSets changes are active." + Environment.NewLine
             : ApplyReport.FormatJournal(journal));
+        Console.WriteLine($"Power plan: {PowerCommand.ActivePlanText(new Win32PowerControl())}");
         Console.WriteLine($"State folder: {AppPaths.Home}");
         return 0;
     }

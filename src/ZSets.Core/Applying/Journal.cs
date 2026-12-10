@@ -6,8 +6,8 @@ namespace ZSets.Core.Applying;
 
 /// <summary>
 /// The undo journal: every change zSets made to the system, with the value it replaced. Written to disk before each
-/// change (write-ahead), so <c>zsets restore</c> can undo a session even after a crash or a power loss. The power plan
-/// milestone (#14) adds its own entry kinds to the same file.
+/// change (write-ahead), so <c>zsets restore</c> can undo a session even after a crash or a power loss. Process changes
+/// and the session power plan (<see cref="PowerPlanEntry"/>, ADR-0015) share the file.
 /// </summary>
 /// <remarks>Properties have setters, not <c>init</c>, for the System.Text.Json source generator (see <see cref="Profile"/>).</remarks>
 public sealed record Journal
@@ -36,6 +36,7 @@ public sealed record Journal
 [JsonDerivedType(typeof(CpuSetsEntry), "cpuSets")]
 [JsonDerivedType(typeof(EcoQoSEntry), "ecoQoS")]
 [JsonDerivedType(typeof(PriorityEntry), "priority")]
+[JsonDerivedType(typeof(PowerPlanEntry), "powerPlan")]
 public abstract record JournalEntry
 {
     /// <summary>When the entry was written, just before the change.</summary>
@@ -90,6 +91,25 @@ public sealed record PriorityEntry : ProcessJournalEntry
 
     /// <summary>Priority class zSets set.</summary>
     public PriorityClass Applied { get; set; }
+}
+
+/// <summary>
+/// A session power plan was created and activated (ADR-0015). Recorded before the plan is created, with the GUID it will
+/// get, so restore can always find it.
+/// </summary>
+public sealed record PowerPlanEntry : JournalEntry
+{
+    /// <summary>The plan that was active before; it is reactivated on restore.</summary>
+    public Guid PreviousScheme { get; set; }
+
+    /// <summary>Name of the previous plan, for people reading the journal.</summary>
+    public string PreviousSchemeName { get; set; } = string.Empty;
+
+    /// <summary>The plan zSets created; it is deleted on restore.</summary>
+    public Guid SessionScheme { get; set; }
+
+    /// <summary>Name of the plan zSets created.</summary>
+    public string SessionSchemeName { get; set; } = string.Empty;
 }
 
 /// <summary>The journal file could not be read.</summary>

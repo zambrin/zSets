@@ -44,6 +44,7 @@ public static class PlanReport
             sb.AppendLine("Background  untouched (Game policy)");
         }
 
+        sb.AppendLine("Power plan  " + DescribePower(p.Power));
         sb.AppendLine();
         var byProcess = plan.Actions.GroupBy(a => a.Process).ToList();
         sb.AppendLine(Inv, $"Actions on {byProcess.Count} process(es):");
@@ -190,4 +191,15 @@ public static class PlanReport
         SkipReason.NotListed => "not listed in profile",
         _ => reason.ToString(),
     };
+
+    /// <summary>Describes a profile's power section in one line.</summary>
+    /// <param name="power">The section.</param>
+    /// <returns>Text.</returns>
+    public static string DescribePower(PowerRules power)
+    {
+        ArgumentNullException.ThrowIfNull(power);
+        return power.Mode == PowerMode.Coexist
+            ? "not touched (coexist with Windows)"
+            : "zSets session plan while the game runs: " + string.Join(", ", power.Settings.Select(s => string.Create(Inv, $"{s.Key}={s.Value}")));
+    }
 }

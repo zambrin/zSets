@@ -1,3 +1,5 @@
+using ZSets.Core.Power;
+
 namespace ZSets.Core.Policies;
 
 /// <summary>Checks a profile on its own, before any topology is known.</summary>
@@ -89,7 +91,46 @@ public static class ProfileValidator
             }
         }
 
+        PowerProblems(profile.Power, problems);
         return problems;
+    }
+
+    private static void PowerProblems(PowerRules power, List<string> problems)
+    {
+        if (power.Mode == PowerMode.Coexist)
+        {
+            if (power.Settings.Count > 0)
+            {
+                problems.Add("power.settings only apply with power.mode Session; remove them or set the mode.");
+            }
+
+            return;
+        }
+
+        if (power.Settings.Count == 0)
+        {
+            problems.Add("power.mode is Session but power.settings is empty: name at least one setting.");
+        }
+
+        var seen = new HashSet<PowerSettingId>();
+        foreach (var (key, value) in power.Settings)
+        {
+            if (!PowerSettings.TryResolve(key, out var id, out var known))
+            {
+                problems.Add($"power.settings key '{key}' is not a known alias ({string.Join(", ", PowerSettings.Known.Select(k => k.Alias))}) nor subgroup-guid/setting-guid.");
+                continue;
+            }
+
+            if (!seen.Add(id))
+            {
+                problems.Add($"power.settings names {PowerSettings.Name(id)} twice.");
+            }
+
+            if (known is not null && (value < known.Min || value > known.Max))
+            {
+                problems.Add($"power.settings {known.Alias} = {value} is out of range {known.Min}..{known.Max}.");
+            }
+        }
     }
 
     /// <summary>Throws when the profile has problems.</summary>

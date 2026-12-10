@@ -81,6 +81,7 @@ public static class ApplyReport
             CpuSetsEntry e => $"CPU Set {Ids(e.Previous)} → {Ids(e.Applied)}",
             EcoQoSEntry e => $"EcoQoS {Throttling(e.Previous)} → {Throttling(e.Applied)}",
             PriorityEntry e => $"priority {e.Previous} → {e.Applied}",
+            PowerPlanEntry e => $"power plan {e.PreviousSchemeName} ({e.PreviousScheme}) → {e.SessionSchemeName} ({e.SessionScheme})",
             _ => entry.GetType().Name,
         };
     }

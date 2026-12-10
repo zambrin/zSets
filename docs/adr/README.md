@@ -19,4 +19,5 @@ New ADRs start from [template.md](template.md) and land in the same pull request
 | [0012](0012-never-touch-list-and-session-scope.md) | Protect a built-in never-touch list and keep Inverse to the game's session | Accepted |
 | [0013](0013-write-ahead-undo-journal-and-hold-mode.md) | Apply through a write-ahead undo journal and hold by default | Accepted |
 | [0014](0014-game-process-chain.md) | Treat the game's process chain as one unit | Accepted |
+| [0015](0015-session-power-plan-follows-the-game.md) | Run the session power plan only while the game runs, with a logon safety net | Accepted |
 | [0016](0016-windows-service-with-etw-detection.md) | Run as a LocalSystem service that reacts to ETW process events | Accepted |

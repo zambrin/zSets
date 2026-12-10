@@ -4,6 +4,7 @@
 | --- | --- |
 | [architecture.md](architecture.md) | Modules, the life of a game session, data flow and the topology model, with diagrams |
 | [policies.md](policies.md) | Policies, core layouts on the i7-14700K, profile format, never-touch list |
+| [power.md](power.md) | The session power plan: modes, settings, `zsets power`, crash and reboot safety |
 | [applying.md](applying.md) | `zsets apply / restore / status / diag`, the undo journal and how restore decides |
 | [service.md](service.md) | `zsets service ...`: the background service, ETW detection, files and pipe protocol |
 | [roadmap.md](roadmap.md) | Milestones and how they depend on each other |

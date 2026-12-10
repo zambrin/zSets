@@ -9,11 +9,15 @@ zsets status    # is a profile applied, and what would be undone?
 zsets restore   # stops a holding zsets apply and replays the undo journal
 ```
 
-This replays the undo journal (`%LOCALAPPDATA%\zSets\journal.json`): priorities, EcoQoS and CPU Sets, and from
-milestone 4 the power plan. Exit code 3 means some entries could not be undone (usually an elevated process seen from
+This replays the undo journal (`%LOCALAPPDATA%\zSets\journal.json`): priorities, EcoQoS, CPU Sets and the session
+power plan. Exit code 3 means some entries could not be undone (usually an elevated process seen from
 a normal terminal): run `zsets restore` again from an elevated terminal. See [applying.md](../applying.md).
 
 ## 2. Power plan
+
+`zsets power` shows the active plan; `· created by zSets` means a session plan is still active, and `zsets restore`
+puts your plan back. Leftover copies are named `zSets session (<profile>)` in `powercfg /list`; delete one with
+`powercfg /delete <guid>` once another plan is active.
 
 Check which plan is active:
 

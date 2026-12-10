@@ -1,0 +1,110 @@
+# Session power plan
+
+A profile can ask for its own power plan while the game runs, for example to keep every P-core unparked. zSets never
+edits your plans: it activates a **copy** of the plan you are on, with a few settings changed, and puts your plan back
+when the game exits. The decisions are in [ADR-0006](adr/0006-session-scoped-power-plan.md) and
+[ADR-0015](adr/0015-session-power-plan-follows-the-game.md).
+
+## Modes
+
+| `power.mode` | What happens | When to use it |
+| --- | --- | --- |
+| `Coexist` (default) | The power plan is never touched. Windows, power modes and vendor drivers decide | Always on AMD X3D (the `amd3dvcache` driver needs Balanced); whenever unsure |
+| `Session` | zSets in control while the game runs: a copy of the active plan with `power.settings` | Testing parking and EPP per game |
+
+```jsonc
+"power": {
+  "mode": "Session",
+  "settings": { "CPMINCORES1": 100 }     // P-cores never park while the game runs
+}
+```
+
+Each value is written for both AC (plugged in) and DC (battery).
+
+## Settings
+
+On a hybrid CPU, a setting without a suffix is for efficiency class 0 (E-cores) and the one ending in `1` for class 1
+(P-cores). `zsets power` shows the current values, and `missing` for any this Windows does not have.
+
+| Alias | Range | What it does |
+| --- | --- | --- |
+| `CPMINCORES` / `CPMINCORES1` | 0-100 | Minimum % of E / P cores kept unparked |
+| `CPMAXCORES` / `CPMAXCORES1` | 0-100 | Maximum % of E / P cores unparked |
+| `PERFEPP` / `PERFEPP1` | 0-100 | Energy performance preference of E / P cores (0 = performance) |
+| `PERFBOOSTMODE` | 0-6 | Turbo boost mode |
+| `PROCTHROTTLEMIN` / `PROCTHROTTLEMIN1` | 0-100 | Minimum processor state % |
+| `SCHEDPOLICY` / `SHORTSCHEDPOLICY` | 0-5 | Thread scheduling policy on hybrid CPUs (long / short threads) |
+| `HETEROPOLICY` | 0-4 | Heterogeneous policy in effect |
+
+Any other setting can be named as `"<subgroup-guid>/<setting-guid>"`, as `powercfg /query` prints them. Every setting
+is read on the copy before it is written: a setting this Windows lacks stops the activation instead of writing a dead
+value.
+
+Lab values (i7-14700K, stock Balanced, 2026-10-24): `CPMINCORES1 = 0` (all P-cores may park), `CPMINCORES = 4`,
+`PERFEPP = 33`, `PERFBOOSTMODE = 2`, `SCHEDPOLICY = 5`, `HETEROPOLICY = 0`.
+
+## Lifecycle
+
+```mermaid
+stateDiagram-v2
+    [*] --> Waiting: zsets apply (profile with mode Session)
+    Waiting --> Active: game appears in the plan<br/>journal entry, copy, settings, activate
+    Active --> Waiting: game exits<br/>previous plan back, copy deleted
+    Active --> [*]: Enter · Ctrl+C · zsets restore · --duration
+    Waiting --> [*]: same
+    Active --> Leftover: zsets killed · crash · reboot
+    Leftover --> [*]: next zsets apply · zsets restore · next logon (RunOnce)
+```
+
+Activating, step by step (each step after the journal entry is undone if a later one fails):
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant S as PowerSession (Core)
+    participant J as Journal (disk)
+    participant W as Win32PowerControl
+    S->>W: PowerGetActiveScheme
+    W-->>S: previous plan
+    S->>J: add powerPlan {previous, session GUID chosen now}
+    S->>W: PowerDuplicateScheme(previous → session GUID)
+    S->>W: PowerWriteFriendlyName "zSets session (profile)"
+    loop each setting, AC and DC
+        S->>W: read on the copy (must exist), write if different
+    end
+    S->>W: PowerSetActiveScheme(session)
+```
+
+## Restore
+
+```mermaid
+flowchart TD
+    E[powerPlan entry] --> A{Which plan is active?}
+    A -- the zSets copy --> B[Reactivate the previous plan<br/>Balanced if it was deleted]
+    A -- the previous plan --> D
+    A -- another plan --> K[User switched: keep it]
+    B --> D[Delete the copy]
+    K --> D
+    D -- deleted or already gone --> R[Settled]
+    D -- denied / error --> J[Kept in the journal<br/>for an elevated zsets restore]
+```
+
+## Safety nets
+
+- `zsets apply` replays a leftover journal when it starts.
+- While a copy is active, `HKCU\Software\Microsoft\Windows\CurrentVersion\RunOnce` holds `"zsets.exe" restore` (value
+  `zSets restore`): the next logon after a reboot or a kill puts the plan back. A clean restore removes it.
+- `zsets status` and `zsets power` print the active plan and mark a zSets copy with `· created by zSets`.
+- By hand: `powercfg /setactive SCHEME_BALANCED`, then `powercfg /delete <guid>` (see
+  [reset-system-state.md](runbooks/reset-system-state.md)).
+
+## Rights
+
+Plans are per machine but any user can switch them. If creating or writing the copy is denied, `zsets apply` prints
+`power plan not changed: ... access denied: try an elevated terminal` and goes on with the CPU Sets.
+
+## Not covered yet
+
+- The Windows 11 power mode slider (an overlay on top of the plan) is left alone; what it does to a copied plan is a lab
+  question.
+- The background service (#16) will drive the same `PowerSession` from process start and exit events.
