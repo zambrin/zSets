@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/ZSets.Cli/ZSets.Cli.csproj" />
     <Project Path="src/ZSets.Core/ZSets.Core.csproj" />
+    <Project Path="src/ZSets.Service/ZSets.Service.csproj" />
     <Project Path="src/ZSets.Win32/ZSets.Win32.csproj" />
   </Folder>
   <Folder Name="/tests/">

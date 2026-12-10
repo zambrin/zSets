@@ -52,6 +52,17 @@ The full set of rules is in [SECURITY.md](SECURITY.md) and [ADR-0005](docs/adr/0
 
    How applying works, what changes and how it is undone: [docs/applying.md](docs/applying.md).
 
+3. To have zSets apply a profile by itself whenever the game starts, install the service from an **elevated**
+   terminal:
+
+   ```powershell
+   .\zsets.exe service install cs2-game      # copies zsets.exe to Program Files and starts the zSets service
+   .\zsets.exe service status                # Idle, then Active while CS2 runs
+   .\zsets.exe service uninstall             # stops it (restoring everything) and removes it
+   ```
+
+   Details: [docs/service.md](docs/service.md).
+
 On an Intel Core i7-14700K the core map matches Sysinternals Coreinfo line by line:
 
 ```text
@@ -69,7 +80,7 @@ On an Intel Core i7-14700K the core map matches Sysinternals Coreinfo line by li
 | 3 · Policy engine | Profiles and the pure policy engine (Game, Inverse, Inverse + Game), `zsets plan` | Done |
 | 4 · Power | Session power plan with backup and guaranteed restore | Planned |
 | 5 · Applier and CLI | `zsets apply / restore / status / diag`, undo journal, `--dry-run` | In progress |
-| 6 · Service and detection | Windows service, ETW process detection | Planned |
+| 6 · Service and detection | Windows service, ETW process detection, `zsets service` | In progress |
 | 7 · Tray app | WinUI 3 app: live status, profile editor, topology view | Planned |
 | 8 · Distribution | Code signing, installer, releases, anti-cheat matrix | Planned |
 
@@ -80,6 +91,7 @@ The dependency graph is in [docs/roadmap.md](docs/roadmap.md).
 - [Architecture](docs/architecture.md), with diagrams
 - [Policies and profiles](docs/policies.md)
 - [Applying profiles](docs/applying.md): commands, undo journal, restore
+- [The zSets service](docs/service.md): automatic apply and restore, ETW, pipe protocol
 - [Architecture decision records](docs/adr/README.md)
 - [Research notes and lab results](docs/research/README.md)
 - [Runbooks](docs/runbooks/README.md): baseline measurement, applying a profile, testing a PR build, resetting the system

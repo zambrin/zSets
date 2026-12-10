@@ -5,6 +5,7 @@
 | [architecture.md](architecture.md) | Modules, the life of a game session, data flow and the topology model, with diagrams |
 | [policies.md](policies.md) | Policies, core layouts on the i7-14700K, profile format, never-touch list |
 | [applying.md](applying.md) | `zsets apply / restore / status / diag`, the undo journal and how restore decides |
+| [service.md](service.md) | `zsets service ...`: the background service, ETW detection, files and pipe protocol |
 | [roadmap.md](roadmap.md) | Milestones and how they depend on each other |
 | [adr/](adr/README.md) | Architecture decision records: one file per decision |
 | [research/](research/README.md) | Hypotheses, lab machine inventory, measurement results |

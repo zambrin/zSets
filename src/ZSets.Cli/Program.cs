@@ -21,6 +21,7 @@ internal static class Program
           zsets restore                            Undo every recorded zSets change
           zsets status                             Show whether a profile is applied and what would be undone
           zsets diag [--out <file>]                Write a diagnostics zip (topology, logs, journal, process names)
+          zsets service <command>                  Run zSets in the background: apply when the game starts
           zsets --version                          Show the version and commit
           zsets --help                             Show this help
 
@@ -41,6 +42,15 @@ internal static class Program
           --duration <s> Hold for <s> seconds, then restore (for scripted benchmark runs)
           --interval <s> How often to look for new processes while holding (default 2)
 
+        Commands for service (install, uninstall, start, stop and restore need an elevated terminal):
+          install [<profile>...]  Copy zsets.exe to Program Files, register the zSets service and start it
+          uninstall               Stop the service (restoring everything) and remove it
+          start | stop            Start or stop the service; stopping restores everything it applied
+          status                  Show what the service is doing
+          use <profile>...        Enable these profiles (first running game wins); --none disables all
+          pause | resume          Restore now and stop applying / apply again
+          restore                 Undo a service journal by hand while the service is stopped
+
         zsets topology, profiles, plan, status and diag only read information: they change nothing and open no
         process handle. zsets apply records every change, with the value it replaced, in an undo journal before making
         it; zsets restore (or stopping zsets apply) puts the old values back. The game only ever gets a CPU Set.
@@ -59,10 +69,11 @@ internal static class Program
                 ["topology", .. var rest] => Topology(rest),
                 ["profiles"] => Profiles(),
                 ["plan", .. var rest] => Plan(rest),
-                ["apply", .. var rest] => ApplyCommand.Run(rest),
+                ["apply", .. var rest] => ServiceCommand.GuardApply(rest) ?? ApplyCommand.Run(rest),
                 ["restore", .. var rest] => RestoreCommand.Restore(rest),
                 ["status", .. var rest] => RestoreCommand.Status(rest),
                 ["diag", .. var rest] => DiagCommand.Run(rest),
+                ["service", .. var rest] => ServiceCommand.Run(rest),
                 _ => Fail($"Unknown command: {string.Join(' ', args)}"),
             };
         }

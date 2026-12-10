@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows10.0.22621.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.22000.0</SupportedOSPlatformVersion>
+    <RootNamespace>ZSets.Service</RootNamespace>
+    <Description>The zSets Windows service: watches process starts through ETW, applies profiles by itself and serves the tray app over a named pipe. Hosted by zsets.exe (zsets service run).</Description>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\ZSets.Core\ZSets.Core.csproj" />
+    <ProjectReference Include="..\ZSets.Win32\ZSets.Win32.csproj" />
+  </ItemGroup>
+</Project>
