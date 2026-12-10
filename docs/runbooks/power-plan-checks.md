@@ -35,7 +35,9 @@ still runs, your plan must be back and the copy gone.
 ## 4. Reboot
 
 1. Steps 1-2 of check 1, then reboot without stopping zsets.
-2. After logon a console window flashes (`zsets restore` from `RunOnce`).
+2. After logon a console window flashes (`zsets restore` from `RunOnce`). Windows starts `Run`/`RunOnce` entries
+   with a delay: on the lab machine it ran about a minute after the desktop appeared (2026-12-10: logon, then
+   `restore ... restored` at 06:39:22Z), so check after that.
 3. `powercfg /getactivescheme` shows your plan, `powercfg /list` has no `zSets session`, `.\zsets.exe status` shows
    no changes.
 

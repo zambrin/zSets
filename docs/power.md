@@ -100,7 +100,10 @@ runs as LocalSystem, so it does not use the per-user `RunOnce` net below.
 
 - `zsets apply` and the service replay a leftover journal when they start.
 - While a copy is active, `HKCU\Software\Microsoft\Windows\CurrentVersion\RunOnce` holds `"zsets.exe" restore` (value
-  `zSets restore`): the next logon after a reboot or a kill puts the plan back. A clean restore removes it.
+  `zSets restore`): the next logon after a reboot or a kill puts the plan back. A clean restore removes it. Windows
+  runs it with the usual startup delay (about a minute after logon on the lab machine); a running zsets apply is
+  killed at shutdown before it can restore, so this net is what handles a reboot. The installed service does the same
+  as soon as it starts.
 - `zsets status` and `zsets power` print the active plan and mark a zSets copy with `· created by zSets`.
 - By hand: `powercfg /setactive SCHEME_BALANCED`, then `powercfg /delete <guid>` (see
   [reset-system-state.md](runbooks/reset-system-state.md)).
