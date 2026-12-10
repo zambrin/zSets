@@ -70,7 +70,8 @@ public sealed class PolicyEngineTests
         var plan = Plan(Profile(PolicyKind.Inverse));
 
         var steered = plan.Actions.Select(a => a.Process.Name).Distinct().Order().ToList();
-        Assert.Equal(["chrome.exe", "Discord.exe", "explorer.exe", "steam.exe"], steered);
+        Assert.Equal(["chrome.exe", "Discord.exe", "explorer.exe"], steered);
+        Assert.Contains(plan.Skipped, s => s.Process == Steam && s.Reason == SkipReason.NeverTouch);
         Assert.Contains(plan.Skipped, s => s.Process == SearchIndexer && s.Reason == SkipReason.OtherSession);
     }
 
@@ -178,10 +179,10 @@ public sealed class PolicyEngineTests
         var plan = Plan(Profile(PolicyKind.Inverse, background: new BackgroundRules
         {
             Scope = BackgroundScope.Listed,
-            Processes = ["chrome", "steam.exe"],
+            Processes = ["chrome", "Discord.exe"],
         }));
 
-        Assert.Equal(["chrome.exe", "steam.exe"], plan.Actions.Select(a => a.Process.Name).Distinct().Order());
+        Assert.Equal(["chrome.exe", "Discord.exe"], plan.Actions.Select(a => a.Process.Name).Distinct().Order());
     }
 
     [Fact]

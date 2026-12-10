@@ -19,6 +19,8 @@ public sealed class NeverTouchListTests
     [InlineData("nvsphelper64.exe", NeverTouchCategory.AudioVideoInput)]
     [InlineData("NVIDIA Overlay.exe", NeverTouchCategory.AudioVideoInput)]
     [InlineData("gameoverlayui64.exe", NeverTouchCategory.AudioVideoInput)]
+    [InlineData("steam.exe", NeverTouchCategory.GameClients)]
+    [InlineData("steamwebhelper.exe", NeverTouchCategory.GameClients)]
     [InlineData("XboxGameBarWidgets.exe", NeverTouchCategory.AudioVideoInput)]
     [InlineData("GameBar.exe", NeverTouchCategory.AudioVideoInput)]
     [InlineData("EasyAntiCheat_EOS.exe", NeverTouchCategory.AntiCheat)]
