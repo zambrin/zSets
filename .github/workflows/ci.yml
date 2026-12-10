@@ -83,6 +83,31 @@ jobs:
           if (-not (Test-Path diag.zip)) { Write-Error "diag.zip missing"; exit 1 }
           "{0:N1} MB" -f ((Get-Item $exe).Length / 1MB)
 
+      - name: Service smoke test (install, pipe, pause, stop, uninstall)
+        shell: pwsh
+        run: |
+          # The runner is elevated, so the real service can be installed. Its CPU is not hybrid, so no profile is
+          # enabled: this checks the plumbing (SCM, ETW session, pipe ACL, journal), not applying.
+          $exe = "./artifacts/publish/zsets.exe"
+          function Run([string[]] $a) { & $exe @a; if ($LASTEXITCODE -ne 0) { Write-Error "zsets $a exited $LASTEXITCODE"; exit 1 } }
+          Run service, status
+          Run service, install
+          Run service, status
+          $detection = (& $exe service status | Select-String '^Detection\s+(\S+)').Matches[0].Groups[1].Value
+          if ($detection -ne 'etw') { Write-Error "service detection is '$detection', expected etw"; exit 1 }
+          Run service, use, --none
+          Run service, pause
+          Run service, resume
+          & $exe apply cs2-game --dry-run --from tests/ZSets.Core.Tests/Fixtures/i7-14700K.json | Out-Null
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Run service, stop
+          Run service, restore
+          Run service, start
+          Run service, uninstall
+          Get-ChildItem "$env:ProgramData\zSets\logs" | ForEach-Object { Get-Content $_.FullName }
+          for ($i = 0; $i -lt 20 -and (Get-Service zSets -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Milliseconds 500 }
+          if (Get-Service zSets -ErrorAction SilentlyContinue) { Write-Error "service still registered"; exit 1 }
+
       - name: Short commit id
         id: sha
         shell: pwsh

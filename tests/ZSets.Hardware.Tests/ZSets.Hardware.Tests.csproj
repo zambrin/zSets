@@ -13,6 +13,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\ZSets.Core\ZSets.Core.csproj" />
     <ProjectReference Include="..\..\src\ZSets.Win32\ZSets.Win32.csproj" />
+    <ProjectReference Include="..\..\src\ZSets.Service\ZSets.Service.csproj" />
     <Using Include="Xunit" />
   </ItemGroup>
   <ItemGroup>
