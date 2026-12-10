@@ -160,6 +160,10 @@ Schema version 1. Only `name` and `executables` are required; everything else ha
     "launchers": [],                    // extra launcher names where the walk up stops; * allowed
     "includeLauncherTree": true         // the launcher's helpers (steamwebhelper) join the chain
   },
+  "power": {                            // the power plan during the game (ADR-0015, docs/power.md)
+    "mode": "Coexist",                  // Coexist: never touched | Session: zSets copy while the game runs
+    "settings": {}                      // Session only: { "CPMINCORES1": 100 }, alias or subgroup/setting GUIDs
+  },
   "neverTouch": []                      // extra protected names; * wildcards allowed
 }
 ```
@@ -170,7 +174,8 @@ Rules checked when a profile is read (all problems are reported at once):
 - `executables` is not empty, has no wildcard and names nothing on a never-touch list;
 - the game gets at least one core; `background.efficiencyClusters` is 1 or more when set;
 - `scope: Listed` needs `processes`;
-- `chain.launchers` has no empty entry, does not match the game's executables and names no shell process.
+- `chain.launchers` has no empty entry, does not match the game's executables and names no shell process;
+- `power.settings` only with `mode: Session`, not empty there, known aliases or GUID pairs, values in range, no setting twice.
 
 Rules checked against the CPU: P-cores need a hybrid CPU; the E-core clusters asked for must exist; something must be
 left for the background.
@@ -184,6 +189,7 @@ left for the background.
 | `cs2-inverse` | Inverse | chain untouched (P-cores kept free) | E-cores, EcoQoS, BelowNormal |
 | `cs2-game` | Game | chain (Steam, helpers, cs2) on 16 P-core threads | untouched |
 | `cs2-game-exe` | Game | only `cs2.exe` on 16 P-core threads (chain off, the pre-ADR-0014 behavior) | untouched |
+| `cs2-game-power` | Game | chain on 16 P-core threads; while CS2 runs, session plan with P-cores never parked | untouched |
 | `cs2-game-nosmt` | Game | chain on 8 P-core threads (one per core) | untouched |
 | `cs2-inverse-game` | Inverse + Game | chain on 16 P-core threads | E-cores, EcoQoS, BelowNormal |
 | `example-p-plus-2e` | Inverse + Game | 24 threads (P + 2 E clusters) | last E cluster |

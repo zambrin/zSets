@@ -1,5 +1,6 @@
 using ZSets.Core.Applying;
 using ZSets.Core.Policies;
+using ZSets.Core.Power;
 using ZSets.Core.Topology;
 
 namespace ZSets.Core.Watching;
@@ -56,10 +57,12 @@ public sealed class AutoApplyController
     private readonly TimeProvider _time;
     private readonly int _ownerProcessId;
     private readonly Func<int, bool> _heldByOthers;
+    private readonly IPowerControl? _power;
     private readonly HashSet<string> _deferredNoted = new(StringComparer.Ordinal);
     private IReadOnlyList<Profile> _profiles = [];
     private JournalSession? _journal;
     private Applier? _applier;
+    private PowerSession? _powerSession;
     private Profile? _active;
     private IReadOnlyList<ProcessInfo> _gameProcesses = [];
     private DateTimeOffset? _activeSince;
@@ -75,13 +78,18 @@ public sealed class AutoApplyController
     /// Tells whether another zSets (a holding <c>zsets apply</c>) already steers the given Windows session; the service
     /// then leaves that session alone. Null means never.
     /// </param>
+    /// <param name="power">
+    /// Power plan calls, for profiles with a session power plan (ADR-0015). Null leaves the power plan alone, and a
+    /// power entry in a journal then stays for a later restore.
+    /// </param>
     public AutoApplyController(
         CpuTopology topology,
         IProcessControl control,
         IJournalStore store,
         TimeProvider time,
         int ownerProcessId,
-        Func<int, bool>? heldByOthers = null)
+        Func<int, bool>? heldByOthers = null,
+        IPowerControl? power = null)
     {
         ArgumentNullException.ThrowIfNull(topology);
         ArgumentNullException.ThrowIfNull(control);
@@ -93,6 +101,7 @@ public sealed class AutoApplyController
         _time = time;
         _ownerProcessId = ownerProcessId;
         _heldByOthers = heldByOthers ?? (_ => false);
+        _power = power;
     }
 
     /// <summary>The current state.</summary>
@@ -126,7 +135,7 @@ public sealed class AutoApplyController
         }
 
         var leftover = JournalSession.Open(_store);
-        return leftover is null ? null : Restorer.Restore(_control, leftover);
+        return leftover is null ? null : Restorer.Restore(_control, leftover, _power);
     }
 
     /// <summary>
@@ -206,7 +215,7 @@ public sealed class AutoApplyController
                 var running = processes.Select(p => p.Id).ToList();
                 var released = _applier!.Release(plan, running);
                 var applied = _applier.Apply(plan, running);
-                return new WatchUpdate(null, applied, released, null, [], []);
+                return new WatchUpdate(null, applied, released, null, [], PowerNotes(true));
             }
 
             ended = EndSession($"{_active.Name}: game exited");
@@ -256,7 +265,7 @@ public sealed class AutoApplyController
         // fail in the new session so nothing is forgotten.
         if (JournalSession.Open(_store) is { } leftover && leftover.Entries.Count > 0)
         {
-            Restorer.Restore(_control, leftover);
+            Restorer.Restore(_control, leftover, _power);
             if (leftover.Entries.Count > 0)
             {
                 notes.Add($"{leftover.Entries.Count} change(s) from an earlier session could not be undone; they stay in the journal");
@@ -265,6 +274,7 @@ public sealed class AutoApplyController
 
         _journal = JournalSession.Open(_store) ?? JournalSession.Start(_store, profile.Name, _ownerProcessId, _time);
         _applier = new Applier(_control, _journal, _time);
+        _powerSession = _power is null ? null : new PowerSession(_power, _journal, profile, _time);
         _active = profile;
         _activeSince = _time.GetUtcNow();
 
@@ -273,13 +283,16 @@ public sealed class AutoApplyController
         var running = processes.Select(p => p.Id).ToList();
         var released = _applier.Release(plan, running);
         var applied = _applier.Apply(plan, running);
+        notes.AddRange(PowerNotes(true));
         return new WatchUpdate(profile.Name, applied, released, null, [], notes);
     }
 
     private WatchUpdate EndSession(string reason)
     {
         var name = _active!.Name;
-        var restored = Restorer.Restore(_control, _journal!);
+        // The restore also undoes the session power plan: its entry is in the same journal.
+        var restored = Restorer.Restore(_control, _journal!, _power);
+        _powerSession = null;
         var notes = new List<string> { reason };
         if (_journal!.Entries.Count > 0)
         {
@@ -293,6 +306,10 @@ public sealed class AutoApplyController
         _gameProcesses = [];
         return new WatchUpdate(null, [], [], name, restored, notes);
     }
+
+    /// <summary>Keeps the session power plan on while the game runs (ADR-0015); a line for the log when it changed.</summary>
+    private List<string> PowerNotes(bool gameRunning) =>
+        _powerSession?.Update(gameRunning) is { Change: not PowerChange.None } outcome ? [outcome.Message] : [];
 
     /// <summary>
     /// The Windows session of the profile's game, or null when it is not running. Games run in a user session, so

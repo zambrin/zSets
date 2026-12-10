@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Runtime.InteropServices;
 using ZSets.Core.Applying;
 using ZSets.Core.Policies;
+using ZSets.Core.Power;
 using ZSets.Core.Topology;
 using ZSets.Win32;
 
@@ -97,21 +98,35 @@ internal static class ApplyCommand
         }
 
         var store = new FileJournalStore(AppPaths.Journal);
+        var control = new Win32ProcessControl();
+        var power = new Win32PowerControl();
         if (JournalSession.Open(store) is { } leftover)
         {
+            // We hold the stop event, so no other zsets apply owns this journal: it was left by a crash, a kill or a
+            // reboot. Replay it first (ADR-0006).
             if (leftover.Entries.Count > 0)
             {
-                Console.Error.WriteLine(
-                    $"error: changes from profile {leftover.Profile} ({leftover.Entries.Count}) are still recorded in {store.Path}. Run zsets restore first.");
-                return 1;
+                Console.WriteLine($"Undoing {leftover.Entries.Count} change(s) left by an earlier session of profile {leftover.Profile}...");
+                var replay = ApplyReport.FormatRestore(Restorer.Restore(control, leftover, power));
+                RunLog.Write("replay of a leftover journal" + Environment.NewLine + replay);
+                Console.Write(replay);
+                if (leftover.Entries.Count > 0)
+                {
+                    Console.Error.WriteLine($"error: {leftover.Entries.Count} change(s) could not be undone and stay in {store.Path}. Run zsets restore from an elevated terminal.");
+                    return 1;
+                }
+            }
+            else
+            {
+                leftover.Close();
             }
 
-            leftover.Close();
+            LogonRestore.Unregister();
         }
 
         var journal = JournalSession.Start(store, profile.Name, Environment.ProcessId, TimeProvider.System);
-        var control = new Win32ProcessControl();
         var applier = new Applier(control, journal, TimeProvider.System);
+        var powerSession = new PowerSession(power, journal, profile, TimeProvider.System);
         var gate = new Lock();
         var restored = false;
 
@@ -141,8 +156,13 @@ internal static class ApplyCommand
                     return;
                 }
 
-                var outcomes = Restorer.Restore(control, journal);
+                var outcomes = Restorer.Restore(control, journal, power);
                 restored = true;
+                if (journal.Entries.Count == 0)
+                {
+                    LogonRestore.Unregister();
+                }
+
                 var text = ApplyReport.FormatRestore(outcomes);
                 RunLog.Write(text);
                 Console.Write(text);
@@ -173,6 +193,7 @@ internal static class ApplyCommand
             var plan = PolicyEngine.Plan(topology, profile, processes, session);
             IReadOnlyList<ActionOutcome> outcomes;
             IReadOnlyList<RestoreOutcome> released;
+            PowerOutcome powerOutcome;
             lock (gate)
             {
                 if (restored)
@@ -183,6 +204,19 @@ internal static class ApplyCommand
                 // First undo what no longer fits (Steam after the game exits), then apply the plan (ADR-0014).
                 released = applier.Release(plan, processes.Select(p => p.Id));
                 outcomes = applier.Apply(plan, processes.Select(p => p.Id));
+
+                // The session power plan follows the game: on while it runs, off when it exits (ADR-0015).
+                powerOutcome = powerSession.Update(plan.GameProcesses.Count > 0);
+                if (powerOutcome.Change == PowerChange.Activated && LogonRestore.Register() is { } why)
+                {
+                    RunLog.Write($"could not register zsets restore at next logon: {why}");
+                }
+            }
+
+            if (powerOutcome.Change != PowerChange.None)
+            {
+                RunLog.Write(powerOutcome.Message);
+                Console.WriteLine($"{DateTime.Now:HH:mm:ss} {powerOutcome.Message}");
             }
 
             if (released.Count > 0)

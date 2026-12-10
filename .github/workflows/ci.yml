@@ -78,6 +78,8 @@ jobs:
           $env:ZSETS_HOME = Join-Path $env:RUNNER_TEMP "zsets-home"
           & $exe apply cs2-game --dry-run --from tests/ZSets.Core.Tests/Fixtures/i7-14700K.json; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & $exe status;                                       if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $exe power;                                        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $exe power cs2-game-power;                         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & $exe restore;                                      if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & $exe diag --out diag.zip;                          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if (-not (Test-Path diag.zip)) { Write-Error "diag.zip missing"; exit 1 }

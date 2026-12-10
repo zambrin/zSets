@@ -257,3 +257,85 @@ public sealed class AutoApplyControllerTests
         Assert.Throws<PolicyException>(() => controller.SetProfiles([Game(), Game()]));
     }
 }
+
+public sealed class AutoApplyControllerPowerTests
+{
+    private readonly FakeProcessControl _control = new();
+    private readonly MemoryJournalStore _store = new();
+    private readonly ZSets.Core.Tests.Power.FakePowerControl _power = new();
+
+    public AutoApplyControllerPowerTests()
+    {
+        foreach (var p in ChainFixtures.Desktop())
+        {
+            _control.Add(p.Id, created: 10_000 + p.Id);
+        }
+    }
+
+    private AutoApplyController Controller(ZSets.Core.Power.IPowerControl? power)
+    {
+        var profile = PolicyFixtures.Profile(PolicyKind.Game);
+        profile.Name = "cs2-power";
+        profile.Executables = ["cs2.exe"];
+        profile.Power = new PowerRules { Mode = PowerMode.Session, Settings = new Dictionary<string, uint> { ["CPMINCORES1"] = 100 } };
+        var controller = new AutoApplyController(PolicyFixtures.I7, _control, _store, TimeProvider.System, 4242, power: power);
+        controller.SetProfiles([profile]);
+        return controller;
+    }
+
+    [Fact]
+    public void Session_power_plan_follows_the_game()
+    {
+        var controller = Controller(_power);
+
+        var started = controller.Evaluate(ChainFixtures.Desktop());
+        Assert.Contains(started.Notes, n => n.Contains("zSets session (cs2-power) active", StringComparison.Ordinal));
+        Assert.NotEqual(ZSets.Core.Tests.Power.FakePowerControl.UserPlan, _power.Active);
+        Assert.Contains(_store.Current!.Entries, e => e is PowerPlanEntry);
+
+        var held = controller.Evaluate(ChainFixtures.Desktop());
+        Assert.DoesNotContain(held.Notes, n => n.Contains("power plan", StringComparison.Ordinal));
+
+        var ended = controller.Evaluate(ChainFixtures.Desktop(withGame: false));
+        Assert.Equal("cs2-power", ended.Ended);
+        Assert.Equal(ZSets.Core.Tests.Power.FakePowerControl.UserPlan, _power.Active);
+        Assert.Equal(2, _power.Plans.Count);
+        Assert.Null(_store.Current);
+    }
+
+    [Fact]
+    public void Stop_restores_the_power_plan()
+    {
+        var controller = Controller(_power);
+        controller.Evaluate(ChainFixtures.Desktop());
+
+        controller.Stop("service stopping");
+
+        Assert.Equal(ZSets.Core.Tests.Power.FakePowerControl.UserPlan, _power.Active);
+        Assert.Null(_store.Current);
+    }
+
+    [Fact]
+    public void Recover_undoes_a_leftover_power_plan()
+    {
+        var crashed = Controller(_power);
+        crashed.Evaluate(ChainFixtures.Desktop());
+
+        var outcomes = Controller(_power).Recover();
+
+        Assert.NotNull(outcomes);
+        Assert.Equal(ZSets.Core.Tests.Power.FakePowerControl.UserPlan, _power.Active);
+        Assert.Equal(2, _power.Plans.Count);
+    }
+
+    [Fact]
+    public void Without_power_calls_the_plan_is_left_alone()
+    {
+        var controller = Controller(power: null);
+
+        controller.Evaluate(ChainFixtures.Desktop());
+
+        Assert.Equal(ZSets.Core.Tests.Power.FakePowerControl.UserPlan, _power.Active);
+        Assert.DoesNotContain(_store.Current!.Entries, e => e is PowerPlanEntry);
+    }
+}

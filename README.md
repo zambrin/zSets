@@ -47,6 +47,7 @@ The full set of rules is in [SECURITY.md](SECURITY.md) and [ADR-0005](docs/adr/0
    .\zsets.exe apply cs2-inverse              # apply it; Enter or Ctrl+C restores everything
    .\zsets.exe status                         # is anything applied?
    .\zsets.exe restore                        # undo whatever the journal still holds
+   .\zsets.exe power                          # active power plan and the processor settings zSets knows
    .\zsets.exe diag                           # zip with topology, logs and journal for a bug report
    ```
 
@@ -78,7 +79,7 @@ On an Intel Core i7-14700K the core map matches Sysinternals Coreinfo line by li
 | 1 · Foundation | Solution, CI, docs, `zsets topology` | Done |
 | 2 · Lab | Baselines with PresentMon (CS2 benchmark map, Battlefield 6), open hypotheses | Planned |
 | 3 · Policy engine | Profiles and the pure policy engine (Game, Inverse, Inverse + Game), `zsets plan` | Done |
-| 4 · Power | Session power plan with backup and guaranteed restore | Planned |
+| 4 · Power | Session power plan while the game runs, guaranteed restore ([docs/power.md](docs/power.md)) | In progress |
 | 5 · Applier and CLI | `zsets apply / restore / status / diag`, undo journal, `--dry-run` | In progress |
 | 6 · Service and detection | Windows service, ETW process detection, `zsets service` | In progress |
 | 7 · Tray app | WinUI 3 app: live status, profile editor, topology view | Planned |

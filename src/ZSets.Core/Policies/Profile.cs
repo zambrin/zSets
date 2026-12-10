@@ -80,6 +80,9 @@ public sealed record Profile
     /// <summary>How the game chain (launcher ancestry, launcher helpers, children) is built (ADR-0014).</summary>
     public ChainRules Chain { get; set; } = new();
 
+    /// <summary>The power plan during the game session (ADR-0015). Default: coexist, the plan is not touched.</summary>
+    public PowerRules Power { get; set; } = new();
+
     /// <summary>
     /// Extra process names this profile must never steer, on top of the built-in <see cref="NeverTouchList"/>.
     /// Supports <c>*</c> wildcards.
@@ -151,4 +154,26 @@ public sealed record ChainRules
     /// overlay.
     /// </summary>
     public bool IncludeLauncherTree { get; set; } = true;
+}
+
+/// <summary>How a profile treats the Windows power plan (ADR-0006, ADR-0015).</summary>
+public enum PowerMode
+{
+    /// <summary>Leave the power plan to Windows and the user (the default). Vendor drivers that rely on Balanced keep working.</summary>
+    Coexist,
+    /// <summary>zSets in control while the game runs: a copy of the active plan with <see cref="PowerRules.Settings"/>.</summary>
+    Session,
+}
+
+/// <summary>The power plan section of a profile.</summary>
+public sealed record PowerRules
+{
+    /// <summary>Coexist (default) or Session.</summary>
+    public PowerMode Mode { get; set; } = PowerMode.Coexist;
+
+    /// <summary>
+    /// Settings of the session plan: <c>powercfg</c> alias (see <c>docs/power.md</c>) or <c>subgroup-guid/setting-guid</c>
+    /// to value. Each value is written for both AC and DC. Only with <see cref="PowerMode.Session"/>.
+    /// </summary>
+    public IReadOnlyDictionary<string, uint> Settings { get; set; } = new Dictionary<string, uint>();
 }

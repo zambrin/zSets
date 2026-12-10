@@ -1,3 +1,5 @@
+using ZSets.Core.Power;
+
 namespace ZSets.Core.Applying;
 
 /// <summary>What happened to one journal entry on restore.</summary>
@@ -34,20 +36,22 @@ public static class Restorer
     /// <summary>Restores every entry of the journal.</summary>
     /// <param name="control">Windows calls.</param>
     /// <param name="journal">The open journal. It is deleted when every entry is settled.</param>
+    /// <param name="power">Power plan calls; without them a <see cref="PowerPlanEntry"/> fails and stays in the journal.</param>
     /// <returns>One outcome per entry, newest first.</returns>
-    public static IReadOnlyList<RestoreOutcome> Restore(IProcessControl control, JournalSession journal)
+    public static IReadOnlyList<RestoreOutcome> Restore(IProcessControl control, JournalSession journal, IPowerControl? power = null)
     {
         ArgumentNullException.ThrowIfNull(control);
         ArgumentNullException.ThrowIfNull(journal);
 
-        var outcomes = journal.Entries.Reverse().Select(entry => RestoreOne(control, entry)).ToList();
+        var outcomes = journal.Entries.Reverse().Select(entry => RestoreOne(control, entry, power)).ToList();
         journal.RemoveAll(outcomes.Where(o => o.Settled).Select(o => o.Entry));
         journal.Close();
         return outcomes;
     }
 
-    internal static RestoreOutcome RestoreOne(IProcessControl control, JournalEntry entry) => entry switch
+    internal static RestoreOutcome RestoreOne(IProcessControl control, JournalEntry entry, IPowerControl? power = null) => entry switch
     {
+        PowerPlanEntry e => power is null ? new RestoreOutcome(e, RestoreStatus.Failed) : PowerRestore.Undo(power, e),
         CpuSetsEntry e => Undo(
             e,
             control.GetDefaultCpuSets(e.Key),

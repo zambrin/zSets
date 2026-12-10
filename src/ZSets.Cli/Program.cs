@@ -20,6 +20,8 @@ internal static class Program
           zsets apply <profile> [options]          Apply a profile; hold it until Enter/Ctrl+C, then restore
           zsets restore                            Undo every recorded zSets change
           zsets status                             Show whether a profile is applied and what would be undone
+          zsets power [<profile>]                  Show the active power plan and the settings zSets knows;
+                                                   with a profile, what its session plan would change
           zsets diag [--out <file>]                Write a diagnostics zip (topology, logs, journal, process names)
           zsets service <command>                  Run zSets in the background: apply when the game starts
           zsets --version                          Show the version and commit
@@ -51,9 +53,11 @@ internal static class Program
           pause | resume          Restore now and stop applying / apply again
           restore                 Undo a service journal by hand while the service is stopped
 
-        zsets topology, profiles, plan, status and diag only read information: they change nothing and open no
+        zsets topology, profiles, plan, status, power and diag only read information: they change nothing and open no
         process handle. zsets apply records every change, with the value it replaced, in an undo journal before making
         it; zsets restore (or stopping zsets apply) puts the old values back. The game only ever gets a CPU Set.
+        A profile with a power section in Session mode also activates a copy of the active power plan while the game
+        runs; the user's own plans are never edited.
         State, journal and logs: %LOCALAPPDATA%\zSets (or ZSETS_HOME).
         """;
 
@@ -74,6 +78,7 @@ internal static class Program
                 ["status", .. var rest] => RestoreCommand.Status(rest),
                 ["diag", .. var rest] => DiagCommand.Run(rest),
                 ["service", .. var rest] => ServiceCommand.Run(rest),
+                ["power", .. var rest] => PowerCommand.Run(rest),
                 _ => Fail($"Unknown command: {string.Join(' ', args)}"),
             };
         }

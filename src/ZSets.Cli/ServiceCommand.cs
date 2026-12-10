@@ -230,7 +230,7 @@ internal static class ServiceCommand
         }
 
         Console.WriteLine($"Restoring {journal.Entries.Count} change(s) recorded by the service (profile {journal.Profile})...");
-        var outcomes = Restorer.Restore(new Win32ProcessControl(), journal);
+        var outcomes = Restorer.Restore(new Win32ProcessControl(), journal, new Win32PowerControl());
         Console.Write(ApplyReport.FormatRestore(outcomes));
         return journal.Entries.Count == 0 ? 0 : 3;
     }
