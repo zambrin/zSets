@@ -31,7 +31,7 @@ if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administra
 }
 if (-not (Test-Path $Xperf)) { throw "xperf not found at $Xperf (Windows Performance Toolkit)." }
 
-$stamp = (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd_HHmm'Z'")
+$stamp = (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd_HHmmss'Z'")
 $dir = Join-Path $Root "${stamp}_input_$Config"
 New-Item -ItemType Directory -Path $dir | Out-Null
 
