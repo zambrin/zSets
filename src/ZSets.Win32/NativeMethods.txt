@@ -57,3 +57,9 @@ PowerReadDCValueIndex
 PowerWriteACValueIndex
 PowerWriteDCValueIndex
 LocalFree
+GetDisplayConfigBufferSizes
+QueryDisplayConfig
+DisplayConfigGetDeviceInfo
+DISPLAYCONFIG_TARGET_DEVICE_NAME
+DISPLAYCONFIG_ADAPTER_NAME
+DISPLAYCONFIG_SOURCE_DEVICE_NAME

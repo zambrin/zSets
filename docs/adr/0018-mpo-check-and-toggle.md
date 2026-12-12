@@ -1,6 +1,6 @@
 # 0018. Check the presentation path with bundled PresentMon and toggle MPO through both registry values
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-12
 
 ## Context
@@ -62,6 +62,8 @@ Facts found while researching (details in
   and is not undone when the game exits. The change takes effect after a display driver and DWM restart or a reboot;
   the app offers *Restart graphics now* (screen goes black for a few seconds, Steam, Discord or a running game may
   close) or *At next restart*, then reads the planes again and says whether MPO is really off (MaxPlanes 0 or 1).
+  The backup of the values found before zSets' first change lives in `%ProgramData%\zSets\mpo-backup.json`; *undo*
+  writes them back. The CLI (`zsets mpo`) only asks for a restart; *Restart graphics now* comes with the app.
 - **Pipe protocol.** Three additive methods on the service pipe (ADR-0017 v2): `getDisplays` (planes, caps, registry
   values, restart pending), `checkPresentation {pid}` (present mode shares, window mode, confirmed route) and
   `setMpoMode {mode}` with `mode` one of `default`, `lowFps`, `off`. The UI is in `docs/ui-design.md` (Experimental,
