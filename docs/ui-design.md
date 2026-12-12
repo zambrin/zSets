@@ -27,6 +27,7 @@ that everything is undone. It speaks plain language; the measurements and resear
 | **Home** | What zSets is doing now | `InfoBar` (optimized / paused / problem), "Now playing" card with a `ToggleSplitButton` (Optimizing ▾ Pause, Restore now, switch profile), core map, CPU usage `Chart` with a `SelectorBar` (1 min, 10 min, session) |
 | **Games** | Which games it looks after | `CommandBar` (Add game, Scan libraries, Order), featured game banner (hero art + logo), `InfoBar` for new games found, `GridView` of cover cards with an Auto `ToggleSwitch`, `InfoBadge` on the nav item for games not set up |
 | **Game settings** | How zSets helps one game | `BreadcrumbBar`, `SettingsCard` and `SettingsExpander` (Community Toolkit): Optimize automatically, optimization mode (`RadioButtons`), cores for the game (Hyper-Threading switch, efficiency core groups `NumberBox`, launcher and helpers switch), Boost while playing, apps to leave alone, Advanced (view file, reset) |
+| **PC check** | Windows and hardware settings that matter for games | `InfoBar` summary, grouped rows (Graphics, Display, Windows, Memory and power) with a status tag and a link to the Windows page; "Your PC" pill strip on Home |
 | **Activity** | Trust and support | Sessions list (`ItemsView`), changes table (`TableView`), "Safe by design" card, Export diagnostics |
 | **Settings** | The app and the service | `SettingsCard`s: service state and repair (shield buttons), start with Windows, notifications, taskbar badge, theme, processor details, about |
 | **Taskbar and tray** | Control without the window | First-run `ContentDialog`, app notification, `JumpList` (recent games, Pause optimization, Open activity), badge notification while a game is optimized, tray flyout (H.NotifyIcon) with status, mini core map, profile picker, Pause |
@@ -64,6 +65,32 @@ launcher. The art is read from what the store already keeps on the PC, so it wor
 | The user | Pick an image | Stored next to the user's settings |
 
 The app only reads these files and copies nothing into the repo or the profile. Missing art never blocks anything.
+
+### PC check
+
+A read-only list of the Windows and hardware settings that matter for games, with a "Your PC" strip of the main ones
+at the bottom of Home. zSets never changes these (MPO is the one exception, in Experimental, see
+[ADR-0018](adr/0018-mpo-check-and-toggle.md)); each row opens the right Windows settings page. Status is one of
+*Good*, *Worth a look* or *Info*; only clear, common mistakes are *Worth a look*.
+
+| Check | How the app reads it (no elevation) | Worth a look when |
+| --- | --- | --- |
+| Game Mode | `HKCU\Software\Microsoft\GameBar\AutoGameModeEnabled` (missing = on) | Off |
+| Hardware-accelerated GPU scheduling | `D3DKMTQueryAdapterInfo` WDDM 2.7 caps (supported / enabled) | Supported but off |
+| Resizable BAR | D3D12 `OPTIONS16.GPUUploadHeapSupported`, which needs ReBAR; cross-check the CPU-visible VRAM segment size | GPU supports it but it is off (BIOS) |
+| Multiplane overlays | `D3DKMTGetMultiPlaneOverlayCaps` per display (ADR-0018) | Never: information only |
+| Refresh rate | `EnumDisplaySettings` current mode vs the highest mode at the current resolution | Below the maximum |
+| Variable refresh rate | Windows graphics setting (`DirectXUserGlobalSettings` `VRROptimizeEnable`) | Display supports VRR, setting off |
+| Graphics driver | Adapter driver version and date (SetupAPI) | Information only |
+| Background recording | `HKCU\System\GameConfigStore\GameDVR_Enabled` and the capture settings | On |
+| Memory Integrity / VBS | `Win32_DeviceGuard` (WMI) | Information only, never a recommendation to turn security off |
+| Windows version | `RtlGetVersion` and `UBR` | Information only |
+| Memory speed | `Win32_PhysicalMemory` `ConfiguredClockSpeed` vs `Speed` | Configured speed below the module's rating (XMP or EXPO off) |
+| Power plan | The service's status (normal plan or Boost while playing) | Information only |
+
+Each source is to be confirmed on the lab PC in the first spike; a check whose source a normal user cannot read moves
+to the service (`getSystemChecks` in protocol v2) rather than elevating the app. Values refresh when the page opens and
+after *Check again*, not in a loop.
 
 ### Core map
 
@@ -169,6 +196,7 @@ methods are added; v1 methods keep working for `zsets service status/use/pause/r
 | `restoreNow` | none | restores the session now (like pause, without the sticky flag) | Yes |
 | `getActivity` | `{since}` | session events from the service log and journal | Yes |
 | `exportDiagnostics` | none | path of a zip the user can open | Yes |
+| `getSystemChecks` | none | only the checks a normal user cannot read | If needed |
 
 Security of `saveProfile`, since a normal user now writes profiles that a LocalSystem service applies:
 
@@ -211,6 +239,7 @@ milestone 8. `AppNotificationManager` works unpackaged after registration, which
 | Game settings with the plain-word options above | ✔ | Import and export of profiles |
 | Activity: sessions and changes with their undo, Safe by design, diagnostics | ✔ | `TableView` when it is stable |
 | Settings page | ✔ | |
+| PC check page and the "Your PC" strip on Home | ✔ | Presentation path check per game (ADR-0018, Experimental) |
 | First-run dialog with one-click service install | ✔ | |
 | Tray flyout, notifications, taskbar badge, jump list | ✔ | Global hotkey to pause |
 | A/B benchmarking | | Stays a lab script (`tools/lab`), not an app feature |
