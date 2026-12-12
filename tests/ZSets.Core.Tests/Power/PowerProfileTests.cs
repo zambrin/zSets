@@ -51,13 +51,17 @@ public sealed class PowerProfileTests
         Assert.Equal(4u, profile.Power.Settings["HETEROPOLICY"]);
         Assert.Single(profile.Power.Settings);
         string[] sessionProfiles = ["cs2-game-power-epp0", "cs2-game-power-hetero4", "cs2-isolate"];
-        string[] otherSessionProfiles = ["cs2-game-power", "cs2-game-power-skip0", "cs2-game-power-steer1", "cs2-game-power-steer4"];
+        string[] otherSessionProfiles = ["cs2-game-power", "cs2-game-power-skip0", "cs2-game-power-steer1", "cs2-game-power-steer4", "cs2-game-power-hpcpu", "cs2-game-power-links", "cs2-game-power-noidle"];
         Assert.All(sessionProfiles, n => Assert.Equal(PowerMode.Session, BuiltInProfiles.Find(n)!.Power.Mode));
         Assert.All(sessionProfiles, n => Assert.Equal(100u, BuiltInProfiles.Find(n)!.Power.Settings["CPMINCORES1"]));
         Assert.All(otherSessionProfiles, n => Assert.Equal(4u, BuiltInProfiles.Find(n)!.Power.Settings["HETEROPOLICY"]));
         const string steeringMode = "48672f38-7a9a-4bb2-8bf8-3d85be19de4e/2bfc24f9-5ea2-4801-8213-3dbae01aa39d";
         Assert.Equal(1u, BuiltInProfiles.Find("cs2-game-power-steer1")!.Power.Settings[steeringMode]);
         Assert.Equal(4u, BuiltInProfiles.Find("cs2-game-power-steer4")!.Power.Settings[steeringMode]);
+        Assert.Equal(15u, BuiltInProfiles.Find("cs2-game-power-hpcpu")!.Power.Settings["54533251-82be-4824-96c1-47b60b740d00/4d2b0152-7d5c-498b-88e2-34345392a2c5"]);
+        Assert.Equal(100u, BuiltInProfiles.Find("cs2-game-power-hpcpu")!.Power.Settings["PROCTHROTTLEMIN1"]);
+        Assert.Equal(0u, BuiltInProfiles.Find("cs2-game-power-links")!.Power.Settings["501a4d13-42af-4429-9fd1-a8218c268e20/ee12f906-d277-404b-b6da-e5fa1a576df5"]);
+        Assert.Equal(1u, BuiltInProfiles.Find("cs2-game-power-noidle")!.Power.Settings["54533251-82be-4824-96c1-47b60b740d00/5d76a2ca-e8c0-402f-a133-2158492d58ad"]);
         Assert.All(BuiltInProfiles.Names.Except(sessionProfiles).Except(otherSessionProfiles), n => Assert.Equal(PowerMode.Coexist, BuiltInProfiles.Find(n)!.Power.Mode));
     }
 
