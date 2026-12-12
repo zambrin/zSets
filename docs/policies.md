@@ -192,6 +192,7 @@ left for the background.
 | `cs2-game-power` | Game | chain on 16 P-core threads; while CS2 runs, session plan with P-cores never parked | untouched |
 | `cs2-game-power-epp0` | Game | as `cs2-game-power`, plus EPP 0 on both core classes (experiment) | untouched |
 | `cs2-game-power-hetero4` | Game | as `cs2-game-power-epp0`, plus `HETEROPOLICY` 4 (experiment, H1) | untouched |
+| `cs2-game-hetero4` | Game | as `cs2-game`, plus only `HETEROPOLICY` 4 while CS2 runs (experiment) | untouched |
 | `cs2-game-nosmt` | Game | chain on 8 P-core threads (one per core) | untouched |
 | `cs2-inverse-game` | Inverse + Game | chain on 16 P-core threads | E-cores, EcoQoS, BelowNormal |
 | `cs2-isolate` | Inverse + Game | chain on 16 P-core threads; session plan as `cs2-game-power-epp0` (experiment) | E-cores, EcoQoS, BelowNormal, services included |

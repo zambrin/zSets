@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "name": "cs2-game-hetero4",
+  "description": "CS2 experiment: cs2-game plus only HETEROPOLICY 4 while CS2 runs (no parking or EPP change), to tell which setting of cs2-game-power-hetero4 carries its gain.",
+  "executables": ["cs2.exe"],
+  "policy": "Game",
+  "gameCores": { "performanceCores": true, "smt": "AllThreads", "efficiencyClusters": 0 },
+  "chain": { "enabled": true, "launchers": [], "includeLauncherTree": true },
+  "power": { "mode": "Session", "settings": { "HETEROPOLICY": 4 } },
+  "neverTouch": []
+}

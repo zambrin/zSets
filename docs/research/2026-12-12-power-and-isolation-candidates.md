@@ -78,6 +78,50 @@ Before the benchmark, with A applied and the map running, `tools/lab/ceiling-cs2
 isolation ceiling (CPU time of other work on the P-cores, interrupt and DPC time per core class, context switches).
 Repeat it under E to see whether interrupt and DPC time moves between P- and E-cores (H1).
 
+## Results (2026-12-12, build `5a79a63`)
+
+Run by the user 02:28-03:27Z in the order A to F, one block of 3 x 60 s runs each, conditions as above. Raw files in
+`C:\zsets-lab\bench\2026-12-12_*`. PresentMon `FrameTime`, means of 3 runs; CPUBusy is the game's CPU time per frame.
+
+| Config | Profile | Avg FPS | 1% low | 0.1% low | p99 | CPUBusy | Runs (avg FPS) | Map console avg |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| A | `cs2-game` | 670.1 | 224.8 | 183.5 | 4.18 ms | 1.42 ms | 670 / 668 / 672 | 739 / 723 / 731 |
+| B | `cs2-game-power` | 667.2 | 221.6 | 180.2 | 4.24 ms | 1.42 ms | 670 / 664 / 668 | 736 / 722 / 719 |
+| C | `cs2-game-power-epp0` | 667.0 | 227.0 | 202.5 | 4.20 ms | 1.42 ms | 668 / 668 / 665 | 725 / 722 / 742 |
+| D | `cs2-isolate` | 666.2 | 224.3 | 199.0 | 4.25 ms | 1.43 ms | 663 / 672 / 664 | 733 / 721 / 736 |
+| E | `cs2-game-power-hetero4` | **729.1** | **241.1** | **212.5** | **3.97 ms** | **1.29 ms** | 731 / 730 / 727 | 791 / 788 / 790 |
+| F | `cs2-game-nosmt` | 662.9 | 225.7 | 186.6 | 4.17 ms | 1.43 ms | 664 / 662 / 663 | 721 / 717 / 718 |
+
+Isolation ceiling (`ceiling-cs2.ps1`, 6 samples of 2 s; the "other on P-cores" figure was rounded to whole logical
+processors by a bug, fixed after this run):
+
+| | Under A (`HETEROPOLICY` 0) | Under E (`HETEROPOLICY` 4) |
+| --- | --- | --- |
+| P-cores busy / cs2.exe busy (logical processors) | 5.48 / 4.47 | 5.86 / 4.99 |
+| E-cores busy | 0.15 | 0.65 |
+| P-core interrupt / DPC | 0.105 / 0.078 | 0.085 / 0.047 |
+| E-core interrupt / DPC | 0.018 / 0 | 0.103 / 0.208 |
+| CPU 0 interrupt / DPC | 4.8% / 5.8% | 2% / 0% |
+| Effective clock of busy P-cores | 5,447 MHz | 5,444 MHz |
+
+Reading:
+
+- **H5 (P-core parking) does not hold**: A and B are the same, and so is the effective P-core clock (5.44 GHz). The
+  "park P-cores for higher clocks" idea gets nothing either way on this machine.
+- **H9 (EPP 0)**: no change in average or 1% low; the 0.1% low rises from about 180 to 200 in all three configs
+  that use it (C, D, E) and frames over 20 ms disappear. Suggestive, within what 3 runs can show.
+- **H10 (isolation)**: D is no better than C. The P-cores carry about 1 logical processor of non-cs2 work, most of it
+  the game chain itself (Steam), which isolation does not move.
+- **H1 (`HETEROPOLICY`) holds, with a large effect**: with policy 4 the E-cores unpark, DPCs and interrupts move from
+  CPU 0 and the P-cores to the E-cores, and the game's CPU time per frame falls 9% at the same clock: +8.8% average
+  FPS, +7% 1% low, p99 -5%. All three runs agree and F, run right after, is back to baseline, so it is not drift.
+  The exact mechanism (DPC preemption of game threads on the P-cores, or different thread placement inside the game's
+  CPU Set) is not proven; an ETW CPU trace of C vs E would show it.
+- **No SMT (F)**: no gain over A.
+
+Next round: confirm E against C interleaved (C E C E), and `cs2-game-hetero4` (G, only `HETEROPOLICY` 4) to see
+whether EPP 0 and parking add anything to it.
+
 ## Community guides reviewed
 
 Two widely shared guides, [valleyofdoom/PC-Tuning](https://github.com/valleyofdoom/PC-Tuning) and Calypto's Latency

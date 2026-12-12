@@ -75,7 +75,7 @@ while ((Get-Date) -lt $end) {
         Time            = (Get-Date).ToUniversalTime().ToString("HH:mm:ss")
         PBusy           = [Math]::Round($pBusy, 3)
         GameBusy        = [Math]::Round($gameBusy, 3)
-        OtherOnP        = [Math]::Round([Math]::Max(0, $pBusy - $gameBusy), 3)
+        OtherOnP        = [Math]::Round([Math]::Max(0.0, $pBusy - $gameBusy), 3)
         EBusy           = [Math]::Round((& $sum $eCores "PercentProcessorTime"), 3)
         PInterrupt      = [Math]::Round((& $sum $PCores "PercentInterruptTime"), 3)
         PDpc            = [Math]::Round((& $sum $PCores "PercentDPCTime"), 3)

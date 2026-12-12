@@ -50,9 +50,11 @@ public sealed class PowerProfileTests
         Assert.Equal(PowerMode.Session, profile.Power.Mode);
         Assert.Equal(100u, profile.Power.Settings["CPMINCORES1"]);
         string[] sessionProfiles = ["cs2-game-power", "cs2-game-power-epp0", "cs2-game-power-hetero4", "cs2-isolate"];
+        string[] otherSessionProfiles = ["cs2-game-hetero4"];
         Assert.All(sessionProfiles, n => Assert.Equal(PowerMode.Session, BuiltInProfiles.Find(n)!.Power.Mode));
         Assert.All(sessionProfiles, n => Assert.Equal(100u, BuiltInProfiles.Find(n)!.Power.Settings["CPMINCORES1"]));
-        Assert.All(BuiltInProfiles.Names.Except(sessionProfiles), n => Assert.Equal(PowerMode.Coexist, BuiltInProfiles.Find(n)!.Power.Mode));
+        Assert.All(otherSessionProfiles, n => Assert.Equal(PowerMode.Session, BuiltInProfiles.Find(n)!.Power.Mode));
+        Assert.All(BuiltInProfiles.Names.Except(sessionProfiles).Except(otherSessionProfiles), n => Assert.Equal(PowerMode.Coexist, BuiltInProfiles.Find(n)!.Power.Mode));
     }
 
     [Fact]
