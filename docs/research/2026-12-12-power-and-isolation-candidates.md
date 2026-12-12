@@ -1,0 +1,71 @@
+# Power plan, scheduler and isolation candidates (2026-12-12)
+
+Desk research for the next round of CS2 experiments on the lab i7-14700K, after the session power plan (PR #28,
+[ADR-0015](../adr/0015-session-power-plan-follows-the-game.md)) shipped with `CPMINCORES1 = 100`. It ranks what else
+could matter, separates evidence from folklore, and defines the experiment profiles shipped for it. Nothing here is
+a measured result yet: each candidate is closed by the benchmark, not by this note.
+
+## Ranked candidates
+
+| Rank | Candidate | Evidence | How zSets would do it | Invasiveness |
+| --- | --- | --- | --- | --- |
+| 1 | Energy performance preference 0 (`PERFEPP`, `PERFEPP1`) while the game runs | Mechanism documented (HWP EPP hint: faster ramp, higher clocks at partial load). No public game benchmark on Raptor Lake; some platforms ignore EPP | Session power plan | None: copy of the active plan, restored on exit |
+| 2 | Isolation: nothing but the game on the P-cores | Sound in principle, but the gain is capped by the CPU time other work spends on the P-cores during a match, which is unmeasured (H10) | Level 2 below (`includeServices`) | None to low |
+| 3 | `HETEROPOLICY` 4 instead of 0 | Values are undocumented by Microsoft. Community notes: 0 = Windows 11 default, hybrid-aware parking by "minimum cores for performance placement", park order SMT siblings, then E-cores, then P-cores; 4 = Windows 10 default, utilization-based parking; 1-3 change between builds. With `CPMINCORES1 = 100` it mostly affects E-core parking. Interrupts follow unparked processors, so it can move them indirectly (H1) | Session power plan | None |
+| 4 | Read-only interrupt/DPC map per logical processor | Interrupts default to few processors; if they land on game cores, removing those from the game's CPU Set is the non-invasive version of interrupt affinity | `ceiling-cs2.ps1` now; a `zsets diag` section later | None (read-only) |
+| 5 | Opt the game out of power throttling (`SetProcessInformation`, `ProcessPowerThrottling`) | Documented API; a foreground game is already high QoS, so little expected | Applier action | Process handle with `PROCESS_SET_INFORMATION` |
+
+## Not recommended
+
+| Candidate | Why not |
+| --- | --- |
+| USB selective suspend off | A mouse in use is not suspended; the 2-5 ms wake figures come from vendors, not tests. Effectively placebo for FPS and for an active input device |
+| PCIe ASPM off | The link stays in L0 while the GPU is busy. No controlled test found; expected effect on FPS is zero |
+| C-states off / `IDLEDISABLE` | Heat and power, Raptor Lake Vmin concerns; improvements reported only as anecdotes |
+| `SCHEDPOLICY` / `SHORTSCHEDPOLICY` "prefer performant" | The game is already confined by CPU Sets; this would pull background work onto the P-cores, the opposite of Inverse |
+| `HETEROINCREASETHRESHOLD` / `HETERODECREASETHRESHOLD` | Govern P-core unparking, moot with `CPMINCORES1 = 100` |
+| `GlobalTimerResolutionRequests` | Timer resolution is per process since Windows 10 2004 and CS2 requests its own |
+| MSI mode / interrupt affinity in the registry | Admin, device restart or reboot, reset by driver updates, evidence from forums only |
+
+## Isolation levels
+
+Windows has no `isolcpus`. In order of invasiveness:
+
+1. **Game CPU Set + Inverse for the user's session** (shipped): `cs2-inverse-game`.
+2. **Same, services included** (no registry): `cs2-isolate`. Kernel threads, DPCs, interrupts and protected processes
+   can still run on the P-cores. Risk seen before: Inverse + Game hurt the 1% low while Steam ran on the E-cores
+   ([2026-12-09 note](2026-12-09-cs2-zsets-policies.md)); watch for the same with services.
+3. **System Reserved CPU Sets** (kernel registry value, admin, reboot, persistent, disables parking on reserved
+   cores, ignored by Windows Update; freezes reported when mixed with affinity rules). Only worth designing if H10
+   shows a large ceiling.
+4. **Interrupt affinity per device** in the registry. Out of scope for a non-invasive tool.
+
+## Experiment
+
+Same conditions as the [2026-12-09 policies note](2026-12-09-cs2-zsets-policies.md) (1280x960 low, VSync off, Reflex
+On + Boost, `fps_max 1000`, in-game "Game CPU usage" = No preference). 3 runs of 60 s per configuration, order
+A B C D E then E D C B A if time allows.
+
+| Config | Profile | Isolates |
+| --- | --- | --- |
+| A | `cs2-game` | reference |
+| B | `cs2-game-power` | H5, P-cores never parked |
+| C | `cs2-game-power-epp0` | H9, EPP 0 |
+| D | `cs2-isolate` | H10, isolation level 2 (compare with C) |
+| E | `cs2-game-power-hetero4` | H1, `HETEROPOLICY` 4 (compare with C) |
+
+Before the benchmark, with A applied and the map running, `tools/lab/ceiling-cs2.ps1 -Config cs2-game` records the
+isolation ceiling (CPU time of other work on the P-cores, interrupt and DPC time per core class, context switches).
+Repeat it under E to see whether interrupt and DPC time moves between P- and E-cores (H1).
+
+## Sources
+
+- Microsoft: [SchedulingPolicy](https://learn.microsoft.com/en-us/windows-hardware/customize/power-settings/configuration-for-hetero-power-scheduling-schedulingpolicy),
+  [HeteroDecreaseThreshold](https://learn.microsoft.com/en-us/windows-hardware/customize/power-settings/configuration-for-hetero-power-scheduling-heterodecreasethreshold),
+  [timeBeginPeriod](https://learn.microsoft.com/en-us/windows/win32/api/timeapi/nf-timeapi-timebeginperiod),
+  [CPU Sets](https://learn.microsoft.com/en-us/windows/win32/procthread/cpu-sets),
+  [USB selective suspend](https://techcommunity.microsoft.com/blog/microsoftusbblog/demystifying-usb-selective-suspend/270736)
+- `HETEROPOLICY` values: [YouShouldKnow note (zh)](https://3304711297.github.io/youshouldknow/CPU%E4%B8%8E%E5%BB%B6%E8%BF%9F/%E5%BC%82%E7%B1%BB%E7%BA%BF%E7%A8%8B%E8%B0%83%E5%BA%A6%E7%AD%96%E7%95%A5%E4%B8%8E%E5%A4%A7%E5%B0%8F%E6%A0%B8%E8%B0%83%E5%BA%A6/)
+- Reserved CPU Sets: [Process Lasso docs](https://bitsum.com/apps/process-lasso/docs/rules/reserved-cpu-sets/),
+  [freeze report](https://community.bitsum.com/forum/index.php?msg=73794)
+- ASPM mechanism: [Red Hat power management guide](https://docs.redhat.com/de/documentation/Red_Hat_Enterprise_Linux/7/html/power_management_guide/aspm)

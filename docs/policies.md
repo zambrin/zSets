@@ -190,8 +190,11 @@ left for the background.
 | `cs2-game` | Game | chain (Steam, helpers, cs2) on 16 P-core threads | untouched |
 | `cs2-game-exe` | Game | only `cs2.exe` on 16 P-core threads (chain off, the pre-ADR-0014 behavior) | untouched |
 | `cs2-game-power` | Game | chain on 16 P-core threads; while CS2 runs, session plan with P-cores never parked | untouched |
+| `cs2-game-power-epp0` | Game | as `cs2-game-power`, plus EPP 0 on both core classes (experiment) | untouched |
+| `cs2-game-power-hetero4` | Game | as `cs2-game-power-epp0`, plus `HETEROPOLICY` 4 (experiment, H1) | untouched |
 | `cs2-game-nosmt` | Game | chain on 8 P-core threads (one per core) | untouched |
 | `cs2-inverse-game` | Inverse + Game | chain on 16 P-core threads | E-cores, EcoQoS, BelowNormal |
+| `cs2-isolate` | Inverse + Game | chain on 16 P-core threads; session plan as `cs2-game-power-epp0` (experiment) | E-cores, EcoQoS, BelowNormal, services included |
 | `example-p-plus-2e` | Inverse + Game | 24 threads (P + 2 E clusters) | last E cluster |
 
 ## Never-touch list

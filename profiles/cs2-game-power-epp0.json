@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "name": "cs2-game-power-epp0",
+  "description": "CS2 experiment: cs2-game-power plus energy performance preference 0 on both core classes (PERFEPP, PERFEPP1) while CS2 runs, so cores ramp up faster at partial load. Stock Balanced uses 33 on AC.",
+  "executables": ["cs2.exe"],
+  "policy": "Game",
+  "gameCores": { "performanceCores": true, "smt": "AllThreads", "efficiencyClusters": 0 },
+  "chain": { "enabled": true, "launchers": [], "includeLauncherTree": true },
+  "power": { "mode": "Session", "settings": { "CPMINCORES1": 100, "PERFEPP": 0, "PERFEPP1": 0 } },
+  "neverTouch": []
+}

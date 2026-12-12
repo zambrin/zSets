@@ -80,6 +80,8 @@ jobs:
           & $exe status;                                       if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & $exe power;                                        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & $exe power cs2-game-power;                         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $exe power cs2-game-power-hetero4;                 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $exe plan cs2-isolate --from tests/ZSets.Core.Tests/Fixtures/i7-14700K.json; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & $exe restore;                                      if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & $exe diag --out diag.zip;                          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if (-not (Test-Path diag.zip)) { Write-Error "diag.zip missing"; exit 1 }
