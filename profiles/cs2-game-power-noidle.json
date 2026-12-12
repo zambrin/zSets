@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "name": "cs2-game-power-noidle",
+  "description": "CS2 experiment, optional: cs2-game-power plus processor idle disable (IDLEDISABLE 1, all logical processors stay in C0 while CS2 runs). Expect higher package power and temperature and possibly a lower turbo bin; one block only, watch temperatures. Answers whether OS idle handling costs anything measurable.",
+  "executables": ["cs2.exe"],
+  "policy": "Game",
+  "gameCores": { "performanceCores": true, "smt": "AllThreads", "efficiencyClusters": 0 },
+  "chain": { "enabled": true, "launchers": [], "includeLauncherTree": true },
+  "power": { "mode": "Session", "settings": { "HETEROPOLICY": 4, "54533251-82be-4824-96c1-47b60b740d00/5d76a2ca-e8c0-402f-a133-2158492d58ad": 1 } },
+  "neverTouch": []
+}
