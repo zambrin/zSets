@@ -190,7 +190,7 @@ left for the background.
 | `cs2-inverse` | Inverse | chain untouched (P-cores kept free) | E-cores, EcoQoS, BelowNormal |
 | `cs2-game` | Game | chain (Steam, helpers, cs2) on 16 P-core threads | untouched |
 | `cs2-game-exe` | Game | only `cs2.exe` on 16 P-core threads (chain off, the pre-ADR-0014 behavior) | untouched |
-| `cs2-game-power` | Game | chain on 16 P-core threads; while CS2 runs, session plan with `HETEROPOLICY` 4 (about +9% FPS in the lab) | untouched |
+| `cs2-game-power` | Game | chain on 16 P-core threads; while CS2 runs, session plan with `HETEROPOLICY` 4 (about +9% FPS in the lab) and USB selective suspend off | untouched |
 | `cs2-game-power-skip0` | Game | as `cs2-game-power`, without logical 0-1 (experiment, -1%) | untouched |
 | `cs2-game-power-steer1` | Game | as `cs2-game-power`, plus interrupt steering mode 1 "Any processor" (experiment, -1%) | untouched |
 | `cs2-game-power-steer4` | Game | as `cs2-game-power`, plus interrupt steering mode 4 "Lock Interrupt Routing" (experiment, -8%) | untouched |

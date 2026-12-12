@@ -49,7 +49,8 @@ public sealed class PowerProfileTests
 
         Assert.Equal(PowerMode.Session, profile.Power.Mode);
         Assert.Equal(4u, profile.Power.Settings["HETEROPOLICY"]);
-        Assert.Single(profile.Power.Settings);
+        Assert.Equal(2, profile.Power.Settings.Count);
+        Assert.Equal(0u, profile.Power.Settings["2a737441-1930-4402-8d77-b2bebba308a3/48e6b7a6-50f5-4782-a5d4-53bb8f07e226"]);
         string[] sessionProfiles = ["cs2-game-power-epp0", "cs2-game-power-hetero4", "cs2-isolate"];
         string[] otherSessionProfiles = ["cs2-game-power", "cs2-game-power-skip0", "cs2-game-power-steer1", "cs2-game-power-steer4", "cs2-game-power-hpcpu", "cs2-game-power-links", "cs2-game-power-noidle"];
         Assert.All(sessionProfiles, n => Assert.Equal(PowerMode.Session, BuiltInProfiles.Find(n)!.Power.Mode));

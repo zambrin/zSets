@@ -163,7 +163,14 @@ Reading:
 - Effect sizes are tens of microseconds at the 99th percentile, on an idle desktop where cores do sleep; during a game
   the cores are busier and C-state exits rarer.
 
-## Proposed CS2 bench
+## Decisions (2026-12-12, user)
+
+- Stop here: the CS2 bench of `hpcpu`, `links` and `noidle` is not run. The three profiles stay as experiments.
+- `cs2-game-power` also turns USB selective suspend off in its session plan.
+- Background raw input throttling (`RawMouseThrottleDuration`) stays at the Windows default.
+- Idle disable becomes an opt-in, session-only switch in the app's Experimental area, with warnings.
+
+## Proposed CS2 bench (not run)
 
 Same conditions as the earlier rounds (1280x960 low, VSync off, Reflex On + Boost, `fps_max 1000`, "Game CPU usage"
 = No preference). 3 x 60 s per block, interleaved:
