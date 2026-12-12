@@ -1,63 +1,68 @@
 # The zSets app (draft design)
 
-**Status:** draft for review, milestone 7 ([#17](https://github.com/zambrin/zSets/issues/17)). No app code exists yet.
+**Status:** draft for review (v2, simplified), milestone 7 ([#17](https://github.com/zambrin/zSets/issues/17)). No app code exists yet.
 Screens: [design canvas](https://claude.ai/artifact/TVRHJTXRAJTRkGVWZCDEiC). Decision record:
 [ADR-0017](adr/0017-app-talks-to-the-service-through-pipe-protocol-v2.md).
 
-The app is a window and a tray icon for a user who games on a hybrid CPU. It answers three questions at a glance and
-lets the user act on them without a terminal:
-
-1. **What is zSets doing right now?** Which game, which profile, which processes, which power settings.
-2. **Is it helping?** Lab numbers for the profile, and a one-click A/B run to check on this PC.
-3. **Can I trust it?** Every change listed with its undo, what zSets never does, and a diagnostics export.
+The app is for people who play games on a hybrid CPU and want them to run better without learning how Windows
+schedules threads. It shows what zSets is doing, lets the user choose which games it looks after and how, and proves
+that everything is undone. It speaks plain language; the measurements and research that chose the defaults stay in
+`docs/research`, not in the app.
 
 ## Principles
 
 | Principle | What it means for the app |
 | --- | --- |
-| Unprivileged | The app runs as the signed-in user (`asInvoker`). Only the service has administrator rights. The one exception is installing the service, which launches `zsets service install` elevated once |
-| The service decides | The app never applies CPU Sets or power settings itself. It reads state and asks the service through the pipe |
-| Evidence first | Settings carry the lab's verdict on this PC (measured gain, neutral, harmful). Defaults are the measured best |
-| Nothing hidden | Each change is visible with the API and access right it used and the way it is undone |
+| Simple first | Three choices per game at most on the first screen. Words a gamer knows: performance cores, efficiency cores, launcher, background apps. No lab numbers, no benchmark tooling, no registry or power GUIDs |
+| Technical enough | The user can see which cores the game has, how busy each core is, and every change zSets made with its undo. Details sit one click away (expanders, the profile file) |
+| Unprivileged | The app runs as the signed-in user (`asInvoker`). Only the service has administrator rights; installing it is the one UAC prompt |
+| The service decides | The app never applies CPU Sets or power settings itself. It asks the service through the pipe |
+| Native Windows 11 | Built from the controls in the WinUI Gallery, with the system theme, accent and Mica. It should look like a Windows settings page, not a gaming overlay |
 | Quiet while playing | No overlay, no focus stealing, no work in the game process. The window can stay closed for weeks |
 
 ## Screens
 
-| Screen | Purpose | Main parts |
+| Screen | Purpose | WinUI controls |
 | --- | --- | --- |
-| **Live** (home) | What is applied now | Status header (game, profile, since when), Pause / Restore now / Edit profile, topology map, "In effect now", lab result of the profile |
-| **Games** | Which games zSets watches and in what order | Game cards (exe, store, profile, auto-apply switch, measured result), priority order, library scan with suggested profiles |
-| **Profile studio** | Create and edit profiles without JSON | Policy switch (Game / Inverse / Inverse + Game), core picker, session power settings with evidence badges, never-touch list, dry-run preview, JSON view, Save for the service |
-| **Bench lab** | Measure a profile on this PC | A vs B picker, run order (warm-up, then ABABAB), PresentMon capture, mean and spread per metric, verdict against the noise, history |
-| **Activity** | Trust and support | Session timeline (detect, apply, join, restore, check), what zSets never does, access rights it asks for, diagnostics export |
-| **Tray** | Control without opening the window | Status, mini core map, profile picker for the running game, Pause, Open |
-| **Notifications** | Tell the user once | Applied, restored, service missing or failed; each with one action |
+| **Home** | What zSets is doing now | `InfoBar` (optimized / paused / problem), "Now playing" card with a `ToggleSplitButton` (Optimizing ▾ Pause, Restore now, switch profile), core map, CPU usage `Chart` with a `SelectorBar` (1 min, 10 min, session) |
+| **Games** | Which games it looks after | `CommandBar` (Add game, Scan libraries, Order), `InfoBar` for new games found, `GridView` of game cards with an Auto `ToggleSwitch`, `InfoBadge` on the nav item for games not set up |
+| **Game settings** | How zSets helps one game | `BreadcrumbBar`, `SettingsCard` and `SettingsExpander` (Community Toolkit): Optimize automatically, optimization mode (`RadioButtons`), cores for the game (Hyper-Threading switch, efficiency core groups `NumberBox`, launcher and helpers switch), Boost while playing, apps to leave alone, Advanced (view file, reset) |
+| **Activity** | Trust and support | Sessions list (`ItemsView`), changes table (`TableView`), "Safe by design" card, Export diagnostics |
+| **Settings** | The app and the service | `SettingsCard`s: service state and repair (shield buttons), start with Windows, notifications, taskbar badge, theme, processor details, about |
+| **Taskbar and tray** | Control without the window | First-run `ContentDialog`, app notification, `JumpList` (recent games, Pause optimization, Open activity), badge notification while a game is optimized, tray flyout (H.NotifyIcon) with status, mini core map, profile picker, Pause |
 
-### Topology map
+Window chrome: the `TitleBar` control with a search box (games and settings), back button, Mica backdrop and a
+`NavigationView` (Home, Games, Activity; Settings in the footer).
 
-The map is the app's signature. One tile per logical processor, grouped as the CPU is built: P-cores with their two
-threads (favored cores starred), E-cores in their L2 clusters. Each tile shows:
+### Plain words
 
-- load (fill height), coloured by who owns the core: the game chain's CPU Set (orange) or everything else (blue);
-- interrupt and DPC time per logical processor (yellow figure), which is what made `HETEROPOLICY` 4 visible: with
-  policy 0 CPU 0 took about 5,100 interrupts/s and 15.7% of its time, with policy 4 about 1,000/s and none
-  ([interrupt affinity](research/2026-12-12-interrupt-affinity.md)).
-
-The same component draws a dual-CCD AMD CPU later (two LLC domains instead of core kinds).
-
-### Evidence badges
-
-Each setting in the profile studio shows what the lab measured on the reference PC, from a table shipped with the app
-(later: from the user's own Bench lab history):
-
-| Setting | Badge |
+| In the engine and docs | In the app |
 | --- | --- |
-| `HETEROPOLICY` 4 in the session plan | Measured +6% (stock) to +9% (with Game policy) |
-| Energy performance preference 0 | Neutral |
-| `CPMINCORES1` (keep P-cores unparked) | No effect |
-| Leave CPU 0 out of the game's CPU Set | Measured −1% |
-| Interrupt steering mode 4 | Measured −8% |
-| Steam on E-cores | Locked off: 20–47 ms hitches |
+| Game policy | Game on performance cores (recommended) |
+| Inverse policy | Quiet background apps |
+| Inverse + Game | Both |
+| `smt: AllThreads` / `OnePerCore` | Use both threads of each performance core (Hyper-Threading) |
+| `efficiencyClusters` | Add efficiency core groups (4 cores each) |
+| Game chain | Include the launcher and helpers |
+| Session power plan with `HETEROPOLICY` 4 | Boost while playing |
+| Never-touch list | Apps to leave alone (Steam, audio and Windows processes always protected) |
+| Journal entry restored | Undone |
+
+The game settings screen maps one to one to the profile format, so the app needs no schema change: the core choice is
+"all performance cores, Hyper-Threading on or off, plus 0 to 3 efficiency core groups".
+
+### Core map
+
+One tile per core, grouped as the CPU is built (performance cores, then efficiency cores), filled by load and coloured
+by who owns it: the accent colour for the game, grey for everything else. It is the one technical picture on Home and
+works the same for a dual-CCD AMD CPU later (two groups by cache instead of by core kind).
+
+### Preview controls
+
+`Chart` and `TableView` are in the WinUI Gallery but ship in the Windows App SDK experimental channel (the Gallery
+builds on 2.6.6-experimental; the latest stable is 2.7.2). The app targets the stable channel. Until those controls
+reach it, the CPU usage line is drawn with a `Polyline` in a small control of our own and the changes table is a
+`ListView` with a header row; swapping them later changes only the view.
 
 ## Architecture
 
@@ -150,7 +155,6 @@ methods are added; v1 methods keep working for `zsets service status/use/pause/r
 | `restoreNow` | none | restores the session now (like pause, without the sticky flag) | Yes |
 | `getActivity` | `{since}` | session events from the service log and journal | Yes |
 | `exportDiagnostics` | none | path of a zip the user can open | Yes |
-| `startBench`, `getBench` | run plan | progress events, results folder | Later |
 
 Security of `saveProfile`, since a normal user now writes profiles that a LocalSystem service applies:
 
@@ -168,6 +172,8 @@ Security of `saveProfile`, since a normal user now writes profiles that a LocalS
   through CsWin32, the same interop the project already uses. To verify in the first spike.
 - **Notifications:** Windows App SDK `AppNotificationManager`, three kinds only (applied, restored, problem), each with
   one action; a setting turns the applied and restored ones off.
+- **Taskbar:** a badge notification (dot) while a game is optimized, and a `JumpList` with recent games and the
+  tasks Pause optimization and Open activity.
 - **Start-up:** the app starts minimised to the tray at sign-in (per-user Run key or startup task, opt-in on first
   run). Closing the window keeps the tray; Exit in the tray menu ends the app. The service keeps working with the app
   closed.
@@ -183,18 +189,16 @@ milestone 8. `AppNotificationManager` works unpackaged after registration, which
 
 | Feature | MVP (milestone 7) | Later |
 | --- | --- | --- |
-| Live screen: status, Pause, Restore now, Edit profile | ✔ | |
-| Topology map with load + interrupts/DPC per logical processor | ✔ | Game-thread placement lens (service-side ETW sampling) |
-| Tray flyout with profile picker and Pause | ✔ | Global hotkey to pause |
-| Notifications: applied / restored / problem | ✔ | Session report card when the game exits |
-| Profile studio: form, core picker, evidence badges, dry run, save | ✔ | Import/export and sharing of profiles |
-| Games screen: list, order, auto-apply switch | ✔ | Library scan (Steam, EA app, Epic manifests) with suggested profiles |
-| Activity timeline, safety page, diagnostics export | ✔ | |
-| Onboarding with one-click service install | ✔ | |
-| Bench lab: A/B with PresentMon, noise band, history | | ✔ (biggest later item) |
-| Hitch detective: frames over 20 ms vs processes started that second | | ✔ |
-| Command palette (Ctrl+K) | | ✔ |
-| AMD dual-CCD map | | ✔ with AMD support |
+| Home: status `InfoBar`, Now playing, Pause / Restore now | ✔ | |
+| Core map with load per core | ✔ | Which cores the game's threads ran on (service-side sampling) |
+| CPU usage chart | ✔ (own polyline) | `Chart` control when it is stable |
+| Games: list, Auto switch, order, add by exe | ✔ | Scan Steam, EA app and Epic libraries |
+| Game settings with the plain-word options above | ✔ | Import and export of profiles |
+| Activity: sessions and changes with their undo, Safe by design, diagnostics | ✔ | `TableView` when it is stable |
+| Settings page | ✔ | |
+| First-run dialog with one-click service install | ✔ | |
+| Tray flyout, notifications, taskbar badge, jump list | ✔ | Global hotkey to pause |
+| A/B benchmarking | | Stays a lab script (`tools/lab`), not an app feature |
 
 The issue's "done when" stays: a profile created in the UI is applied by the service.
 
@@ -207,11 +211,5 @@ The issue's "done when" stays: a profile created in the UI is applied by the ser
 
 ## Open questions
 
-1. **Core picker vs profile format.** The picker allows any set of P-cores, but `gameCores` only has
-   `performanceCores` (all or none) and `efficiencyClusters` (a count). Either the picker offers only what the format
-   can say (all P-cores, SMT on/off, 0–3 E clusters), or the format gains an explicit core list (schema version 2).
-   Proposal: MVP picker limited to the format; schema 2 later if someone needs it.
-2. **Bench lab runner.** PresentMon needs ETW rights. Options: the service runs the bundled PresentMon (it already runs
-   an ETW session), or the app starts it elevated for each run (one UAC prompt per A/B). Proposal: the service, from
-   its own folder only, when the Bench lab is built.
-3. **Library scan.** Reading store manifests is read-only and local, but it lists the user's games; it stays opt-in.
+1. **Library scan.** Reading store manifests is local and read-only, but it lists the user's games; it stays opt-in.
+2. **Light theme.** The mock-ups are dark; the app follows the Windows theme, so both need a pass before release.
