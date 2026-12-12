@@ -106,7 +106,7 @@ react twice as fast. That is part of the `cs2-game-power-hpcpu` experiment.
 | 2 | High performance processor block: `PERFCHECK` 15, minimum state 100, rocket increase, boost policy 100 | Plausible: faster hybrid reaction, no clock below base. BHP's core idea. Unmeasured | Only if `cs2-game-power-hpcpu` beats `cs2-game-power` |
 | 3 | EPP 0 | Measured: no avg change, 0.1% low maybe +10% | Candidate "maximum clocks" switch, low priority |
 | 4 | PCIe ASPM off, NVMe latency tolerance 0, USB selective suspend and USB 3 LPM off | Mechanism real (link wake latency) but the links are awake while a game runs; anecdotes only | Only if `cs2-game-power-links` shows something; otherwise document as no effect |
-| 5 | `IDLEDISABLE` 1 | Anecdotes; heat, power, possible lower turbo | No, unless the optional block surprises |
+| 5 | `IDLEDISABLE` 1 | Input test: p99 delivery interval -10% (0.46 -> 0.42 ms) on an idle desktop; heat, power, possible lower turbo | User decision (2026-12-12): opt-in switch in the Experimental area, session only, with warnings; FPS cost still to measure |
 | - | Maxing `PERFCHECK`, idle thresholds, disabling the latency hint | Slower reaction, nothing saved | No |
 
 ## Input latency (8 kHz mouse)
