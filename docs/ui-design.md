@@ -25,7 +25,7 @@ that everything is undone. It speaks plain language; the measurements and resear
 | Screen | Purpose | WinUI controls |
 | --- | --- | --- |
 | **Home** | What zSets is doing now | `InfoBar` (optimized / paused / problem), "Now playing" card with a `ToggleSplitButton` (Optimizing ▾ Pause, Restore now, switch profile), core map, CPU usage `Chart` with a `SelectorBar` (1 min, 10 min, session) |
-| **Games** | Which games it looks after | `CommandBar` (Add game, Scan libraries, Order), `InfoBar` for new games found, `GridView` of game cards with an Auto `ToggleSwitch`, `InfoBadge` on the nav item for games not set up |
+| **Games** | Which games it looks after | `CommandBar` (Add game, Scan libraries, Order), featured game banner (hero art + logo), `InfoBar` for new games found, `GridView` of cover cards with an Auto `ToggleSwitch`, `InfoBadge` on the nav item for games not set up |
 | **Game settings** | How zSets helps one game | `BreadcrumbBar`, `SettingsCard` and `SettingsExpander` (Community Toolkit): Optimize automatically, optimization mode (`RadioButtons`), cores for the game (Hyper-Threading switch, efficiency core groups `NumberBox`, launcher and helpers switch), Boost while playing, apps to leave alone, Advanced (view file, reset) |
 | **Activity** | Trust and support | Sessions list (`ItemsView`), changes table (`TableView`), "Safe by design" card, Export diagnostics |
 | **Settings** | The app and the service | `SettingsCard`s: service state and repair (shield buttons), start with Windows, notifications, taskbar badge, theme, processor details, about |
@@ -50,6 +50,20 @@ Window chrome: the `TitleBar` control with a search box (games and settings), ba
 
 The game settings screen maps one to one to the profile format, so the app needs no schema change: the core choice is
 "all performance cores, Hyper-Threading on or off, plus 0 to 3 efficiency core groups".
+
+### Game art
+
+Game cards are vertical covers and Home shows the running game's art behind the "Now playing" card, like a modern
+launcher. The art is read from what the store already keeps on the PC, so it works offline:
+
+| Source | Where | Files used |
+| --- | --- | --- |
+| Steam (checked on the lab PC) | `<Steam>\appcache\librarycache\<appid>\` (Steam path from `HKCU\Software\Valve\Steam\SteamPath`; app ids from `steamapps\appmanifest_<appid>.acf` in each library of `libraryfolders.vdf`) | `library_600x900.jpg` (cover), `library_hero.jpg` and `library_hero_blur.jpg` (background), `logo.png`, `header.jpg`. Newer Steam builds put some files in a hash-named subfolder, so the app searches one level down and `assetcache.vdf` lists them |
+| Steam CDN (opt-in) | The store's public image URLs by app id, only when the local file is missing | Same names. Off by default, because the app otherwise sends nothing over the network |
+| Other stores or a plain exe | The exe | Its icon on a tile tinted from the icon's main colour |
+| The user | Pick an image | Stored next to the user's settings |
+
+The app only reads these files and copies nothing into the repo or the profile. Missing art never blocks anything.
 
 ### Core map
 
@@ -193,6 +207,7 @@ milestone 8. `AppNotificationManager` works unpackaged after registration, which
 | Core map with load per core | ✔ | Which cores the game's threads ran on (service-side sampling) |
 | CPU usage chart | ✔ (own polyline) | `Chart` control when it is stable |
 | Games: list, Auto switch, order, add by exe | ✔ | Scan Steam, EA app and Epic libraries |
+| Game art from the local Steam cache, icon tiles for the rest | ✔ | Opt-in download from the Steam CDN, art for EA app and Epic |
 | Game settings with the plain-word options above | ✔ | Import and export of profiles |
 | Activity: sessions and changes with their undo, Safe by design, diagnostics | ✔ | `TableView` when it is stable |
 | Settings page | ✔ | |
