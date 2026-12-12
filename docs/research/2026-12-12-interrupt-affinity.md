@@ -56,6 +56,26 @@ steering), and `HETEROPOLICY` changes which class that choice prefers. Together 
 CPU 0 under policy 0 even with every processor unparked) this is consistent with H1 and with the user's reading that
 policy 4 inverts the default preference. Microsoft documents none of this; it is an inference from measurements.
 
+## Interrupt steering in the power plan
+
+The temporal target set is state that Windows writes when the device starts, not a setting: a value written there is
+replaced at the next device start, and nothing documents it. What decides the processor *inside* that set is the hidden
+power subgroup `SUB_INTSTEER` (`48672f38-7a9a-4bb2-8bf8-3d85be19de4e`, "Interrupt Steering Settings"), read on the lab
+machine with `powercfg /qh SCHEME_CURRENT 48672f38-7a9a-4bb2-8bf8-3d85be19de4e` (Balanced, values are AC = DC):
+
+| Setting | Alias | GUID | Lab value | Range |
+| --- | --- | --- | --- | --- |
+| Interrupt Steering Mode | `MODE` | `2bfc24f9-5ea2-4801-8213-3dbae01aa39d` | 0 Default | 0 Default, 1 Any processor, 2 Any unparked processor with time delay, 3 Any unparked processor, 4 Lock Interrupt Routing, 5 Processor 0, 6 Processor 1 |
+| Target Load | `PERPROCLOAD` | `73cde64d-d720-4bb2-a860-c755afe77ef2` | 50 (5.0 %) | 0-10000, tenths of a percent |
+| Unparked time trigger | `UNPARKTIME` | `d6ba4903-386f-4c2c-8adb-5c21b3328d25` | 100 ms | 0-100000 ms |
+
+The settings are `ATTRIB_HIDE` and Microsoft does not document what each mode does; the names are all there is.
+Because they are power settings, a zSets profile can already set them per session, with no restart and the same undo
+journal as `HETEROPOLICY`, by naming them as GUID pairs, for example
+`"48672f38-7a9a-4bb2-8bf8-3d85be19de4e/2bfc24f9-5ea2-4801-8213-3dbae01aa39d": 3`. Whether any mode beats `HETEROPOLICY`
+4 is untested; the next step is an idle `irq-inventory.ps1` sweep over the modes under policy 0 and 4, then a CS2
+benchmark only for a mode that moves load off the game's P-cores.
+
 ## Should zSets change per-device policy?
 
 - **Read:** yes, safely. Registry, PnP properties and performance counters only; a `zsets irq` (or a `zsets diag`
@@ -66,7 +86,7 @@ policy 4 inverts the default preference. Microsoft documents none of this; it is
   booting. A fixed mask (policy 4) would also take the device out of steering. It does not touch the game process, so
   anti-cheat is not the concern; reversibility is. If ever added, it is an opt-in, journaled "persistent tuning"
   action, and only after a benchmark shows it beats `HETEROPOLICY` 4, which already gets the gain per session with no
-  restart.
+  restart. The steering power settings above are the session-scoped way to influence placement and come first.
 
 Sources: [Interrupt affinity](https://learn.microsoft.com/en-us/windows-hardware/drivers/kernel/interrupt-affinity-and-priority),
 [IRQ_DEVICE_POLICY](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/wdm/ne-wdm-_irq_device_policy),
