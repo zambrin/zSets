@@ -195,7 +195,7 @@ left for the background.
 | `cs2-game-power-steer1` | Game | as `cs2-game-power`, plus interrupt steering mode 1 "Any processor" (experiment, -1%) | untouched |
 | `cs2-game-power-steer4` | Game | as `cs2-game-power`, plus interrupt steering mode 4 "Lock Interrupt Routing" (experiment, -8%) | untouched |
 | `cs2-game-power-hpcpu` | Game | as `cs2-game-power`, plus the High performance processor block (check interval 15 ms, minimum state 100, rocket increase, boost policy 100) (experiment) | untouched |
-| `cs2-game-power-links` | Game | as `cs2-game-power`, plus PCIe ASPM, NVMe latency tolerance and USB selective suspend off (experiment, control) | untouched |
+| `cs2-game-power-links` | Game | as `cs2-game-power`, plus PCIe ASPM, NVMe latency tolerance and USB selective suspend and USB 3 link power management off (experiment, control) | untouched |
 | `cs2-game-power-noidle` | Game | as `cs2-game-power`, plus processor idle disable (optional experiment, higher power and heat) | untouched |
 | `cs2-game-power-epp0` | Game | chain on 16 P-core threads; session plan with `CPMINCORES1` 100 and EPP 0 (experiment, no gain) | untouched |
 | `cs2-game-power-hetero4` | Game | as `cs2-game-power-epp0`, plus `HETEROPOLICY` 4 (experiment, H1) | untouched |

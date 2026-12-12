@@ -41,6 +41,7 @@ The Bitsum plan is no longer installed on the lab machine. Settings that differ,
 | PCIe ASPM | 1 (moderate) | 0 (off) | Device link, not CPU |
 | NVMe primary/secondary latency tolerance | 15 / 100 ms | 0 / 0 | Storage only |
 | AHCI link power management | adaptive | off | SATA only |
+| USB selective suspend / USB 3 link power management | on / moderate | on / moderate | Same in both plans |
 | IO coalescing timeout | 0 | 0 | Same |
 | Idle promote / demote, latency hint perf | 60 / 40, 99 | 60 / 40, 99 | Same in both plans |
 
@@ -89,7 +90,7 @@ react twice as fast. That is part of the `cs2-game-power-hpcpu` experiment.
 | 1 | `HETEROPOLICY` 4 | Measured four times, +9-10% avg, +7% 1% low | Already "Boost while playing" |
 | 2 | High performance processor block: `PERFCHECK` 15, minimum state 100, rocket increase, boost policy 100 | Plausible: faster hybrid reaction, no clock below base. BHP's core idea. Unmeasured | Only if `cs2-game-power-hpcpu` beats `cs2-game-power` |
 | 3 | EPP 0 | Measured: no avg change, 0.1% low maybe +10% | Candidate "maximum clocks" switch, low priority |
-| 4 | PCIe ASPM off, NVMe latency tolerance 0, USB selective suspend off | Mechanism real (link wake latency) but the links are awake while a game runs; anecdotes only | Only if `cs2-game-power-links` shows something; otherwise document as no effect |
+| 4 | PCIe ASPM off, NVMe latency tolerance 0, USB selective suspend and USB 3 LPM off | Mechanism real (link wake latency) but the links are awake while a game runs; anecdotes only | Only if `cs2-game-power-links` shows something; otherwise document as no effect |
 | 5 | `IDLEDISABLE` 1 | Anecdotes; heat, power, possible lower turbo | No, unless the optional block surprises |
 | - | Maxing `PERFCHECK`, idle thresholds, disabling the latency hint | Slower reaction, nothing saved | No |
 
