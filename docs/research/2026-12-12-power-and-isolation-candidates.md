@@ -72,10 +72,31 @@ A B C D E then E D C B A if time allows.
 | C | `cs2-game-power-epp0` | H9, EPP 0 |
 | D | `cs2-isolate` | H10, isolation level 2 (compare with C) |
 | E | `cs2-game-power-hetero4` | H1, `HETEROPOLICY` 4 (compare with C) |
+| F | `cs2-game-nosmt` | one logical processor per P-core, as both community guides advise (compare with A) |
 
 Before the benchmark, with A applied and the map running, `tools/lab/ceiling-cs2.ps1 -Config cs2-game` records the
 isolation ceiling (CPU time of other work on the P-cores, interrupt and DPC time per core class, context switches).
 Repeat it under E to see whether interrupt and DPC time moves between P- and E-cores (H1).
+
+## Community guides reviewed
+
+Two widely shared guides, [valleyofdoom/PC-Tuning](https://github.com/valleyofdoom/PC-Tuning) and Calypto's Latency
+Guide (Google Doc), read on 2026-12-12 for items relevant to zSets:
+
+| Item | Guides say | Verdict for zSets |
+| --- | --- | --- |
+| Game affinity on P-cores, every other logical processor (no SMT) | Both recommend; PC-Tuning insists on measuring core-count scaling because games size worker pools from core counts | Already shipped and measured (+5 to +8%). The no-SMT variant is config F |
+| CPU Sets instead of affinity under anti-cheat | Calypto: CPU Sets are not blocked by EAC but are a soft policy | Matches ADR-0011 |
+| Reserved CPU Sets | Both: reboot, needs 12+ cores, stress loads still use reserved cores; PC-Tuning: also keeps ISRs and DPCs off the reserved cores; never mix reserved and unreserved CPUs in one affinity | Isolation level 3; only after H10 shows a ceiling worth it |
+| Interrupt affinity, MSI mode | Windows services many ISRs/DPCs on CPU 0 by default; measure with xperf first; redo after every driver update | Registry and reboot: out of scope. `ceiling-cs2.ps1` measures CPU 0 interrupt and DPC time; if high, a profile option to leave logical 0-1 out of the game's set is the non-invasive answer |
+| XHCI interrupt moderation (IMOD) | Matters for 4-8 kHz mice with several devices on one controller; changed by writing controller registers at boot | Needs a kernel-level register tool, an anti-cheat risk; irrelevant at 1 kHz |
+| Idle states off | PC-Tuning: keep them on for most users, avoid with Turbo Boost or SMT | Agrees with "not recommended" |
+| Timer resolution | Per process since 2004; Windows 11 can restore the global behavior with a registry value; prefer per process | No action |
+| USB device power management, ASPM, ALPM | Turn power saving off everywhere (BIOS and Device Manager) | No evidence for an active device; not in the plan |
+| Fixed clocks and voltage on Raptor Lake, mitigations off, disabling devices and drivers | Calypto recommends | Overclocking, security and system changes, out of scope for zSets |
+| `RawMouseThrottleDuration` | Windows 11 throttles raw input to background windows | Only background windows; the game is in the foreground |
+
+Both guides stress benchmarking each change, which is what the experiment above does.
 
 ## Sources
 
