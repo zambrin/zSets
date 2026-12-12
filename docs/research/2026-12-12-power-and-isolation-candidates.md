@@ -185,7 +185,25 @@ proving it event by event.
 It also suggests the next lever: keep the main thread off CPU 0 (and its sibling CPU 1) by leaving them out of the
 game's CPU Set, the non-invasive version of the community guides' "interrupts on CPU 0, game elsewhere".
 
-- Open: whether policy 4 holds on other games, and the CPU 0 exclusion experiment.
+## Keeping the game off CPU 0 (H11, 2026-12-12 05:45-06:16Z, build `5673826`)
+
+`cs2-game-power` (game chain on 16 P-core threads + `HETEROPOLICY` 4) against `cs2-game-power-skip0` (same without
+logical 0-1, 14 threads), interleaved P K P K, 3 x 60 s each.
+
+| Block | Profile | Avg FPS | 1% low | 0.1% low | p99 | CPUBusy | Runs (avg FPS) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| P1 | `cs2-game-power` | 745.4 | 247.3 | 214.9 | 3.86 ms | 1.26 ms | 752 / 742 / 742 |
+| K1 | `cs2-game-power-skip0` | 734.7 | 241.6 | 201.9 | 3.92 ms | 1.28 ms | 741 / 738 / 725 |
+| P2 | `cs2-game-power` | 733.7 | 243.4 | 214.2 | 3.93 ms | 1.28 ms | 733 / 734 / 735 |
+| K2 | `cs2-game-power-skip0` | 729.8 | 240.2 | 200.2 | 3.94 ms | 1.29 ms | 726 / 734 / 729 |
+
+**H11 does not hold**: leaving CPU 0 out costs about 1% average FPS and 6% of the 0.1% low. With `HETEROPOLICY` 4
+the DPCs already moved to the E-cores, so CPU 0 is no longer worth avoiding, and the game loses one P-core.
+`skipFirstCore` stays available for other games or for policy 0, off by default.
+
+`cs2-game-power` itself confirms its gain a fourth time (734-745 FPS against about 668 for `cs2-game`).
+
+- Open: whether policy 4 holds on other games.
 
 ## Community guides reviewed
 
