@@ -134,6 +134,35 @@ with an xperf DPC/ISR trace, per configuration: [`tools/lab/input-latency.ps1`](
 records both into one folder with the conditions (plan, `HETEROPOLICY`, ASPM, idle disable, which controller the
 mouse is on).
 
+### Input latency results (2026-12-12 19:07-19:40Z, idle desktop)
+
+MouseTester 1.7.2 (time stamps at `WM_INPUT` in the app) plus an xperf DPC/ISR trace per sample, 2 samples per row,
+about 20 s of fast circles each. Session plans applied with lab profiles that target `MouseTester.exe`. Raw files and
+`input-summary.csv` in `C:\zsets-lab\bench\*_input_*`.
+
+| Config | DPI | Mean rate | p99 interval | p99.9 | Intervals > 0.25 ms | xHCI interrupt CPUs |
+| --- | --- | --- | --- | --- | --- | --- |
+| ASMedia, Balanced | 1600 | 6,762 Hz | 0.527 ms | 0.90 ms | 17.5% | P-cores, moving between runs |
+| Intel xHCI, Balanced | 1600 | 6,746 Hz | 0.550 ms | 0.77 ms | 18.8% | 0/4/8/12, shared with the GPU |
+| ASMedia, Balanced | 6400 | 6,843 Hz | 0.462 ms | 0.78 ms | 14.4% | P-cores |
+| ASMedia, `HETEROPOLICY` 4 | 6400 | 6,790 Hz | 0.506 ms | 0.79 ms | 15.8% | mostly P14 or P10 |
+| ASMedia, `HETEROPOLICY` 4 + ASPM off | 6400 | 6,788 Hz | 0.516 ms | 0.83 ms | 15.5% | P14 or E26 |
+| ASMedia, `HETEROPOLICY` 4 + idle disable | 6400 | 6,837 Hz | **0.417 ms** | 0.71 ms | **13.6%** | E26 only (GPU on E27) |
+
+Reading:
+
+- The controller does not change polling: Intel and ASMedia tie. The ASMedia vendor driver has shorter DPCs (0.05% over
+  8 us vs 11-16% for the Intel controller under WDF), and the Intel controller shares its processors with the GPU
+  because both sit in the same temporal target set half.
+- Delivery to the app tops out at about 6.8 kHz average with bursts (0.35 ms gaps followed by 0.01 ms ones) in every
+  configuration; higher DPI removes part of the long gaps (hand speed), not the bursts.
+- `HETEROPOLICY` 4 and ASPM off: no gain, slightly worse p99 than Balanced (+10%, within two samples).
+- Idle disable is the only change that helps: p99 -10% vs Balanced, lowest DPC times, and Windows steers all xHCI
+  interrupts to one E-core and the GPU's to another. Whether the gain comes from no C-state exits or from that
+  steering is not separated (a fixed interrupt affinity on an E-core without idle disable would separate it).
+- Effect sizes are tens of microseconds at the 99th percentile, on an idle desktop where cores do sleep; during a game
+  the cores are busier and C-state exits rarer.
+
 ## Proposed CS2 bench
 
 Same conditions as the earlier rounds (1280x960 low, VSync off, Reflex On + Boost, `fps_max 1000`, "Game CPU usage"
