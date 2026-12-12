@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "name": "cs2-isolate",
+  "description": "CS2 experiment, maximum isolation without registry changes: the game chain on the P-cores; every other process the service can open, services included, on the E-cores with EcoQoS and BelowNormal; session power plan as cs2-game-power-epp0.",
+  "executables": ["cs2.exe"],
+  "policy": "InverseAndGame",
+  "gameCores": { "performanceCores": true, "smt": "AllThreads", "efficiencyClusters": 0 },
+  "chain": { "enabled": true, "launchers": [], "includeLauncherTree": true },
+  "background": {
+    "efficiencyClusters": null,
+    "ecoQoS": true,
+    "priority": "BelowNormal",
+    "scope": "AllOther",
+    "processes": [],
+    "includeServices": true
+  },
+  "power": { "mode": "Session", "settings": { "CPMINCORES1": 100, "PERFEPP": 0, "PERFEPP1": 0 } },
+  "neverTouch": ["EOSOverlay*"]
+}

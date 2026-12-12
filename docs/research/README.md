@@ -8,6 +8,7 @@ note here summarizes it and says where the raw files live.
 | [2026-12-09-lab-machine.md](2026-12-09-lab-machine.md) | Inventory of the reference machine (i7-14700K): topology, firmware, OS settings, background software |
 | [2026-12-09-cs2-baseline.md](2026-12-09-cs2-baseline.md) | First stock CS2 baseline: VSync on vs off, run-to-run noise, CPU/GPU balance |
 | [2026-12-09-cs2-zsets-policies.md](2026-12-09-cs2-zsets-policies.md) | First `zsets apply` A/B on CS2: Inverse neutral on an idle desktop, Game +0.9% (H8 holds), Inverse + Game hurts the 1% low while Steam runs on the E-cores (Steam now never touched); Only P-cores stays best (+6.8%) |
+| [2026-12-12-power-and-isolation-candidates.md](2026-12-12-power-and-isolation-candidates.md) | Desk research: ranked power, scheduler and isolation candidates, what is folklore, the experiment profiles for H1, H9 and H10, and a review of two community tuning guides |
 | [hypotheses.md](hypotheses.md) | Open questions the lab milestone must answer, with how to test each |
 
 New experiments start as an issue with the **Experiment** template and end as a note here.

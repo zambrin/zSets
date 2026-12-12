@@ -15,7 +15,7 @@ powercfg /getactivescheme          # note the GUID: this is your plan
 
 1. `.\zsets.exe apply cs2-game-power`, then start CS2 from Steam.
 2. Within ~2 s the console prints `power plan: zSets session (cs2-game-power) active`. `powercfg /getactivescheme`
-   shows the copy; `.\zsets.exe power` shows `CPMINCORES1 100`.
+   shows the copy; `.\zsets.exe power` shows `HETEROPOLICY 4`.
 3. Quit CS2. The console prints `power plan: back to ...`. Your plan is active again and `powercfg /list` has no
    `zSets session` entry. `zsets apply` keeps holding.
 4. Press Enter. Expected: `Restore: ...` and exit code 0.

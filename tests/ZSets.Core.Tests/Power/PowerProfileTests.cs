@@ -43,13 +43,19 @@ public sealed class PowerProfileTests
     }
 
     [Fact]
-    public void Shipped_power_profile_keeps_P_cores_unparked_only_while_the_game_runs()
+    public void Shipped_power_profile_sets_heteropolicy_4_only_while_the_game_runs()
     {
         var profile = BuiltInProfiles.Find("cs2-game-power")!;
 
         Assert.Equal(PowerMode.Session, profile.Power.Mode);
-        Assert.Equal(100u, profile.Power.Settings["CPMINCORES1"]);
-        Assert.All(BuiltInProfiles.Names.Where(n => n != "cs2-game-power"), n => Assert.Equal(PowerMode.Coexist, BuiltInProfiles.Find(n)!.Power.Mode));
+        Assert.Equal(4u, profile.Power.Settings["HETEROPOLICY"]);
+        Assert.Single(profile.Power.Settings);
+        string[] sessionProfiles = ["cs2-game-power-epp0", "cs2-game-power-hetero4", "cs2-isolate"];
+        string[] otherSessionProfiles = ["cs2-game-power", "cs2-game-power-skip0"];
+        Assert.All(sessionProfiles, n => Assert.Equal(PowerMode.Session, BuiltInProfiles.Find(n)!.Power.Mode));
+        Assert.All(sessionProfiles, n => Assert.Equal(100u, BuiltInProfiles.Find(n)!.Power.Settings["CPMINCORES1"]));
+        Assert.All(otherSessionProfiles, n => Assert.Equal(4u, BuiltInProfiles.Find(n)!.Power.Settings["HETEROPOLICY"]));
+        Assert.All(BuiltInProfiles.Names.Except(sessionProfiles).Except(otherSessionProfiles), n => Assert.Equal(PowerMode.Coexist, BuiltInProfiles.Find(n)!.Power.Mode));
     }
 
     [Fact]
@@ -64,6 +70,6 @@ public sealed class PowerProfileTests
     public void Plan_report_shows_the_power_section()
     {
         Assert.Equal("not touched (coexist with Windows)", PlanReport.DescribePower(new PowerRules()));
-        Assert.Contains("CPMINCORES1=100", PlanReport.DescribePower(BuiltInProfiles.Find("cs2-game-power")!.Power), StringComparison.Ordinal);
+        Assert.Contains("HETEROPOLICY=4", PlanReport.DescribePower(BuiltInProfiles.Find("cs2-game-power")!.Power), StringComparison.Ordinal);
     }
 }

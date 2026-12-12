@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "name": "cs2-game-power-hetero4",
+  "description": "CS2 experiment: cs2-game-power-epp0 plus HETEROPOLICY 4 (the Windows 10 default, utilization-based parking) instead of 0 (the Windows 11 hybrid default) while CS2 runs. Tests hypothesis H1.",
+  "executables": ["cs2.exe"],
+  "policy": "Game",
+  "gameCores": { "performanceCores": true, "smt": "AllThreads", "efficiencyClusters": 0 },
+  "chain": { "enabled": true, "launchers": [], "includeLauncherTree": true },
+  "power": { "mode": "Session", "settings": { "CPMINCORES1": 100, "PERFEPP": 0, "PERFEPP1": 0, "HETEROPOLICY": 4 } },
+  "neverTouch": []
+}

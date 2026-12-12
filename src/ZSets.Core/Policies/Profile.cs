@@ -104,6 +104,12 @@ public sealed record GameCores
     /// 8 E-cores for 24 logical processors in total ("P + 2 E clusters").
     /// </summary>
     public int EfficiencyClusters { get; set; }
+
+    /// <summary>
+    /// Leave the core of logical processor 0 (with its SMT sibling) out of the game's set. Windows services most
+    /// interrupts and DPCs on CPU 0, and the game's main thread spends much of its time there (2026-12-12 traces).
+    /// </summary>
+    public bool SkipFirstCore { get; set; }
 }
 
 /// <summary>What the Inverse policy does to background processes.</summary>
