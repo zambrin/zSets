@@ -27,6 +27,25 @@ a measured result yet: each candidate is closed by the benchmark, not by this no
 | `GlobalTimerResolutionRequests` | Timer resolution is per process since Windows 10 2004 and CS2 requests its own |
 | MSI mode / interrupt affinity in the registry | Admin, device restart or reboot, reset by driver updates, evidence from forums only |
 
+## Parking P-cores to concentrate load at higher clocks
+
+Idea: let P-cores park so the game runs on fewer cores at a higher turbo bin, and unpark on demand.
+
+- The turbo bin depends on how many cores are **active** (in C0), not on how many are unparked. An unparked idle core
+  sits in a C-state and does not cost clock. Parking only raises the bin indirectly, by making the scheduler pack
+  threads onto fewer cores.
+- The i7-14700K has Turbo Boost Max 3.0 on its two favored cores (P4, P5) but no Thermal Velocity Boost.
+- Stock Balanced already does this (`CPMINCORES1 = 0`), so config A vs B is exactly this test. Unparking is
+  reactive (it waits for the core parking engine's check interval and `CPINCREASETIME`), which is what tends to hurt
+  1% lows.
+- CS2 sizes its job pool from the cores in its CPU Set (H8), not from unparked cores, so with parking its workers
+  queue on the cores that are awake.
+- The deterministic version of "fewer, faster cores" is a smaller CPU Set (`cs2-game-nosmt`, or the in-game "Only
+  P-cores"), not parking.
+
+`ceiling-cs2.ps1` logs the effective clock of busy P-cores, so A vs B shows whether parking actually buys clock.
+A middle profile (for example `CPMINCORES1 = 50`) is only worth adding if A matches or beats B.
+
 ## Isolation levels
 
 Windows has no `isolcpus`. In order of invasiveness:

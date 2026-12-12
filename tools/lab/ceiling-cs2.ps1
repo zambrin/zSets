@@ -12,7 +12,9 @@
       - other work on the P-cores = P-core busy - cs2 (valid when cs2 is confined to the P-cores, for example with
         the cs2-game profile applied);
       - interrupt and DPC time per logical processor, P-cores vs E-cores;
-      - context switches per second, system-wide and for cs2's threads.
+      - context switches per second, system-wide and for cs2's threads;
+      - average effective clock of the busy P-cores (% Processor Performance x base clock), to see whether parking or
+        EPP changes the turbo bin the game gets.
 
     Samples go to C:\zsets-lab\bench\<UTC timestamp>_ceiling_<Config>\samples.csv with a summary.txt.
     Nothing on the system is changed.
@@ -58,6 +60,10 @@ while ((Get-Date) -lt $end) {
     $proc = Get-CimInstance Win32_PerfFormattedData_PerfProc_Process -Filter "Name = '$Process'"
     $sys = Get-CimInstance Win32_PerfFormattedData_PerfOS_System
     $threads = Get-CimInstance Win32_PerfFormattedData_PerfProc_Thread -Filter "Name LIKE '$Process/%'"
+    $perf = Get-CimInstance Win32_PerfFormattedData_Counters_ProcessorInformation |
+        Where-Object { $_.Name -match '^\d+,(\d+)$' } |
+        ForEach-Object { [pscustomobject]@{ Index = [int]($_.Name -split ',')[1]; Mhz = [double]$_.ProcessorFrequency * [double]$_.PercentProcessorPerformance / 100; Busy = [double]$_.PercentProcessorTime } }
+    $pPerf = $perf | Where-Object { $PCores -contains $_.Index -and $_.Busy -ge 50 }
 
     $byIndex = @{}
     foreach ($c in $cpus) { $byIndex[[int]$c.Name] = $c }
@@ -80,6 +86,8 @@ while ((Get-Date) -lt $end) {
         CtxSwitchSys    = [double]$sys.ContextSwitchesPersec
         CtxSwitchGame   = [double]($threads | Measure-Object -Property ContextSwitchesPersec -Sum).Sum
         GameThreads     = @($threads).Count
+        PBusyCores      = @($pPerf).Count
+        PBusyMhz        = if ($pPerf) { [Math]::Round(($pPerf | Measure-Object -Property Mhz -Average).Average, 0) } else { 0 }
     })
     Write-Host -NoNewline "."
 }
@@ -107,6 +115,7 @@ $summary = @(
     ("  E-cores  interrupt {0}  DPC {1}" -f (& $avg "EInterrupt"), (& $avg "EDpc")),
     ("  CPU 0    interrupt {0}%  DPC {1}%" -f (& $avg "Cpu0Interrupt"), (& $avg "Cpu0Dpc")),
     "",
+    ("P-cores over 50% busy: {0} on average, effective clock {1:N0} MHz" -f (& $avg "PBusyCores"), (& $avg "PBusyMhz")),
     ("Context switches/s: system {0:N0}, cs2 threads {1:N0} ({2:N0} threads)" -f (& $avg "CtxSwitchSys"), (& $avg "CtxSwitchGame"), (& $avg "GameThreads"))
 )
 $summary | Set-Content -Encoding UTF8 -Path (Join-Path $dir "summary.txt")
