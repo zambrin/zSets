@@ -144,7 +144,23 @@ Conclusions:
   0.1% low difference seen in the first round does not repeat.
 - The likely mechanism is DPC and interrupt placement: with policy 4 the E-cores stay unparked and take the DPCs
   that policy 0 put on CPU 0 and the P-cores. Not proven without an ETW trace.
-- Open: does policy 4 also help without the game's CPU Set (stock scheduling), and does it hold on other games.
+
+## Stock scheduling with policy 4 (2026-12-12 04:41-05:12Z)
+
+No zSets running; only `HETEROPOLICY` changed on the active Balanced plan with `powercfg` (and set back to 0 after).
+
+| Block | Setting | Avg FPS | 1% low | p99 | CPUBusy | Runs (avg FPS) |
+| --- | --- | --- | --- | --- | --- | --- |
+| S0a | stock | 668.8 | 227.6 | 4.18 ms | 1.42 ms | 674 / 659 / 674 |
+| S4a | stock + policy 4 | 705.4 | 232.4 | 4.03 ms | 1.33 ms | 704 / 704 / 708 |
+| S0b | stock | 652.0 | 216.5 | 4.33 ms | 1.46 ms | 647 / 655 / 654 |
+| S4b | stock + policy 4 | 696.6 | 230.7 | 4.10 ms | 1.36 ms | 694 / 701 / 695 |
+
+Summary across all rounds (average FPS): stock about 660, stock + policy 4 about 701 (+6%), `cs2-game` about 668,
+`cs2-game` + policy 4 about 728 (+10% over stock). Policy 4 is the main lever; the game's P-core CPU Set adds about
+4% on top of it but little on its own.
+
+- Open: the mechanism (ETW traces recorded, analysis pending) and whether it holds on other games.
 
 ## Community guides reviewed
 
