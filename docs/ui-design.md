@@ -28,7 +28,10 @@ that everything is undone. It speaks plain language; the measurements and resear
 | **Games** | Which games it looks after | `CommandBar` (Add game, Scan libraries, Order), featured game banner (hero art + logo), `InfoBar` for new games found, `GridView` of cover cards with an Auto `ToggleSwitch`, `InfoBadge` on the nav item for games not set up |
 | **Game settings** | How zSets helps one game | `BreadcrumbBar`, `SettingsCard` and `SettingsExpander` (Community Toolkit): Optimize automatically, optimization mode (`RadioButtons`), cores for the game (Hyper-Threading switch, efficiency core groups `NumberBox`, launcher and helpers switch), Boost while playing, apps to leave alone, Advanced (view file, reset) |
 | **PC check** | Windows and hardware settings that matter for games | `InfoBar` summary, grouped rows (Graphics, Display, Windows, Memory and power) with a status tag and a link to the Windows page; "Your PC" pill strip on Home |
+| **Experimental** (hub) | Opt-in tools for people who like to tinker | Warning `InfoBar` ("May not help"), three cards with a status tag and how long a change lasts |
 | **Experimental › Display and presentation** | MPO and how frames reach the screen | Warning `InfoBar`, display cards, presentation check as four route steps and a result box with Learn more, MPO `RadioButtons` with restart choice |
+| **Experimental › Interrupts** | Which cores handle each device, and optional pinning | Warning `InfoBar`, device list (`ListView` with columns), detail pane with a core picker (`ToggleButton` grid), priority `ComboBox`, MSI info, Apply and restart device, Undo |
+| **Experimental › Power extras** | Extra session-only power switches | Warning `InfoBar`, `SettingsCard` "Disable idle while playing" with a `ToggleSwitch`, warnings list |
 | **Activity** | Trust and support | Sessions list (`ItemsView`), changes table (`TableView`), "Safe by design" card, Export diagnostics |
 | **Settings** | The app and the service | `SettingsCard`s: service state and repair (shield buttons), start with Windows, notifications, taskbar badge, theme, processor details, about |
 | **Taskbar and tray** | Control without the window | First-run `ContentDialog`, app notification, `JumpList` (recent games, Pause optimization, Open activity), badge notification while a game is optimized, tray flyout (H.NotifyIcon) with status, mini core map, profile picker, Pause |
@@ -93,9 +96,25 @@ Each source is to be confirmed on the lab PC in the first spike; a check whose s
 to the service (`getSystemChecks` in protocol v2) rather than elevating the app. Values refresh when the page opens and
 after *Check again*, not in a loop.
 
+### Experimental hub
+
+**Experimental** in the navigation footer opens a hub, not a single page. It starts with a warning `InfoBar`
+("May not help: tools for people who like to tinker. Each one shows what it changes and how long the change lasts,
+and each can be undone from here or from Activity") and three cards:
+
+| Card | Status tag | How long a change lasts |
+| --- | --- | --- |
+| Display and presentation | last presentation check | Windows setting, until changed back |
+| Interrupts | number of devices, "Windows defaults" or "N pinned by you" | Device setting, survives restarts until undone |
+| Power extras | "Disable idle: off / on" | Only while the game runs |
+
+Every Experimental page repeats the "May not help" bar with its own scope, uses a `BreadcrumbBar`
+(Experimental › page), and journals every change so Activity can show and undo it. Nothing here is applied by default
+or by a shipped profile.
+
 ### Experimental: display and presentation
 
-A page under **Experimental** in the navigation footer, designed with the MPO work
+A page under **Experimental**, designed with the MPO work
 ([ADR-0018](adr/0018-mpo-check-and-toggle.md), issue #35). It is the only place the app offers to change a Windows
 setting that outlives a game, and it says so at the top (`InfoBar`, warning).
 
@@ -119,6 +138,55 @@ setting that outlives a game, and it says so at the top (`InfoBar`, warning).
 
 Pipe protocol v2 gains, for this page only: `getDisplays`, `checkPresentation {pid}` (progress events, then the share
 per mode) and `setMpoMode {mode}`.
+
+### Experimental: interrupts
+
+Built on the interrupt study ([research note](research/2026-12-12-interrupt-affinity.md)). The page is read-only
+until the user pins a device; it is the in-app version of interrupt-checker, with GoInterruptPolicy-style editing on
+top.
+
+1. **Device list.** Devices that own interrupts (found the way GoInterruptPolicy does: `SetupDiGetClassDevs`, then
+   `CM_Get_First_Log_Conf` / `CM_Get_Next_Res_Des` with `ResType_IRQ`), graphics, USB, audio, storage and network
+   first. Columns:
+   - **Signals**: line-based, MSI or MSI-X and the message count (`DEVPKEY_PciDevice_InterruptSupport`,
+     `...InterruptMessageMaximum`, and `MessageSignaledInterruptProperties\MessageNumberLimit` when set);
+   - **Cores it uses**: the explicit `Affinity Policy` (`DevicePolicy`, `AssignmentSetOverride`) when present,
+     otherwise Windows' own `Affinity Policy - Temporal` `TargetSet`, shown as "Windows default";
+   - **Interrupts/s**: per-CPU interrupt and DPC rates from PDH (`Processor Information`), tied to the device only
+     where the service can tell (ETW ISR/DPC sampling in a later step; until then the column shows the CPU totals for
+     the cores in the mask);
+   - **Setting**: "Windows default" or "Pinned by you".
+2. **Detail pane.** The selected device's mask as a core picker (P-cores, then E-cores, same layout as the core map),
+   `DevicePriority` (Windows default, Low, Normal, High) and the MSI state. Pinning writes `DevicePolicy = 4`
+   (specified processors) and `AssignmentSetOverride`; *Undo* deletes the values zSets wrote and puts back any value
+   that was there before.
+3. **Apply.** The service journals the old values, writes the new ones, then restarts the device
+   (`DICS_PROPCHANGE`). Before applying it says when the device cannot restart cleanly (the graphics card, the boot
+   disk, a device in use) and offers *At next restart* instead. A pinned device keeps its setting after reboots, so
+   Home and the Experimental hub show "1 device pinned by you" until it is undone.
+
+What the page does not do: suggest masks, pin anything for a profile, or change MSI mode by default (switching a
+device to line-based or to MSI can stop it from starting). The lab found Windows' default steering hard to beat: the
+interrupt-steering modes tried were no better or worse (mode 4 −8% in CS2), so the page says "Windows already spreads
+device interrupts well on most PCs".
+
+Protocol: `getInterruptDevices` (list with masks, MSI and policy), `setInterruptPolicy {instanceId, mask, priority}`
+(journaled, returns whether a restart or a reboot is needed), `restartDevice {instanceId}` and
+`undoInterruptPolicy {instanceId}`.
+
+### Experimental: power extras
+
+Session-only power switches that sit on top of *Boost while playing*. They are applied by the session power plan and
+restored when the game exits, like the rest of the plan.
+
+- **Disable idle while playing** (`IDLEDISABLE = 1` in the session plan; [power plan tweaks](research/2026-12-12-power-plan-tweaks.md),
+  PR #34). Off by default. The card says what was measured and what was not: mouse input delay, slowest 1% of
+  samples 0.46 → 0.42 ms; frame rate not measured. Warnings under the switch: the CPU runs hotter and uses more power,
+  cores that never rest can boost a little less, and the switch is unavailable on battery (the service skips it while
+  the PC runs on battery).
+
+The switch is stored in the game's profile as a session power setting, so `saveProfile` must allow `IDLEDISABLE` in
+its power-setting allowlist. New switches land on this page only after the lab shows a measured effect.
 
 ### Core map
 
@@ -226,6 +294,7 @@ methods are added; v1 methods keep working for `zsets service status/use/pause/r
 | `exportDiagnostics` | none | path of a zip the user can open | Yes |
 | `getSystemChecks` | none | only the checks a normal user cannot read | If needed |
 | `getDisplays`, `checkPresentation`, `setMpoMode` | see Experimental | display caps, present mode shares, journaled MPO mode | With ADR-0018 |
+| `getInterruptDevices`, `setInterruptPolicy`, `restartDevice`, `undoInterruptPolicy` | see Experimental › Interrupts | device masks, MSI, journaled pin, restart or reboot needed | Later |
 
 Security of `saveProfile`, since a normal user now writes profiles that a LocalSystem service applies:
 
@@ -269,7 +338,11 @@ milestone 8. `AppNotificationManager` works unpackaged after registration, which
 | Activity: sessions and changes with their undo, Safe by design, diagnostics | ✔ | `TableView` when it is stable |
 | Settings page | ✔ | |
 | PC check page and the "Your PC" strip on Home | ✔ | |
+| Experimental hub with the "May not help" bar | | ✔ with the first Experimental page |
 | Experimental: display cards, presentation check (route steps, result, Learn more), MPO mode | | ✔ right after the MVP, together with ADR-0018 |
+| Experimental: power extras (Disable idle while playing) | | ✔ right after the MVP (profile setting, no new service code beyond the allowlist) |
+| Experimental: interrupts view (read-only) | | ✔ after the MVP |
+| Experimental: interrupt pinning with device restart and undo | | ✔ last, behind its own ADR |
 | First-run dialog with one-click service install | ✔ | |
 | Tray flyout, notifications, taskbar badge, jump list | ✔ | Global hotkey to pause |
 | A/B benchmarking | | Stays a lab script (`tools/lab`), not an app feature |
@@ -279,7 +352,8 @@ The issue's "done when" stays: a profile created in the UI is applied by the ser
 ## Not doing
 
 - An in-game overlay or anything that runs inside the game process.
-- Automatic per-device interrupt affinity or MSI edits (persistent, need a device restart, see the interrupt study).
+- Automatic per-device interrupt affinity or MSI edits (persistent, need a device restart, see the interrupt study);
+  manual pinning lives only in Experimental › Interrupts.
 - Reserved CPU Sets or other reboot-level changes by default.
 - An elevated UI.
 
