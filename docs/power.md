@@ -28,7 +28,7 @@ On a hybrid CPU, a setting without a suffix is for efficiency class 0 (E-cores) 
 
 | Alias | Range | What it does |
 | --- | --- | --- |
-| `CPMINCORES` / `CPMINCORES1` | 0-100 | Minimum % of E / P cores kept unparked |
+| `CPMINCORES` / `CPMINCORES1` | 0-100 | Minimum % of class 0 / class 1 cores kept unparked. On the i7-14700K `CPMINCORES` acts on all cores and `CPMINCORES1` has no effect (measured 2026-12-12) |
 | `CPMAXCORES` / `CPMAXCORES1` | 0-100 | Maximum % of E / P cores unparked |
 | `PERFEPP` / `PERFEPP1` | 0-100 | Energy performance preference of E / P cores (0 = performance) |
 | `PERFBOOSTMODE` | 0-6 | Turbo boost mode |
@@ -45,7 +45,8 @@ Lab values (i7-14700K, stock Balanced, 2026-10-24): `CPMINCORES1 = 0` (all P-cor
 
 Measured on CS2 (2026-12-12, [research note](research/2026-12-12-power-and-isolation-candidates.md)): `HETEROPOLICY`
 4 gives about +9% average FPS with the game's CPU Set (+6% without), confirmed over 18 runs; `CPMINCORES1 = 100`
-and EPP 0 give nothing measurable. `cs2-game-power` therefore sets `HETEROPOLICY` 4 only.
+and EPP 0 give nothing measurable. `cs2-game-power` therefore sets `HETEROPOLICY` 4 only. The gain comes from DPCs leaving CPU 0: policy 0 keeps
+about 10% DPC time on CPU 0 even with every core unparked, policy 4 runs them on the E-cores.
 
 ## Lifecycle
 
