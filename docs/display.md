@@ -9,11 +9,11 @@ Lists every active display with its multiplane overlay (MPO) planes, read from t
 `D3DKMTGetMultiPlaneOverlayCaps`, and the three MPO registry values.
 
 ```text
-\\.\DISPLAY1 · Generic PnP Monitor · 2560 x 1440 @ 480 Hz
+\\.\DISPLAY1 · LG ULTRAGEAR+ · 2560 x 1440 @ 480 Hz
   MPO          supported
-  Planes       3 (... RGB, ... YUV)
+  Planes       3 (of which up to 2 take RGB and up to 2 take YUV)
   Stretch      10x to 0.5x
-  Caps         StretchRgb, StretchYuv, BilinearFilter, HighFilter, Shared, Immediate, ...
+  Caps         StretchRgb, StretchYuv, BilinearFilter, HighFilter, Shared, Immediate, Version3DdiSupport
 
 MPO setting   Windows default
   DisableOverlays  absent  SYSTEM\CurrentControlSet\Control\GraphicsDrivers

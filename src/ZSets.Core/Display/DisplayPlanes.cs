@@ -110,7 +110,7 @@ public static class DisplayReport
             }
 
             sb.AppendLine(Inv, $"  MPO          {(d.MpoSupported ? "supported" : "not offered on this display")}");
-            sb.AppendLine(Inv, $"  Planes       {d.MaxPlanes} ({d.MaxRgbPlanes} RGB, {d.MaxYuvPlanes} YUV)");
+            sb.AppendLine(Inv, $"  Planes       {d.MaxPlanes} (of which up to {d.MaxRgbPlanes} take RGB and up to {d.MaxYuvPlanes} take YUV)");
             sb.AppendLine(Inv, $"  Stretch      {d.MaxStretch:0.###}x to {d.MaxShrink:0.###}x");
             sb.AppendLine(Inv, $"  Caps         {CapsText(d.Caps)}");
         }
