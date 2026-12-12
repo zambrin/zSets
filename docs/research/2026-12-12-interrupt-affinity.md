@@ -96,6 +96,24 @@ LP 0; under policy 4 about half the interrupts and most DPCs go to the E-cores w
 picks candidates: the experiment profiles `cs2-game-power-steer1` and `cs2-game-power-steer4` (`cs2-game-power` plus
 mode 1 or 4) go to the CS2 benchmark against `cs2-game-power`.
 
+### CS2 benchmark (2026-12-12 07:10-07:34Z)
+
+Benchmark map, same settings as the power experiments, `bench-cs2.ps1`, 3 runs x 60 s per config, one round
+(A, B, C; the planned second round was skipped, so confidence is lower than for earlier rounds). Each run's
+`conditions.txt` shows the zSets session plan of the right profile. Raw data: `C:\zsets-lab\bench\2026-12-12_07*Z_cs2_steer*`.
+
+| Config | Profile | Avg FPS (runs) | Mean | 1% low mean | p99 ms |
+| --- | --- | --- | --- | --- | --- |
+| A | `cs2-game-power` (steering default) | 754.6 / 746.0 / 745.6 | 748.7 | 249.0 | 3.84 |
+| B | `cs2-game-power-steer1` (Any processor) | 739.0 / 744.1 / 738.4 | 740.5 (-1.1 %) | 241.6 (-3.0 %) | 3.91 |
+| C | `cs2-game-power-steer4` (Lock Interrupt Routing) | 669.3 / 665.4 / 722.7 | 685.8 (-8.4 %) | 231.7 (-6.9 %) | 4.11 |
+
+Mode 4 clearly hurts: locking interrupt routing keeps interrupts where they were first placed, so they can no longer
+follow the policy-4 preference while the game loads the P-cores. Mode 1 is within run-to-run noise or slightly worse.
+Freeing LP 0 on an idle desktop did not translate into frames, as with `skipFirstCore` (H11). **Decision: keep the
+default steering mode; `HETEROPOLICY` 4 alone stays in `cs2-game-power`.** The two profiles stay as documented
+experiments.
+
 ## Should zSets change per-device policy?
 
 - **Read:** yes, safely. Registry, PnP properties and performance counters only; a `zsets irq` (or a `zsets diag`
@@ -106,7 +124,7 @@ mode 1 or 4) go to the CS2 benchmark against `cs2-game-power`.
   booting. A fixed mask (policy 4) would also take the device out of steering. It does not touch the game process, so
   anti-cheat is not the concern; reversibility is. If ever added, it is an opt-in, journaled "persistent tuning"
   action, and only after a benchmark shows it beats `HETEROPOLICY` 4, which already gets the gain per session with no
-  restart. The steering power settings above are the session-scoped way to influence placement and come first.
+  restart. The steering power settings above are the session-scoped way to influence placement; in CS2 none beat the default.
 
 Sources: [Interrupt affinity](https://learn.microsoft.com/en-us/windows-hardware/drivers/kernel/interrupt-affinity-and-priority),
 [IRQ_DEVICE_POLICY](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/wdm/ne-wdm-_irq_device_policy),
