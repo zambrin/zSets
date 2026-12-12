@@ -146,6 +146,8 @@ public sealed class BuiltInProfilesTests
     public void Loads_by_name_and_returns_null_for_unknown_names()
     {
         Assert.Equal(PolicyKind.InverseAndGame, BuiltInProfiles.Find("cs2-inverse-game")?.Policy);
+        Assert.True(BuiltInProfiles.Find("cs2-game-power-skip0")?.GameCores.SkipFirstCore);
+        Assert.False(BuiltInProfiles.Find("cs2-game-power")?.GameCores.SkipFirstCore);
         Assert.Null(BuiltInProfiles.Find("nope"));
     }
 }

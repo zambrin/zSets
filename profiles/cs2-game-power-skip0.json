@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "name": "cs2-game-power-skip0",
+  "description": "CS2 experiment: cs2-game-power with the first P-core (logical 0 and 1) left out of the game's set, so the main thread stays off the CPU where Windows services most interrupts and DPCs.",
+  "executables": ["cs2.exe"],
+  "policy": "Game",
+  "gameCores": { "performanceCores": true, "smt": "AllThreads", "efficiencyClusters": 0, "skipFirstCore": true },
+  "chain": { "enabled": true, "launchers": [], "includeLauncherTree": true },
+  "power": { "mode": "Session", "settings": { "HETEROPOLICY": 4 } },
+  "neverTouch": []
+}

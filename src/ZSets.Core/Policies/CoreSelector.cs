@@ -60,6 +60,16 @@ public static class CoreSelector
             }
         }
 
+        if (rules.SkipFirstCore)
+        {
+            var first = topology.Cores.MinBy(c => c.LogicalProcessors.Min(lp => lp.Ref));
+            if (first is not null)
+            {
+                cores.RemoveAll(c => c.Number == first.Number);
+                threads.RemoveAll(lp => first.LogicalProcessors.Contains(lp));
+            }
+        }
+
         if (threads.Count == 0)
         {
             throw new PolicyException("The profile gives the game no cores.");

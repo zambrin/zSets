@@ -129,7 +129,7 @@ plan when the script started, so C1 may have run without the session plan; its n
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | C1 | `cs2-game-power-epp0` | 670.0 | 225.3 | 187.9 | 4.20 ms | 1.42 ms | 678 / 665 / 666 |
 | E1 | `cs2-game-power-hetero4` | 730.7 | 239.9 | 200.6 | 3.96 ms | 1.29 ms | 735 / 730 / 727 |
-| G | `cs2-game-hetero4` | 727.7 | 238.5 | 192.1 | 3.96 ms | 1.29 ms | 727 / 729 / 728 |
+| G | `cs2-game-hetero4` (now `cs2-game-power`) | 727.7 | 238.5 | 192.1 | 3.96 ms | 1.29 ms | 727 / 729 / 728 |
 | C2 | `cs2-game-power-epp0` | 664.4 | 225.9 | 189.7 | 4.19 ms | 1.43 ms | 654 / 655 / 684 |
 | E2 | `cs2-game-power-hetero4` | 724.8 | 237.7 | 196.7 | 3.99 ms | 1.30 ms | 730 / 725 / 720 |
 

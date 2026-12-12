@@ -34,6 +34,31 @@ public sealed class CoreSelectorTests
     }
 
     [Fact]
+    public void Skip_first_core_leaves_logical_0_and_1_out_of_the_game()
+    {
+        var game = CoreSelector.SelectGame(I7, new GameCores { SkipFirstCore = true });
+
+        Assert.Equal(Enumerable.Range(2, 14), Lps(game));
+        Assert.Equal(7, game.PhysicalCoreCount);
+    }
+
+    [Fact]
+    public void Skip_first_core_without_SMT_gives_seven_primaries()
+    {
+        var game = CoreSelector.SelectGame(I7, new GameCores { SkipFirstCore = true, Smt = SmtUse.OneThreadPerCore });
+
+        Assert.Equal(PCorePrimaries.Skip(1), Lps(game));
+    }
+
+    [Fact]
+    public void Skip_first_core_does_nothing_when_the_game_has_no_core_0()
+    {
+        var game = CoreSelector.SelectGame(I7, new GameCores { PerformanceCores = false, EfficiencyClusters = 1, SkipFirstCore = true });
+
+        Assert.Equal(Enumerable.Range(16, 4), Lps(game));
+    }
+
+    [Fact]
     public void P_plus_2_E_clusters_gives_the_game_24_logical_processors()
     {
         var game = CoreSelector.SelectGame(I7, new GameCores { EfficiencyClusters = 2 });

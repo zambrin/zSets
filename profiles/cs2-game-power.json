@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
   "name": "cs2-game-power",
-  "description": "CS2, Game + session power plan: cs2-game (game chain on all 16 P-core threads) plus, while CS2 runs, a copy of the active plan where P-cores never park (CPMINCORES1 = 100). The previous plan comes back when CS2 exits.",
+  "description": "CS2, Game + session power plan: cs2-game (game chain on all 16 P-core threads) plus, while CS2 runs, a copy of the active plan with HETEROPOLICY 4, which keeps the E-cores unparked so they take the DPCs and interrupts that policy 0 puts on CPU 0 and the P-cores (about +9% average FPS on the lab i7-14700K, 2026-12-12). The previous plan comes back when CS2 exits.",
   "executables": ["cs2.exe"],
   "policy": "Game",
   "gameCores": { "performanceCores": true, "smt": "AllThreads", "efficiencyClusters": 0 },
   "chain": { "enabled": true, "launchers": [], "includeLauncherTree": true },
-  "power": { "mode": "Session", "settings": { "CPMINCORES1": 100 } },
+  "power": { "mode": "Session", "settings": { "HETEROPOLICY": 4 } },
   "neverTouch": []
 }

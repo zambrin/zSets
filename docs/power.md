@@ -1,6 +1,6 @@
 # Session power plan
 
-A profile can ask for its own power plan while the game runs, for example to keep every P-core unparked. zSets never
+A profile can ask for its own power plan while the game runs, for example to change the hybrid parking policy. zSets never
 edits your plans: it activates a **copy** of the plan you are on, with a few settings changed, and puts your plan back
 when the game exits. The decisions are in [ADR-0006](adr/0006-session-scoped-power-plan.md) and
 [ADR-0015](adr/0015-session-power-plan-follows-the-game.md).
@@ -15,7 +15,7 @@ when the game exits. The decisions are in [ADR-0006](adr/0006-session-scoped-pow
 ```jsonc
 "power": {
   "mode": "Session",
-  "settings": { "CPMINCORES1": 100 }     // P-cores never park while the game runs
+  "settings": { "HETEROPOLICY": 4 }      // E-cores stay unparked and take DPCs off CPU 0 and the P-cores
 }
 ```
 
@@ -34,7 +34,7 @@ On a hybrid CPU, a setting without a suffix is for efficiency class 0 (E-cores) 
 | `PERFBOOSTMODE` | 0-6 | Turbo boost mode |
 | `PROCTHROTTLEMIN` / `PROCTHROTTLEMIN1` | 0-100 | Minimum processor state % |
 | `SCHEDPOLICY` / `SHORTSCHEDPOLICY` | 0-5 | Thread scheduling policy on hybrid CPUs (long / short threads) |
-| `HETEROPOLICY` | 0-4 | Heterogeneous policy in effect |
+| `HETEROPOLICY` | 0-4 | Heterogeneous policy in effect: how the parking engine picks cores to park. Undocumented; 0 = Windows 11 hybrid default (parks SMT siblings, then E-cores, then P-cores), 4 = Windows 10 default (utilization-based) |
 
 Any other setting can be named as `"<subgroup-guid>/<setting-guid>"`, as `powercfg /query` prints them. Every setting
 is read on the copy before it is written: a setting this Windows lacks stops the activation instead of writing a dead
@@ -42,6 +42,10 @@ value.
 
 Lab values (i7-14700K, stock Balanced, 2026-10-24): `CPMINCORES1 = 0` (all P-cores may park), `CPMINCORES = 4`,
 `PERFEPP = 33`, `PERFBOOSTMODE = 2`, `SCHEDPOLICY = 5`, `HETEROPOLICY = 0`.
+
+Measured on CS2 (2026-12-12, [research note](research/2026-12-12-power-and-isolation-candidates.md)): `HETEROPOLICY`
+4 gives about +9% average FPS with the game's CPU Set (+6% without), confirmed over 18 runs; `CPMINCORES1 = 100`
+and EPP 0 give nothing measurable. `cs2-game-power` therefore sets `HETEROPOLICY` 4 only.
 
 ## Lifecycle
 

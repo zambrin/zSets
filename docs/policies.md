@@ -145,7 +145,8 @@ Schema version 1. Only `name` and `executables` are required; everything else ha
   "gameCores": {
     "performanceCores": true,           // all P-cores (needs a hybrid CPU)
     "smt": "AllThreads",                // AllThreads | OneThreadPerCore (no-SMT)
-    "efficiencyClusters": 0             // + first N E-core clusters for the game
+    "efficiencyClusters": 0,            // + first N E-core clusters for the game
+    "skipFirstCore": false              // true: leave the core of logical 0 (and its SMT sibling) out
   },
   "background": {                       // used by Inverse and InverseAndGame
     "efficiencyClusters": null,         // null = every core without a game thread; N = last N free E clusters
@@ -189,10 +190,10 @@ left for the background.
 | `cs2-inverse` | Inverse | chain untouched (P-cores kept free) | E-cores, EcoQoS, BelowNormal |
 | `cs2-game` | Game | chain (Steam, helpers, cs2) on 16 P-core threads | untouched |
 | `cs2-game-exe` | Game | only `cs2.exe` on 16 P-core threads (chain off, the pre-ADR-0014 behavior) | untouched |
-| `cs2-game-power` | Game | chain on 16 P-core threads; while CS2 runs, session plan with P-cores never parked | untouched |
-| `cs2-game-power-epp0` | Game | as `cs2-game-power`, plus EPP 0 on both core classes (experiment) | untouched |
+| `cs2-game-power` | Game | chain on 16 P-core threads; while CS2 runs, session plan with `HETEROPOLICY` 4 (about +9% FPS in the lab) | untouched |
+| `cs2-game-power-skip0` | Game | as `cs2-game-power`, without logical 0-1 (experiment) | untouched |
+| `cs2-game-power-epp0` | Game | chain on 16 P-core threads; session plan with `CPMINCORES1` 100 and EPP 0 (experiment, no gain) | untouched |
 | `cs2-game-power-hetero4` | Game | as `cs2-game-power-epp0`, plus `HETEROPOLICY` 4 (experiment, H1) | untouched |
-| `cs2-game-hetero4` | Game | as `cs2-game`, plus only `HETEROPOLICY` 4 while CS2 runs (experiment) | untouched |
 | `cs2-game-nosmt` | Game | chain on 8 P-core threads (one per core) | untouched |
 | `cs2-inverse-game` | Inverse + Game | chain on 16 P-core threads | E-cores, EcoQoS, BelowNormal |
 | `cs2-isolate` | Inverse + Game | chain on 16 P-core threads; session plan as `cs2-game-power-epp0` (experiment) | E-cores, EcoQoS, BelowNormal, services included |
