@@ -108,6 +108,19 @@ and each can be undone from here or from Activity") and three cards:
 | Interrupts | number of devices, "Windows defaults" or "N pinned by you" | Device setting, survives restarts until undone |
 | Power extras | "Disable idle: off / on" | Only while the game runs |
 
+Under the bar, a **"Recommended: create a restore point first"** card with a *Create restore point* button and the
+date of the newest restore point. zSets undoes its own changes, but a Windows restore point also brings back drivers
+and system settings if a device or the display does not come back. The same button sits next to *Apply and restart
+device* (Interrupts) and *Restart graphics now* (MPO mode). How it works:
+
+- The app asks the service (`createRestorePoint`); the service calls `SRSetRestorePointW` with the description
+  "zSets: before Experimental change", so the app stays unprivileged.
+- When System Protection is off for the system drive, the card says so and opens *System Protection*
+  (`SystemPropertiesProtection.exe`) instead; zSets does not turn it on by itself.
+- Windows may skip a new point when one was made recently (by default once per 24 hours); the card then shows the
+  existing one and says it will be used.
+- `getRestorePoints` (newest date and description) feeds the card; nothing else of System Restore is in the app.
+
 Every Experimental page repeats the "May not help" bar with its own scope, uses a `BreadcrumbBar`
 (Experimental › page), and journals every change so Activity can show and undo it. Nothing here is applied by default
 or by a shipped profile.
@@ -294,6 +307,7 @@ methods are added; v1 methods keep working for `zsets service status/use/pause/r
 | `exportDiagnostics` | none | path of a zip the user can open | Yes |
 | `getSystemChecks` | none | only the checks a normal user cannot read | If needed |
 | `getDisplays`, `checkPresentation`, `setMpoMode` | see Experimental | display caps, present mode shares, journaled MPO mode | With ADR-0018 |
+| `getRestorePoints`, `createRestorePoint` | none | newest point; creates one through `SRSetRestorePointW` | With the first Experimental page |
 | `getInterruptDevices`, `setInterruptPolicy`, `restartDevice`, `undoInterruptPolicy` | see Experimental › Interrupts | device masks, MSI, journaled pin, restart or reboot needed | Later |
 
 Security of `saveProfile`, since a normal user now writes profiles that a LocalSystem service applies:
@@ -338,7 +352,7 @@ milestone 8. `AppNotificationManager` works unpackaged after registration, which
 | Activity: sessions and changes with their undo, Safe by design, diagnostics | ✔ | `TableView` when it is stable |
 | Settings page | ✔ | |
 | PC check page and the "Your PC" strip on Home | ✔ | |
-| Experimental hub with the "May not help" bar | | ✔ with the first Experimental page |
+| Experimental hub with the "May not help" bar and the restore point button | | ✔ with the first Experimental page |
 | Experimental: display cards, presentation check (route steps, result, Learn more), MPO mode | | ✔ right after the MVP, together with ADR-0018 |
 | Experimental: power extras (Disable idle while playing) | | ✔ right after the MVP (profile setting, no new service code beyond the allowlist) |
 | Experimental: interrupts view (read-only) | | ✔ after the MVP |
