@@ -65,5 +65,3 @@ def svg(path,title,sub,fname):
     open(fname,'w').write('\n'.join(o))
 out=sys.argv[1]
 svg([], 'How a frame reaches the display','Every route a D3D game can take. Green = the game flips straight to the display; amber/red = the Desktop Window Manager composes it.',out+'/presentation-path.svg')
-svg(['flip','bfw','native','mpo','df','hcif'],'Example: your game\'s path','Flip model, borderless fullscreen, MPO plane free, DirectFlip engaged → Hardware Composed: Independent Flip (best case).',out+'/presentation-path-example-good.svg')
-svg(['flip','win','native','nompo','nodf','cflip'],'Example: composed by DWM','Windowed, MPO off, DirectFlip blocked (e.g. an overlay app) → Composed: Flip. The app lists the likely causes next to the diagram.',out+'/presentation-path-example-composed.svg')

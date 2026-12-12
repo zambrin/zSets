@@ -31,19 +31,14 @@ The result is the *present mode* that PresentMon reports and that zSets shows:
 
 ## Your game's path
 
-zSets highlights the route it could confirm and greys out the steps it could not see:
+The app sums your game's path up in four steps, each with a check (✓) or a warning (!):
 
-![Example: best case](images/presentation-path-example-good.svg)
-
-![Example: composed](images/presentation-path-example-composed.svg)
-
-| Step | How zSets knows |
-| --- | --- |
-| Present mode | PresentMon, 5 seconds on the game's process |
-| Swap chain | Implied: GDI copy modes mean BitBlt; every other mode means flip model or an upgraded BitBlt |
-| Window mode | The game's main window against its monitor (covers the screen, has borders); Legacy Flip means exclusive fullscreen |
-| MPO | Plane count of that monitor and the MPO registry values |
-| DirectFlip | Implied by the present mode |
+| Step | What it says | How zSets knows |
+| --- | --- | --- |
+| Game | Flip model, or BitBlt | Implied: GDI copy modes mean BitBlt; every other mode means flip model or an upgraded BitBlt |
+| Window | Exclusive fullscreen, borderless fullscreen or a window | The game's main window against its monitor; Legacy Flip means exclusive fullscreen |
+| Overlay plane | How many planes are free, MPO on or off | Plane count of that monitor and the MPO registry values |
+| Windows | Steps aside, or composes the frame and why | The present mode from PresentMon, 5 seconds on the game's process |
 
 ## When the game is composed
 

@@ -45,12 +45,13 @@ Facts found while researching (details in
   (an overlay such as Discord or the NVIDIA overlay, a window that does not cover the screen, scaling, HDR or
   10-bit SDR). Red: the GDI copy modes. The service runs it because it already holds the rights to start an ETW session;
   the app never needs elevation.
-- **Path diagram.** Next to the result the app draws its own flow diagram (swap chain → window mode → Windows
-  layer → MPO → DirectFlip → present mode, see [presentation-path.md](../presentation-path.md)), inspired by Special
-  K's Sankey diagrams but not copied. The route zSets can confirm is highlighted and the rest is greyed out: the
-  present mode comes from PresentMon, the window mode from the game's main window against its monitor, MPO from the
-  plane count and the registry values; the swap chain and DirectFlip steps are implied by the present mode. A short
-  plain-language explanation sits under it, with a **Learn more** button that opens `docs/presentation-path.md`.
+- **Route steps.** Next to the result the app shows four steps in a row, each with a check or a warning and one
+  short line: *Game* (flip model or BitBlt), *Window* (exclusive, borderless or windowed, from the game's main window
+  against its monitor), *Overlay plane* (planes free on that display, MPO on or off) and *Windows* (steps aside, or
+  composes the frame and why). Under them a plain-language result names the PresentMon mode in small print, with
+  **Check again** and **Learn more** (opens [presentation-path.md](../presentation-path.md)). The user picked this
+  layout over a two-lane variant and a full route map (canvas "zSets presentation path"); the full map of every route,
+  inspired by Special K's Sankey diagrams but drawn by us, lives only on the Learn more page.
 - **MPO switch (the service, journaled).** Three states:
   - *Default*: neither value set.
   - *Keep overlays at low frame rates*: `OverlayMinFPS = 0`.
