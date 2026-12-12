@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "name": "cs2-game-power-steer1",
+  "description": "CS2 experiment: cs2-game-power plus the hidden interrupt steering mode 1 (Any processor, SUB_INTSTEER) while CS2 runs. Idle sweep 2026-12-12: with HETEROPOLICY 4 this mode left logical 0 almost free of interrupts.",
+  "executables": ["cs2.exe"],
+  "policy": "Game",
+  "gameCores": { "performanceCores": true, "smt": "AllThreads", "efficiencyClusters": 0 },
+  "chain": { "enabled": true, "launchers": [], "includeLauncherTree": true },
+  "power": { "mode": "Session", "settings": { "HETEROPOLICY": 4, "48672f38-7a9a-4bb2-8bf8-3d85be19de4e/2bfc24f9-5ea2-4801-8213-3dbae01aa39d": 1 } },
+  "neverTouch": []
+}

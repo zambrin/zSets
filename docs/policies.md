@@ -192,6 +192,8 @@ left for the background.
 | `cs2-game-exe` | Game | only `cs2.exe` on 16 P-core threads (chain off, the pre-ADR-0014 behavior) | untouched |
 | `cs2-game-power` | Game | chain on 16 P-core threads; while CS2 runs, session plan with `HETEROPOLICY` 4 (about +9% FPS in the lab) | untouched |
 | `cs2-game-power-skip0` | Game | as `cs2-game-power`, without logical 0-1 (experiment, -1%) | untouched |
+| `cs2-game-power-steer1` | Game | as `cs2-game-power`, plus interrupt steering mode 1 "Any processor" (experiment, -1%) | untouched |
+| `cs2-game-power-steer4` | Game | as `cs2-game-power`, plus interrupt steering mode 4 "Lock Interrupt Routing" (experiment, -8%) | untouched |
 | `cs2-game-power-epp0` | Game | chain on 16 P-core threads; session plan with `CPMINCORES1` 100 and EPP 0 (experiment, no gain) | untouched |
 | `cs2-game-power-hetero4` | Game | as `cs2-game-power-epp0`, plus `HETEROPOLICY` 4 (experiment, H1) | untouched |
 | `cs2-game-nosmt` | Game | chain on 8 P-core threads (one per core) | untouched |
