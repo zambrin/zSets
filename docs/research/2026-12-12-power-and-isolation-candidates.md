@@ -119,8 +119,32 @@ Reading:
   CPU Set) is not proven; an ETW CPU trace of C vs E would show it.
 - **No SMT (F)**: no gain over A.
 
-Next round: confirm E against C interleaved (C E C E), and `cs2-game-hetero4` (G, only `HETEROPOLICY` 4) to see
-whether EPP 0 and parking add anything to it.
+## Confirmation round (2026-12-12 03:44-04:34Z, build `ece7350`)
+
+Interleaved C E G C E, 3 x 60 s each, same conditions. A first C2 block (04:09Z) was stopped after two runs and
+redone at 04:17Z; its two runs (653 / 654 FPS) agree with C. The `conditions.txt` of C1 shows Balanced as the active
+plan when the script started, so C1 may have run without the session plan; its numbers match C and A anyway.
+
+| Block | Profile | Avg FPS | 1% low | 0.1% low | p99 | CPUBusy | Runs (avg FPS) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| C1 | `cs2-game-power-epp0` | 670.0 | 225.3 | 187.9 | 4.20 ms | 1.42 ms | 678 / 665 / 666 |
+| E1 | `cs2-game-power-hetero4` | 730.7 | 239.9 | 200.6 | 3.96 ms | 1.29 ms | 735 / 730 / 727 |
+| G | `cs2-game-hetero4` | 727.7 | 238.5 | 192.1 | 3.96 ms | 1.29 ms | 727 / 729 / 728 |
+| C2 | `cs2-game-power-epp0` | 664.4 | 225.9 | 189.7 | 4.19 ms | 1.43 ms | 654 / 655 / 684 |
+| E2 | `cs2-game-power-hetero4` | 724.8 | 237.7 | 196.7 | 3.99 ms | 1.30 ms | 730 / 725 / 720 |
+
+Ceiling under G: E-cores busy 1.2, E-core DPC 0.26 vs P-core DPC 0.01, CPU 0 DPC 0%, P-cores at 5,446 MHz.
+
+Conclusions:
+
+- **`HETEROPOLICY` 4 is confirmed**: every policy-4 block (E1, G, E2 and E of the first round, 12 runs) lands at
+  720-735 FPS, every policy-0 block at 654-684. About +9% average FPS, +6% 1% low, -5% p99, -9% game CPU time per
+  frame at the same clock.
+- **`HETEROPOLICY` 4 alone (G) carries the whole gain.** EPP 0 and `CPMINCORES1 = 100` add nothing measurable; the
+  0.1% low difference seen in the first round does not repeat.
+- The likely mechanism is DPC and interrupt placement: with policy 4 the E-cores stay unparked and take the DPCs
+  that policy 0 put on CPU 0 and the P-cores. Not proven without an ETW trace.
+- Open: does policy 4 also help without the game's CPU Set (stock scheduling), and does it hold on other games.
 
 ## Community guides reviewed
 

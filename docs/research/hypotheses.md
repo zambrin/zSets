@@ -5,7 +5,7 @@ never by reasoning alone.
 
 | # | Hypothesis | Why it matters | How to test |
 | --- | --- | --- | --- |
-| H1 | `HETEROPOLICY` affects where interrupts and DPCs run, not only threads | Changing it could move driver work onto P-cores used by the game | `ceiling-cs2.ps1` under `cs2-game-power-epp0` vs `cs2-game-power-hetero4` (interrupt and DPC time per core class); ETW CPU trace if it moves |
+| H1 | **Holds (2026-12-12):** `HETEROPOLICY` affects where interrupts and DPCs run, not only threads | Changing it could move driver work onto P-cores used by the game | `ceiling-cs2.ps1` under `cs2-game-power-epp0` vs `cs2-game-power-hetero4` (interrupt and DPC time per core class); ETW CPU trace if it moves |
 | H2 | The short-thread threshold (`SHORTSCHEDPOLICY`) default sends short game threads to E-cores | Short render-submit threads on E-cores hurt frame pacing | Trace thread placement of the game during the benchmark map |
 | H3 | A process's default CPU Set is inherited by child processes | Launchers start games as children; Inverse on a launcher could leak to the game | Set CPU Sets on a test parent, start a child, read `GetProcessDefaultCpuSets` on it |
 | H4 | EcoQoS on background processes reduces game frame-time variance without hurting input latency | It is the core idea of the Inverse policy | A/B on the CS2 benchmark map with a fixed background set; check `MsAllInputToPhotonLatency` |
