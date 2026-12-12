@@ -28,7 +28,7 @@ that everything is undone. It speaks plain language; the measurements and resear
 | **Games** | Which games it looks after | `CommandBar` (Add game, Scan libraries, Order), featured game banner (hero art + logo), `InfoBar` for new games found, `GridView` of cover cards with an Auto `ToggleSwitch`, `InfoBadge` on the nav item for games not set up |
 | **Game settings** | How zSets helps one game | `BreadcrumbBar`, `SettingsCard` and `SettingsExpander` (Community Toolkit): Optimize automatically, optimization mode (`RadioButtons`), cores for the game (Hyper-Threading switch, efficiency core groups `NumberBox`, launcher and helpers switch), Boost while playing, apps to leave alone, Advanced (view file, reset) |
 | **PC check** | Windows and hardware settings that matter for games | `InfoBar` summary, grouped rows (Graphics, Display, Windows, Memory and power) with a status tag and a link to the Windows page; "Your PC" pill strip on Home |
-| **Experimental › Display and presentation** | MPO and how frames reach the screen | Warning `InfoBar`, display cards, presentation check with flow diagram, share bars and Learn more, MPO `RadioButtons` with restart choice |
+| **Experimental › Display and presentation** | MPO and how frames reach the screen | Warning `InfoBar`, display cards, presentation check as four route steps and a result box with Learn more, MPO `RadioButtons` with restart choice |
 | **Activity** | Trust and support | Sessions list (`ItemsView`), changes table (`TableView`), "Safe by design" card, Export diagnostics |
 | **Settings** | The app and the service | `SettingsCard`s: service state and repair (shield buttons), start with Windows, notifications, taskbar badge, theme, processor details, about |
 | **Taskbar and tray** | Control without the window | First-run `ContentDialog`, app notification, `JumpList` (recent games, Pause optimization, Open activity), badge notification while a game is optimized, tray flyout (H.NotifyIcon) with status, mini core map, profile picker, Pause |
@@ -104,13 +104,14 @@ setting that outlives a game, and it says so at the top (`InfoBar`, warning).
    also shows the MPO registry values and "restart pending" when they differ from what the driver reports.
 2. **How your game reaches the screen.** While the game runs, *Check now* asks the service to run the bundled
    PresentMon for 5 seconds on the game's process. The result shows:
-   - a verdict: green for either independent flip mode, amber for `Composed: Flip` with its likely causes (overlay app,
-     window not covering the screen, scaling, HDR or 10-bit SDR, MPO off), red for the GDI copy modes;
-   - our own flow diagram in six steps (swap chain → window mode → Windows layer → MPO → DirectFlip → present mode),
-     drawn as a XAML control, with the confirmed route lit in the accent colour and the rest greyed, following
-     `docs/images/presentation-path*.svg`;
-   - the share of frames per present mode;
-   - a short plain-language explanation and a **Learn more** button that opens `docs/presentation-path.md` on GitHub.
+   - **Route steps**: four tiles in a row, *Game* (swap chain), *Window* (window mode), *Overlay plane* (MPO) and
+     *Windows* (steps aside or composes), each with a ✓, ! or – dot, the answer and one short line;
+   - a result box in plain words ("Straight to the screen, on its own plane", "Windows redraws each frame before it
+     shows"), green or amber, with the PresentMon mode and its share of frames in small print, the most likely cause
+     when composed, *Check again* and a **Learn more** button that opens `docs/presentation-path.md` on GitHub.
+
+   The full route map with every path stays on `docs/presentation-path.md`; the app shows only the four steps (the
+   user found the six-column map confusing, ADR-0018 "Route steps").
 3. **MPO mode.** `RadioButtons` with three states: *Default*, *Keep overlays at low frame rates*
    (`OverlayMinFPS = 0`), *MPO off* (`DisableOverlays = 1` and `OverlayTestMode = 5`). The service writes them through
    the journal. A change shows *Restart graphics now* (screen black for a few seconds, Steam, Discord or a game may
@@ -268,7 +269,7 @@ milestone 8. `AppNotificationManager` works unpackaged after registration, which
 | Activity: sessions and changes with their undo, Safe by design, diagnostics | ✔ | `TableView` when it is stable |
 | Settings page | ✔ | |
 | PC check page and the "Your PC" strip on Home | ✔ | |
-| Experimental: display cards, presentation check with flow diagram and Learn more, MPO mode | | ✔ right after the MVP, together with ADR-0018 |
+| Experimental: display cards, presentation check (route steps, result, Learn more), MPO mode | | ✔ right after the MVP, together with ADR-0018 |
 | First-run dialog with one-click service install | ✔ | |
 | Tray flyout, notifications, taskbar badge, jump list | ✔ | Global hotkey to pause |
 | A/B benchmarking | | Stays a lab script (`tools/lab`), not an app feature |
