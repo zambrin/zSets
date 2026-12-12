@@ -72,9 +72,29 @@ machine with `powercfg /qh SCHEME_CURRENT 48672f38-7a9a-4bb2-8bf8-3d85be19de4e` 
 The settings are `ATTRIB_HIDE` and Microsoft does not document what each mode does; the names are all there is.
 Because they are power settings, a zSets profile can already set them per session, with no restart and the same undo
 journal as `HETEROPOLICY`, by naming them as GUID pairs, for example
-`"48672f38-7a9a-4bb2-8bf8-3d85be19de4e/2bfc24f9-5ea2-4801-8213-3dbae01aa39d": 3`. Whether any mode beats `HETEROPOLICY`
-4 is untested; the next step is an idle `irq-inventory.ps1` sweep over the modes under policy 0 and 4, then a CS2
-benchmark only for a mode that moves load off the game's P-cores.
+`"48672f38-7a9a-4bb2-8bf8-3d85be19de4e/2bfc24f9-5ea2-4801-8213-3dbae01aa39d": 3`. ### Idle sweep (2026-12-12 07:01Z)
+
+[`tools/lab/intsteer-sweep.ps1`](../../tools/lab/intsteer-sweep.ps1) set `HETEROPOLICY` 0/4 and `MODE` 0/1/3/4 on the
+active plan, ran `irq-inventory.ps1` for 10 s each on an idle desktop and restored both to 0 (checked with
+`powercfg /qh`). Raw data: `C:\zsets-lab\outputs\intsteer-sweep-2026-12-12_0701Z`. A Remote Control session was running,
+so absolute rates are higher than in the first capture; compare rows, not captures.
+
+| Policy | Mode | P int/s | E int/s | P DPC/s | E DPC/s | LP 0 int/s | Busiest LPs |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 0 | 0 Default | 39 659 | 4 237 | 7 196 | 294 | 11 174 | 0P 8P 10P 2P |
+| 0 | 1 Any processor | 42 598 | 5 195 | 7 697 | 381 | 11 796 | 0P 9P 10P 2P |
+| 0 | 3 Any unparked | 32 514 | 4 949 | 6 123 | 369 | 8 251 | 0P 8P 10P 2P |
+| 0 | 4 Lock routing | 27 237 | 4 013 | 4 288 | 304 | 6 967 | 0P 8P 11P 2P |
+| 4 | 0 Default | 15 414 | 12 861 | 1 828 | 2 555 | 3 425 | 16E 8P 20E 0P |
+| 4 | 1 Any processor | 18 800 | 12 548 | 2 553 | 2 518 | 761 | 9P 16E 10P 20E |
+| 4 | 3 Any unparked | 21 111 | 13 149 | 3 208 | 2 525 | 2 088 | 8P 16E 24E 10P |
+| 4 | 4 Lock routing | 14 797 | 12 929 | 1 747 | 2 510 | 850 | 16E 8P 24E 20E |
+
+`HETEROPOLICY` matters far more than the steering mode: under policy 0 every mode keeps the load on the P-cores and on
+LP 0; under policy 4 about half the interrupts and most DPCs go to the E-cores whatever the mode. Within policy 4, modes
+1 and 4 leave LP 0 almost idle, and mode 4 has the lowest P-core load. Ten-second idle samples are noisy, so this only
+picks candidates: the experiment profiles `cs2-game-power-steer1` and `cs2-game-power-steer4` (`cs2-game-power` plus
+mode 1 or 4) go to the CS2 benchmark against `cs2-game-power`.
 
 ## Should zSets change per-device policy?
 

@@ -51,10 +51,13 @@ public sealed class PowerProfileTests
         Assert.Equal(4u, profile.Power.Settings["HETEROPOLICY"]);
         Assert.Single(profile.Power.Settings);
         string[] sessionProfiles = ["cs2-game-power-epp0", "cs2-game-power-hetero4", "cs2-isolate"];
-        string[] otherSessionProfiles = ["cs2-game-power", "cs2-game-power-skip0"];
+        string[] otherSessionProfiles = ["cs2-game-power", "cs2-game-power-skip0", "cs2-game-power-steer1", "cs2-game-power-steer4"];
         Assert.All(sessionProfiles, n => Assert.Equal(PowerMode.Session, BuiltInProfiles.Find(n)!.Power.Mode));
         Assert.All(sessionProfiles, n => Assert.Equal(100u, BuiltInProfiles.Find(n)!.Power.Settings["CPMINCORES1"]));
         Assert.All(otherSessionProfiles, n => Assert.Equal(4u, BuiltInProfiles.Find(n)!.Power.Settings["HETEROPOLICY"]));
+        const string steeringMode = "48672f38-7a9a-4bb2-8bf8-3d85be19de4e/2bfc24f9-5ea2-4801-8213-3dbae01aa39d";
+        Assert.Equal(1u, BuiltInProfiles.Find("cs2-game-power-steer1")!.Power.Settings[steeringMode]);
+        Assert.Equal(4u, BuiltInProfiles.Find("cs2-game-power-steer4")!.Power.Settings[steeringMode]);
         Assert.All(BuiltInProfiles.Names.Except(sessionProfiles).Except(otherSessionProfiles), n => Assert.Equal(PowerMode.Coexist, BuiltInProfiles.Find(n)!.Power.Mode));
     }
 
