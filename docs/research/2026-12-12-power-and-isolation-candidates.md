@@ -160,7 +160,32 @@ Summary across all rounds (average FPS): stock about 660, stock + policy 4 about
 `cs2-game` + policy 4 about 728 (+10% over stock). Policy 4 is the main lever; the game's P-core CPU Set adds about
 4% on top of it but little on its own.
 
-- Open: the mechanism (ETW traces recorded, analysis pending) and whether it holds on other games.
+## ETW traces (stock, policy 0 vs 4)
+
+`wpr -start CPU` for 15 s on the benchmark map, stock scheduling, once per policy (FPS drops while tracing; only
+the comparison matters). The WPR CPU profile has context switches and 1 kHz samples but no DPC/ISR events, so DPC
+time is read indirectly: a sample whose instruction pointer is in kernel space while a game thread is current is
+kernel work charged to that thread, which includes interrupts and DPCs that preempt it. Parsed with a small script
+(`/tmp/ana/etl_dpc.py` during the analysis; not kept in the repository).
+
+| | Policy 0 | Policy 4 |
+| --- | --- | --- |
+| Main game thread (most samples): share of its samples on CPU 0 | 35% | 40% |
+| Main game thread on CPU 0: kernel share | **36.0%** | **20.8%** |
+| Second-busiest thread seen on CPU 0: kernel share there | 34.8% | 15.9% |
+| Main game thread, kernel share over all CPUs | 29.1% | 24.1% |
+| Game samples on P-cores in kernel mode | 17.3% | 14.9% |
+| CPU 0 idle samples | 3,485 | 441 |
+
+Reading: the game's main thread spends much of its time on CPU 0, where Windows services most interrupts and DPCs by
+default. With policy 0 over a third of its time there is kernel work; with policy 4, where the E-cores stay unparked
+and take the DPCs (ceiling script), that drops to a fifth. This supports the DPC-placement explanation, without
+proving it event by event.
+
+It also suggests the next lever: keep the main thread off CPU 0 (and its sibling CPU 1) by leaving them out of the
+game's CPU Set, the non-invasive version of the community guides' "interrupts on CPU 0, game elsewhere".
+
+- Open: whether policy 4 holds on other games, and the CPU 0 exclusion experiment.
 
 ## Community guides reviewed
 
