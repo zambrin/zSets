@@ -44,7 +44,8 @@ Idea: let P-cores park so the game runs on fewer cores at a higher turbo bin, an
   P-cores"), not parking.
 
 `ceiling-cs2.ps1` logs the effective clock of busy P-cores, so A vs B shows whether parking actually buys clock.
-A middle profile (for example `CPMINCORES1 = 50`) is only worth adding if A matches or beats B.
+A middle profile (for example `CPMINCORES1 = 50`) is only worth adding if A matches or beats B. (Later finding:
+`CPMINCORES1` has no effect on this machine at all, see "Per-class parking" below.)
 
 ## Isolation levels
 
@@ -204,6 +205,48 @@ the DPCs already moved to the E-cores, so CPU 0 is no longer worth avoiding, and
 `cs2-game-power` itself confirms its gain a fourth time (734-745 FPS against about 668 for `cs2-game`).
 
 - Open: whether policy 4 holds on other games.
+
+## Per-class parking and `HETEROPOLICY` (2026-12-12 06:33Z idle, 06:43Z CS2 menu)
+
+Question: does policy 4 still honour the per-class parking minimums (`CPMINCORES` for class 0 = E, `CPMINCORES1` for
+class 1 = P), and does it move interrupts only through parking? `tools/lab/parking-classes.ps1` sets six
+combinations on a temporary copy of the active plan (policy 0 and 4, each with E/P minimums 0/0, 100/0 and 0/100),
+samples the `ProcessorInformation` counters for 20 s each and restores the original plan. No zSets running.
+
+Idle (CS2 closed):
+
+| Case | P parked (of 16) | E parked (of 12) | DPC % CPU 0 | Int/s P | Int/s E |
+| --- | --- | --- | --- | --- | --- |
+| policy 0, E 0, P 0 | 13.3 | 12 | 0.85 | 12305 | 1455 |
+| policy 0, E 100 | 0 | 0 | 0 | 3169 | 6831 |
+| policy 0, P 100 | 13.5 | 12 | 0.6 | 10161 | 1358 |
+| policy 4, E 0, P 0 | 15.8 | 10 | 0 | 1000 | 6875 |
+| policy 4, E 100 | 0 | 0 | 0 | 2323 | 7032 |
+| policy 4, P 100 | 16 | 10 | 0 | 680 | 6529 |
+
+CS2 open in its main menu:
+
+| Case | P parked | E parked | DPC % CPU 0 | DPC % sum P | DPC % sum E |
+| --- | --- | --- | --- | --- | --- |
+| policy 0, E 0, P 0 | 8 | 2 | 10.6 | 11.5 | 0.3 |
+| policy 0, E 100 | 0 | 0 | 10.4 | 10.7 | 0 |
+| policy 0, P 100 | 8 | 2 | 11.5 | 12.4 | 0.3 |
+| policy 4, E 0, P 0 | 8 | 2 | 1.6 | 1.9 | 13.7 |
+| policy 4, E 100 | 0 | 0 | 0 | 0.3 | 16.9 |
+| policy 4, P 100 | 8 | 2.1 | 0 | 1.5 | 16.8 |
+
+- **The per-class minimums do not act per class, under either policy.** `CPMINCORES = 100` unparks all 28 logical
+  processors (P included); `CPMINCORES1 = 100` changes nothing. This is why `CPMINCORES1 = 100` never showed a gain
+  (configs B, C, D): on this machine it is a no-op. It stays in the experiment profiles only as a record.
+- **Park order differs.** Idle, policy 0 keeps the favored P-cores (logical 8-11) unparked and parks every E-core;
+  policy 4 parks every P-core and keeps two E-cores. Under load both park the 8 SMT siblings of the P-cores (policy 4
+  exactly the odd logical processors) and about two E-cores.
+- **Policy 4 moves DPCs by itself, not only through parking.** With every core unparked (`CPMINCORES = 100`), policy 0
+  still runs about 10% DPC time on CPU 0, while policy 4 runs it on the E-cores and leaves CPU 0 at 0. This corrects
+  the earlier reading that the effect was only indirect (interrupts avoiding parked cores): the policy changes which
+  processors take DPCs. How (the default interrupt target set, `IrqPolicyMachineDefault`, or the DPC target
+  processor) is not established here; studied separately.
+- Interrupts/s counts include timer and inter-processor interrupts, so DPC time is the better signal here.
 
 ## Community guides reviewed
 
