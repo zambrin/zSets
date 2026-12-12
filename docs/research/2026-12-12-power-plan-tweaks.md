@@ -10,9 +10,8 @@ of it, as `cs2-game-power`. Nothing here is a benchmark result yet.
 - **Bitsum Highest Performance (BHP).** Bitsum's own page says the plan disables core parking and keeps the CPU at or
   above its base clock, and that Process Lasso switches to it only while chosen games run
   ([bitsum.com/bhp](https://bitsum.com/bhp/)). That is the same design as the zSets session plan. The plan ships only
-  inside the ParkControl and Process Lasso installers (no standalone `.pow`), and no published table of its values
-  exists; a forum user found it identical to Ultimate Performance on AC. Getting the exact values needs ParkControl
-  installed on a test machine (not done: it is an install).
+  inside the ParkControl and Process Lasso installers. Exported from the lab machine after the user installed Process
+  Lasso (see "Bitsum Highest Performance, exported" below).
 - **valleyofdoom/PC-Tuning** (the most evidence-minded community guide): its "Power Options" section is literally
   "To be completed"; its CPU idle states section advises keeping idle states on for most readers and against
   disabling them with SMT on or when relying on Turbo Boost.
@@ -44,6 +43,22 @@ The Bitsum plan is no longer installed on the lab machine. Settings that differ,
 | USB selective suspend / USB 3 link power management | on / moderate | on / moderate | Same in both plans |
 | IO coalescing timeout | 0 | 0 | Same |
 | Idle promote / demote, latency hint perf | 60 / 40, 99 | 60 / 40, 99 | Same in both plans |
+
+## Bitsum Highest Performance, exported
+
+`powercfg /qh` after Process Lasso was installed (`C:\zsets-lab\outputs\powerplans-bhp-2026-12-12_1850Z`). On AC, BHP
+is High performance plus three changes:
+
+| Setting | High performance | BHP | Comment |
+| --- | --- | --- | --- |
+| `CPMINCORES` / `CPMINCORES1` | 4 / 0 | 100 / 100 | Parking off. Measured here: no FPS effect (H5) |
+| `SCHEDPOLICY` / `SHORTSCHEDPOLICY` | 5 / 5 (automatic) | 2 / 2 (prefer performant) | Pulls background work onto the P-cores, the opposite of what zSets does |
+| `CPINCREASEPOL`, `CPDECREASETIME`, `HETERODECREASETIME` | 0, 3, 3 | 2, 20, 20 | Parking engine, moot with parking off |
+
+It leaves `HETEROPOLICY` at 0, so it does not get the +9-10% that policy 4 gives on this machine (policy 0 keeps DPCs
+on CPU 0 even with every core unparked, see the parking-class test). It does not touch idle disable, USB selective
+suspend or USB 3 link power management. On DC it keeps Balanced values. Process Lasso as installed does not switch
+plans by itself (Performance Mode off, no automatic game list, ProBalance off).
 
 ## Questions from the design discussion
 
@@ -93,6 +108,29 @@ react twice as fast. That is part of the `cs2-game-power-hpcpu` experiment.
 | 4 | PCIe ASPM off, NVMe latency tolerance 0, USB selective suspend and USB 3 LPM off | Mechanism real (link wake latency) but the links are awake while a game runs; anecdotes only | Only if `cs2-game-power-links` shows something; otherwise document as no effect |
 | 5 | `IDLEDISABLE` 1 | Anecdotes; heat, power, possible lower turbo | No, unless the optional block surprises |
 | - | Maxing `PERFCHECK`, idle thresholds, disabling the latency hint | Slower reaction, nothing saved | No |
+
+## Input latency (8 kHz mouse)
+
+FPS is the wrong metric for device settings; polling stability and the USB interrupt path are the right ones. Lab
+inventory: the 8 kHz wireless mouse dongle and the wireless keyboard both sit on an ASMedia USB 3.1 xHCI controller
+(a PCIe device behind the chipset, `MessageNumberLimit` = 1, no affinity policy), not on the Intel xHCI in the
+chipset. Both guides advise the platform controller over third-party ones and separate controllers for mouse and
+keyboard. At 8 kHz the controller raises about 8,000 interrupts per second for the mouse alone.
+
+What can matter on this path, and what cannot:
+
+- **Which controller** (moving the dongle to an Intel port): free, reversible, most likely the largest effect.
+- **C-state exit latency** of the core that takes the xHCI interrupt: idle cores here spend 74-99% in C3.
+  `cs2-game-power-noidle` becomes an input-latency test.
+- **PCIe ASPM**: the ASMedia controller is behind a PCIe link that Balanced lets enter L1 (moderate on AC).
+- **xHCI interrupt moderation (IMOD)**: Windows 10+ uses 50 us, below the 125 us poll interval of an 8 kHz mouse, so it
+  only kicks in when several devices on the same controller interrupt together. Changing it needs RWEverything and
+  disabling the vulnerable driver blocklist, which anti-cheats may refuse: out of scope for zSets.
+- **Not on this path**: USB selective suspend (an active dongle is never suspended), USB 3 link power management (the
+  dongle is USB 2), NVMe.
+
+Measurement: polling interval jitter with MouseTester (both guides use it) and ISR/DPC time and CPU of `USBXHCI.sys`
+with a WPR profile that enables the Interrupt and DPC kernel keywords, per configuration.
 
 ## Proposed CS2 bench
 
