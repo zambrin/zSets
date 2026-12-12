@@ -130,7 +130,9 @@ What can matter on this path, and what cannot:
   dongle is USB 2), NVMe.
 
 Measurement: polling interval jitter with MouseTester (both guides use it) and ISR/DPC time and CPU of `USBXHCI.sys`
-with a WPR profile that enables the Interrupt and DPC kernel keywords, per configuration.
+with an xperf DPC/ISR trace, per configuration: [`tools/lab/input-latency.ps1`](../../tools/lab/input-latency.ps1)
+records both into one folder with the conditions (plan, `HETEROPOLICY`, ASPM, idle disable, which controller the
+mouse is on).
 
 ## Proposed CS2 bench
 
