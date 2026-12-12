@@ -28,6 +28,7 @@ Facts found while researching (details in
   longer work on recent Windows 11 builds. Its replacement is
   `HKLM\SYSTEM\CurrentControlSet\Control\GraphicsDrivers\DisableOverlays = 1` (read when the display driver starts).
   Neither value is documented by Microsoft. Special K's launcher (SKIF) sets both and deletes both to undo.
+  The user has confirmed from their own use that these two values do turn MPO off.
 - `HKLM\SOFTWARE\Microsoft\Windows\Dwm\OverlayMinFPS = 0` is documented by Microsoft: it keeps MPO on but stops DWM
   from moving low frame rate swap chains off overlay planes.
 
@@ -44,6 +45,12 @@ Facts found while researching (details in
   (an overlay such as Discord or the NVIDIA overlay, a window that does not cover the screen, scaling, HDR or
   10-bit SDR). Red: the GDI copy modes. The service runs it because it already holds the rights to start an ETW session;
   the app never needs elevation.
+- **Path diagram.** Next to the result the app draws its own flow diagram (swap chain → window mode → Windows
+  layer → MPO → DirectFlip → present mode, see [presentation-path.md](../presentation-path.md)), inspired by Special
+  K's Sankey diagrams but not copied. The route zSets can confirm is highlighted and the rest is greyed out: the
+  present mode comes from PresentMon, the window mode from the game's main window against its monitor, MPO from the
+  plane count and the registry values; the swap chain and DirectFlip steps are implied by the present mode. A short
+  plain-language explanation sits under it, with a **Learn more** button that opens `docs/presentation-path.md`.
 - **MPO switch (the service, journaled).** Three states:
   - *Default*: neither value set.
   - *Keep overlays at low frame rates*: `OverlayMinFPS = 0`.

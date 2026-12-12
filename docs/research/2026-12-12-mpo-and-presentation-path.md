@@ -58,8 +58,9 @@ a windowed one falls back to `Composed: Flip`.
 
 ## Open
 
-- Does `DisableOverlays = 1` alone take MaxPlanes to 0 or 1 on build 26300, and does `OverlayTestMode = 5` alone do
-  anything there? Needs a system change on the lab machine (user-approved), then a reboot and a plane read.
+- Answered by the user's experience (2026-12-12): `DisableOverlays = 1` plus `OverlayTestMode = 5` turn MPO off.
+  Still to record: which of the two does it alone on build 26300 (a plane read after a reboot), so the app can say
+  which value took effect.
 - Does CS2 report `Hardware: Independent Flip` or `Hardware Composed: Independent Flip` at stock?
 
 ## Sources

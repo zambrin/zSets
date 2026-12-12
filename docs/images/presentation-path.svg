@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="670" viewBox="0 0 1400 670" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+<rect width="1400" height="670" rx="16" fill="#f7f8fa"/>
+<text x="40" y="34" font-size="20" font-weight="600" fill="#1d2433">How a frame reaches the display</text>
+<text x="40" y="56" font-size="13" fill="#5b6678">Every route a D3D game can take. Green = the game flips straight to the display; amber/red = the Desktop Window Manager composes it.</text>
+<text x="40" y="656" font-size="12" fill="#7a8496">Swap chain</text>
+<text x="260" y="656" font-size="12" fill="#7a8496">Window mode</text>
+<text x="480" y="656" font-size="12" fill="#7a8496">Windows layer</text>
+<text x="760" y="656" font-size="12" fill="#7a8496">MPO</text>
+<text x="990" y="656" font-size="12" fill="#7a8496">DirectFlip</text>
+<text x="1170" y="656" font-size="12" fill="#7a8496">Present mode (PresentMon)</text>
+<g transform="translate(0,26)">
+<path d="M220,178.0 C240.0,178.0 240.0,128.0 260,128.0" stroke="#9aa6b8" stroke-width="4" fill="none" stroke-opacity="0.55" stroke-linecap="round"/>
+<path d="M220,178.0 C240.0,178.0 240.0,318.0 260,318.0" stroke="#9aa6b8" stroke-width="4" fill="none" stroke-opacity="0.55" stroke-linecap="round"/>
+<path d="M220,178.0 C240.0,178.0 240.0,508.0 260,508.0" stroke="#9aa6b8" stroke-width="4" fill="none" stroke-opacity="0.55" stroke-linecap="round"/>
+<path d="M220,458.0 C240.0,458.0 240.0,128.0 260,128.0" stroke="#9aa6b8" stroke-width="4" fill="none" stroke-opacity="0.55" stroke-linecap="round"/>
+<path d="M220,458.0 C240.0,458.0 240.0,318.0 260,318.0" stroke="#9aa6b8" stroke-width="4" fill="none" stroke-opacity="0.55" stroke-linecap="round"/>
+<path d="M220,458.0 C240.0,458.0 240.0,508.0 260,508.0" stroke="#9aa6b8" stroke-width="4" fill="none" stroke-opacity="0.55" stroke-linecap="round"/>
+<path d="M430,128.0 C455.0,128.0 455.0,178.0 480,178.0" stroke="#9aa6b8" stroke-width="4" fill="none" stroke-opacity="0.55" stroke-linecap="round"/>
+<path d="M430,128.0 C455.0,128.0 455.0,78.0 480,78.0" stroke="#9aa6b8" stroke-width="4" fill="none" stroke-opacity="0.55" stroke-linecap="round"/>
+<path d="M430,318.0 C455.0,318.0 455.0,288.0 480,288.0" stroke="#9aa6b8" stroke-width="4" fill="none" stroke-opacity="0.55" stroke-linecap="round"/>
+<path d="M430,508.0 C455.0,508.0 455.0,288.0 480,288.0" stroke="#9aa6b8" stroke-width="4" fill="none" stroke-opacity="0.55" stroke-linecap="round"/>
+<path d="M430,318.0 C455.0,318.0 455.0,398.0 480,398.0" stroke="#9aa6b8" stroke-width="4" fill="none" stroke-opacity="0.55" stroke-linecap="round"/>
+<path d="M430,508.0 C455.0,508.0 455.0,398.0 480,398.0" stroke="#9aa6b8" stroke-width="4" fill="none" stroke-opacity="0.55" stroke-linecap="round"/>
+<path d="M430,318.0 C455.0,318.0 455.0,518.0 480,518.0" stroke="#9aa6b8" stroke-width="4" fill="none" stroke-opacity="0.55" stroke-linecap="round"/>
+<path d="M430,508.0 C455.0,508.0 455.0,518.0 480,518.0" stroke="#9aa6b8" stroke-width="4" fill="none" stroke-opacity="0.55" stroke-linecap="round"/>
+<path d="M690,178.0 C725.0,178.0 725.0,198.0 760,198.0" stroke="#9aa6b8" stroke-width="4" fill="none" stroke-opacity="0.55" stroke-linecap="round"/>
+<path d="M690,178.0 C725.0,178.0 725.0,358.0 760,358.0" stroke="#9aa6b8" stroke-width="4" fill="none" stroke-opacity="0.55" stroke-linecap="round"/>
+<path d="M690,288.0 C725.0,288.0 725.0,198.0 760,198.0" stroke="#9aa6b8" stroke-width="4" fill="none" stroke-opacity="0.55" stroke-linecap="round"/>
+<path d="M690,288.0 C725.0,288.0 725.0,358.0 760,358.0" stroke="#9aa6b8" stroke-width="4" fill="none" stroke-opacity="0.55" stroke-linecap="round"/>
+<path d="M690,398.0 C725.0,398.0 725.0,198.0 760,198.0" stroke="#9aa6b8" stroke-width="4" fill="none" stroke-opacity="0.55" stroke-linecap="round"/>
+<path d="M690,398.0 C725.0,398.0 725.0,358.0 760,358.0" stroke="#9aa6b8" stroke-width="4" fill="none" stroke-opacity="0.55" stroke-linecap="round"/>
+<path d="M930,198.0 C960.0,198.0 960.0,253.0 990,253.0" stroke="#9aa6b8" stroke-width="4" fill="none" stroke-opacity="0.55" stroke-linecap="round"/>
+<path d="M930,198.0 C960.0,198.0 960.0,448.0 990,448.0" stroke="#9aa6b8" stroke-width="4" fill="none" stroke-opacity="0.55" stroke-linecap="round"/>
+<path d="M930,358.0 C960.0,358.0 960.0,253.0 990,253.0" stroke="#9aa6b8" stroke-width="4" fill="none" stroke-opacity="0.55" stroke-linecap="round"/>
+<path d="M930,358.0 C960.0,358.0 960.0,448.0 990,448.0" stroke="#9aa6b8" stroke-width="4" fill="none" stroke-opacity="0.55" stroke-linecap="round"/>
+<path d="M1150,253.0 C1160.0,253.0 1160.0,198.0 1170,198.0" stroke="#9aa6b8" stroke-width="4" fill="none" stroke-opacity="0.55" stroke-linecap="round"/>
+<path d="M1150,253.0 C1160.0,253.0 1160.0,308.0 1170,308.0" stroke="#9aa6b8" stroke-width="4" fill="none" stroke-opacity="0.55" stroke-linecap="round"/>
+<path d="M1150,448.0 C1160.0,448.0 1160.0,428.0 1170,428.0" stroke="#9aa6b8" stroke-width="4" fill="none" stroke-opacity="0.55" stroke-linecap="round"/>
+<path d="M690,78.0 C930.0,78.0 930.0,88.0 1170,88.0" stroke="#9aa6b8" stroke-width="4" fill="none" stroke-opacity="0.55" stroke-linecap="round"/>
+<path d="M690,518.0 C930.0,518.0 930.0,538.0 1170,538.0" stroke="#9aa6b8" stroke-width="4" fill="none" stroke-opacity="0.55" stroke-linecap="round"/>
+<g opacity="1"><rect x="40" y="150" width="180" height="56" rx="10" fill="#3b4a63"/>
+<text x="52" y="174" font-size="13.5" font-weight="600" fill="#fff">Flip model swap chain</text><text x="52" y="193" font-size="12" fill="#e8ecf2">DXGI flip (D3D11/12)</text></g>
+<g opacity="1"><rect x="40" y="430" width="180" height="56" rx="10" fill="#3b4a63"/>
+<text x="52" y="454" font-size="13.5" font-weight="600" fill="#fff">BitBlt swap chain</text><text x="52" y="473" font-size="12" fill="#e8ecf2">legacy (D3D9/D3D11)</text></g>
+<g opacity="1"><rect x="260" y="100" width="170" height="56" rx="10" fill="#3b4a63"/>
+<text x="272" y="134" font-size="13.5" font-weight="600" fill="#fff">Exclusive fullscreen</text></g>
+<g opacity="1"><rect x="260" y="290" width="170" height="56" rx="10" fill="#3b4a63"/>
+<text x="272" y="324" font-size="13.5" font-weight="600" fill="#fff">Borderless fullscreen</text></g>
+<g opacity="1"><rect x="260" y="480" width="170" height="56" rx="10" fill="#3b4a63"/>
+<text x="272" y="514" font-size="13.5" font-weight="600" fill="#fff">Window</text></g>
+<g opacity="1"><rect x="480" y="150" width="210" height="56" rx="10" fill="#3b4a63"/>
+<text x="492" y="174" font-size="13.5" font-weight="600" fill="#fff">Fullscreen Optimizations</text><text x="492" y="193" font-size="12" fill="#e8ecf2">FSE turned into flip</text></g>
+<g opacity="1"><rect x="480" y="50" width="210" height="56" rx="10" fill="#3b4a63"/>
+<text x="492" y="74" font-size="13.5" font-weight="600" fill="#fff">FSO disabled</text><text x="492" y="93" font-size="12" fill="#e8ecf2">game owns the display</text></g>
+<g opacity="1"><rect x="480" y="260" width="210" height="56" rx="10" fill="#3b4a63"/>
+<text x="492" y="284" font-size="13.5" font-weight="600" fill="#fff">Flip model</text><text x="492" y="303" font-size="12" fill="#e8ecf2">already DWM friendly</text></g>
+<g opacity="1"><rect x="480" y="370" width="210" height="56" rx="10" fill="#3b4a63"/>
+<text x="492" y="394" font-size="13.5" font-weight="600" fill="#fff">Windowed optimizations</text><text x="492" y="413" font-size="12" fill="#e8ecf2">Windows 11 upgrades BitBlt</text></g>
+<g opacity="1"><rect x="480" y="490" width="210" height="56" rx="10" fill="#3b4a63"/>
+<text x="492" y="514" font-size="13.5" font-weight="600" fill="#fff">No optimizations</text><text x="492" y="533" font-size="12" fill="#e8ecf2">BitBlt kept</text></g>
+<g opacity="1"><rect x="760" y="170" width="170" height="56" rx="10" fill="#3b4a63"/>
+<text x="772" y="194" font-size="13.5" font-weight="600" fill="#fff">MPO plane free</text><text x="772" y="213" font-size="12" fill="#e8ecf2">overlay plane assigned</text></g>
+<g opacity="1"><rect x="760" y="330" width="170" height="56" rx="10" fill="#3b4a63"/>
+<text x="772" y="354" font-size="13.5" font-weight="600" fill="#fff">No MPO plane</text><text x="772" y="373" font-size="12" fill="#e8ecf2">MPO off or unsupported</text></g>
+<g opacity="1"><rect x="990" y="225" width="160" height="56" rx="10" fill="#3b4a63"/>
+<text x="1002" y="249" font-size="13.5" font-weight="600" fill="#fff">DirectFlip</text><text x="1002" y="268" font-size="12" fill="#e8ecf2">swap chain scanned out</text></g>
+<g opacity="1"><rect x="990" y="420" width="160" height="56" rx="10" fill="#3b4a63"/>
+<text x="1002" y="444" font-size="13.5" font-weight="600" fill="#fff">DirectFlip blocked</text><text x="1002" y="463" font-size="12" fill="#e8ecf2">overlay app, size, scaling</text></g>
+<g opacity="1"><rect x="1170" y="170" width="200" height="56" rx="10" fill="#2e9e5b"/>
+<text x="1182" y="194" font-size="13.5" font-weight="600" fill="#fff">Hardware Composed:</text><text x="1182" y="213" font-size="12" fill="#e8ecf2">Independent Flip</text></g>
+<g opacity="1"><rect x="1170" y="280" width="200" height="56" rx="10" fill="#2e9e5b"/>
+<text x="1182" y="304" font-size="13.5" font-weight="600" fill="#fff">Hardware:</text><text x="1182" y="323" font-size="12" fill="#e8ecf2">Independent Flip</text></g>
+<g opacity="1"><rect x="1170" y="60" width="200" height="56" rx="10" fill="#8fae3a"/>
+<text x="1182" y="84" font-size="13.5" font-weight="600" fill="#fff">Hardware:</text><text x="1182" y="103" font-size="12" fill="#e8ecf2">Legacy Flip</text></g>
+<g opacity="1"><rect x="1170" y="400" width="200" height="56" rx="10" fill="#d29b22"/>
+<text x="1182" y="424" font-size="13.5" font-weight="600" fill="#fff">Composed:</text><text x="1182" y="443" font-size="12" fill="#e8ecf2">Flip</text></g>
+<g opacity="1"><rect x="1170" y="510" width="200" height="56" rx="10" fill="#c4473a"/>
+<text x="1182" y="534" font-size="13.5" font-weight="600" fill="#fff">Composed:</text><text x="1182" y="553" font-size="12" fill="#e8ecf2">Copy with GPU/CPU GDI</text></g>
+</g></svg>
