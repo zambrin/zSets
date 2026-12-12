@@ -61,6 +61,10 @@ Facts found while researching (details in
   and is not undone when the game exits. The change takes effect after a display driver and DWM restart or a reboot;
   the app offers *Restart graphics now* (screen goes black for a few seconds, Steam, Discord or a running game may
   close) or *At next restart*, then reads the planes again and says whether MPO is really off (MaxPlanes 0 or 1).
+- **Pipe protocol.** Three additive methods on the service pipe (ADR-0017 v2): `getDisplays` (planes, caps, registry
+  values, restart pending), `checkPresentation {pid}` (present mode shares, window mode, confirmed route) and
+  `setMpoMode {mode}` with `mode` one of `default`, `lowFps`, `off`. The UI is in `docs/ui-design.md` (Experimental,
+  Display and presentation).
 - **Where it lives.** All three sit in the app's Experimental area, marked "may not help". None of this touches a
   game process, so ADR-0005 holds.
 
