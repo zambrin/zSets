@@ -46,8 +46,8 @@ Facts that shape the answer:
   of the game chain (`GameChain` descendants, same PID-reuse guard). There is no walk up: an app started from Explorer
   has no launcher, and walking up would pull in the shell.
 
-A rule only ever sets the **default CPU Set**: no EcoQoS, no priority. A rule may also name a power preset
-(`"power": "boost"`, [ADR-0020](0020-power-presets-for-games-and-apps.md)); without one it changes no power setting. It is the lightest thing zSets
+A rule only ever sets the **default CPU Set**: no EcoQoS, no priority. A rule may also name a zSets power plan
+(`"power": "boost"`, [ADR-0020](0020-zsets-power-plans-for-games-and-apps.md)); without one it changes no power setting. It is the lightest thing zSets
 can do and is undone the same way as every other CPU Set (ADR-0013: restore only if the value is still ours).
 
 ### Where rules run

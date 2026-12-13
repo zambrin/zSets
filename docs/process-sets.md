@@ -12,7 +12,7 @@ zSets has two modes:
 | For | Games | Any app (OBS, browser, Discord, a compiler...) |
 | Set up with | A profile per game ([policies.md](policies.md)) | A rule: app name + cores |
 | Applies | While the game runs | Whenever the app runs |
-| Changes | CPU Sets, EcoQoS and priority of background apps, optional power preset | Default CPU Set, optional power preset |
+| Changes | CPU Sets, EcoQoS and priority of background apps, optional zSets power plan | Default CPU Set, optional zSets power plan |
 | Process tree | Up to the launcher, the launcher's helpers, and down ([ADR-0014](adr/0014-game-process-chain.md)) | Down only (the app and its children) |
 | Undo | When the game exits | When the rule is removed or disabled, the service pauses or stops |
 
@@ -40,7 +40,7 @@ Rules live in `%ProgramData%\zSets\service.json`, next to the enabled game profi
 | `path` | Optional full path of the exe, to match one install only |
 | `cores` | `efficiency`: every E-core. `performance`: every P-core thread. Or a layout object in profile terms (`smt`, `efficiencyClusters`) |
 | `children` | Also steer every process the app starts (default `true`) |
-| `power` | Optional power preset to run while the app runs (`"boost"`), see [power.md](power.md#presets). `null`: no power change |
+| `power` | Optional zSets power plan to run while the app runs (`"boost"`), see [power.md](power.md#zsets-power-plans). `null`: no power change |
 | `enabled` | `false` keeps the rule but does not apply it |
 
 A rule is refused when its app is on the built-in never-touch list or is a game of an enabled profile. A rule that
@@ -54,10 +54,10 @@ flowchart TD
     S --> M[Match Process Sets rules<br/>app + children, user sessions only]
     M --> G[Build game chain and plan the game session<br/>every matched process = leave alone]
     M --> P[Apply each rule's CPU Set]
-    M --> W[Power presets wanted now<br/>rules + running game]
+    M --> W[Power plans wanted now<br/>rules + running game]
     G --> J1[(journal.json)]
     P --> J2[(process-sets.journal.json)]
-    W --> PS[One session plan: merged presets]
+    W --> PS[One session copy: merged plans]
 ```
 
 - The service evaluates on every ETW event batch, the same 250 ms window as Game Sessions ([service.md](service.md)).
@@ -111,7 +111,7 @@ Additive to protocol v2 (ADR-0017). `getStatus` gains a `processSets` object.
 
 ## Safety
 
-- Only the default CPU Set changes, plus the power preset when the rule names one. No EcoQoS or priority, no handles beyond
+- Only the default CPU Set changes, plus the power plan when the rule names one. No EcoQoS or priority, no handles beyond
   `PROCESS_SET_LIMITED_INFORMATION` ([ADR-0005](adr/0005-non-invasive-by-design.md)).
 - Only processes in a signed-in user's session; services in session 0 are never steered.
 - The never-touch list always wins.
