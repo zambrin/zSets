@@ -23,6 +23,9 @@ public static class ServicePaths
     /// <summary>The service's undo journal (separate from the CLI's, which lives in the user's profile).</summary>
     public static string Journal => Path.Combine(Home, "journal.json");
 
+    /// <summary>Undo journal of the Process Sets rules (ADR-0019), kept apart from the game session's.</summary>
+    public static string ProcessSetsJournal => Path.Combine(Home, "process-sets.journal.json");
+
     /// <summary>Log files, one per day.</summary>
     public static string Logs => Path.Combine(Home, "logs");
 

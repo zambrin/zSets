@@ -1,5 +1,6 @@
 using System.IO.Pipes;
 using System.Text;
+using ZSets.Core.ProcessSets;
 using ZSets.Core.Watching;
 using ZSets.Service;
 
@@ -24,6 +25,14 @@ public sealed class PipeServerTests
         public ServiceStatus PauseApplying() => GetStatus() with { State = WatchState.Paused };
 
         public ServiceStatus ResumeApplying() => GetStatus();
+
+        public ServiceStatus SetProcessSet(ProcessSetRule rule) => GetStatus();
+
+        public ServiceStatus RemoveProcessSet(string app) => GetStatus();
+
+        public ServiceStatus EnableProcessSet(string app, bool enabled) => GetStatus();
+
+        public ServiceStatus PlanProcessSet(ProcessSetRule rule) => GetStatus();
     }
 
     [Fact]

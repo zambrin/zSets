@@ -26,6 +26,8 @@ public enum PlanSide
     Game,
     /// <summary>A background process.</summary>
     Background,
+    /// <summary>A process owned by a Process Sets rule (ADR-0019).</summary>
+    ProcessSet,
 }
 
 /// <summary>Why the engine leaves a process alone.</summary>
@@ -45,6 +47,10 @@ public enum SkipReason
     OtherSession,
     /// <summary>The profile only steers listed processes and this one is not listed.</summary>
     NotListed,
+    /// <summary>A Process Sets rule owns the process; the rule wins over the game session (ADR-0019).</summary>
+    ProcessSetRule,
+    /// <summary>The process is a game of an enabled profile, which a Process Sets rule never takes.</summary>
+    GameOfProfile,
 }
 
 /// <summary>A process the engine leaves alone, and why.</summary>
