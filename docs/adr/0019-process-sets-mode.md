@@ -1,6 +1,6 @@
 # 0019. Add Process Sets: CPU Sets for any app and its children, without a profile
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-13
 
 ## Context

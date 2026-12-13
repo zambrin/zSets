@@ -24,7 +24,7 @@ Each value is written for both AC (plugged in) and DC (battery).
 
 ## zSets power plans
 
-Proposed in [ADR-0020](adr/0020-zsets-power-plans-for-games-and-apps.md), not built yet. The settings move out of game
+Accepted in [ADR-0020](adr/0020-zsets-power-plans-for-games-and-apps.md), not built yet. The settings move out of game
 profiles into **zSets power plans** (shipped: `boost`), managed on their own page and with their own commands:
 
 - **Attached** to a game profile (`"power": {"mode": "Session", "plan": "boost"}`) or a [Process Sets](process-sets.md)

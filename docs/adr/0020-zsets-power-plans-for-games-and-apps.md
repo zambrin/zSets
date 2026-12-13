@@ -1,6 +1,6 @@
 # 0020. Manage zSets power plans on their own and attach them to games and apps
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-13
 
 ## Context

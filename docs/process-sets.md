@@ -1,6 +1,6 @@
 # Process Sets
 
-**Status:** design ([ADR-0019](adr/0019-process-sets-mode.md), Proposed). No code yet.
+**Status:** accepted ([ADR-0019](adr/0019-process-sets-mode.md)); being implemented.
 
 Process Sets keep an app and the processes it starts on the cores you choose, all the time, with no profile and no
 power plan. Example: OBS on the efficiency cores, so encoding never competes with the game for performance cores.
