@@ -91,6 +91,35 @@ public sealed class ServiceRpcTests
             return GetStatus() with { PowerPlans = [.. Plans.Select(p => new PowerPlanStatus(p, false, []))] };
         }
 
+        public List<InstalledPowerPlanStatus> Installed { get; } = [];
+
+        public byte[]? LastImport { get; private set; }
+
+        public ServiceStatus InstallPowerPlan(string name, bool force)
+        {
+            if (name == "changed" && !force)
+            {
+                throw new PolicyException("'zSets · changed' was changed outside zSets; install again with --force to overwrite it.");
+            }
+
+            Installed.Add(new InstalledPowerPlanStatus(name, PowerPlanInstaller.WindowsName(name), Guid.NewGuid(), InstalledPlanState.Ok, false, false, DateTime.UnixEpoch));
+            return GetStatus() with { InstalledPowerPlans = [.. Installed] };
+        }
+
+        public ServiceStatus UninstallPowerPlan(string name)
+        {
+            Installed.RemoveAll(i => i.Name == name);
+            return GetStatus() with { InstalledPowerPlans = [.. Installed] };
+        }
+
+        public ServiceStatus ImportPowerPlan(byte[] data, string? name, bool installWhole)
+        {
+            LastImport = data;
+            var suggested = new PowerPlan { Name = name ?? "guide", Settings = new Dictionary<string, uint> { ["HETEROPOLICY"] = 4 } };
+            var report = new PowFileReport("Guide plan", [new PowFileSetting("HETEROPOLICY", "Heterogeneous policy in effect", 4, 4, 0, false)], 7, suggested);
+            return GetStatus() with { Import = report };
+        }
+
         public ServiceStatus PlanProcessSet(ProcessSetRule rule) =>
             WithRules() with { Preview = new ProcessSetRuleStatus(rule, true, null, 12, [], [new ServiceProcess(8000, "obs64.exe", 1)], []) };
     }
@@ -169,7 +198,7 @@ public sealed class ServiceRpcTests
         Assert.Equal(["cs2-game"], back.Profiles);
         Assert.True(back.Paused);
         Assert.Throws<PolicyException>(() => ServiceConfigJson.Deserialize("""{"schemaVersion":1,"profile":["x"]}"""));
-        Assert.Throws<PolicyException>(() => ServiceConfigJson.Deserialize("""{"schemaVersion":3}"""));
+        Assert.Throws<PolicyException>(() => ServiceConfigJson.Deserialize("""{"schemaVersion":4}"""));
     }
 
     [Fact]
@@ -232,6 +261,45 @@ public sealed class ServiceRpcTests
         Assert.Contains($"{ServiceRpc.InvalidParams}", ServiceRpc.Handle(ServiceRpc.PowerPlanRequest(4, "savePowerPlan"), _api), StringComparison.Ordinal);
         Assert.Contains("\"power\":\"boost\"", ServiceRpc.ProcessSetRequest(5, "setProcessSet", new ProcessSetRule { App = "handbrake", Power = "boost" }), StringComparison.Ordinal);
         Assert.DoesNotContain("\"power\"", ServiceRpc.ProcessSetRequest(6, "setProcessSet", new ProcessSetRule { App = "obs64" }), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Install_uninstall_and_import_round_trip()
+    {
+        var installed = Send(ServiceRpc.PowerPlanRequest(1, "installPowerPlan", name: "boost"));
+        var one = Assert.Single(installed.InstalledPowerPlans!);
+        Assert.Equal("zSets · boost", one.WindowsName);
+        Assert.Equal(InstalledPlanState.Ok, one.State);
+
+        var refused = Assert.Throws<ServiceRpcException>(() => Send(ServiceRpc.PowerPlanRequest(2, "installPowerPlan", name: "changed")));
+        Assert.Contains("--force", refused.Message, StringComparison.Ordinal);
+        Assert.Equal(2, Send(ServiceRpc.PowerPlanRequest(3, "installPowerPlan", name: "changed", force: true)).InstalledPowerPlans!.Count);
+        Assert.Single(Send(ServiceRpc.PowerPlanRequest(4, "uninstallPowerPlan", name: "boost")).InstalledPowerPlans!);
+
+        byte[] data = [0x72, 0x65, 0x67, 0x66, 0, 1, 2, 255];
+        var import = Send(ServiceRpc.ImportRequest(5, data, "mine")).Import!;
+        Assert.Equal(data, _api.LastImport);
+        Assert.Equal(7, import.OtherChanged);
+        Assert.Equal("mine", import.Suggested!.Name);
+        Assert.True(Assert.Single(import.Known).Differs);
+        Assert.Contains($"{ServiceRpc.InvalidParams}", ServiceRpc.Handle(ServiceRpc.ImportRequest(6, []), _api), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Config_schema_3_keeps_installed_plans()
+    {
+        var scheme = Guid.NewGuid();
+        var config = new ServiceConfig
+        {
+            InstalledPowerPlans = [new InstalledPowerPlan { Name = "boost", Scheme = scheme, Written = new Dictionary<string, uint> { ["a/b"] = 4 } }],
+        };
+
+        var back = ServiceConfigJson.Deserialize(ServiceConfigJson.Serialize(config));
+
+        Assert.Equal(3, back.SchemaVersion);
+        Assert.Equal(scheme, Assert.Single(back.InstalledPowerPlans).Scheme);
+        Assert.Equal(4u, back.InstalledPowerPlans[0].Written["a/b"]);
+        Assert.Empty(ServiceConfigJson.Deserialize("""{"schemaVersion":2}""").InstalledPowerPlans);
     }
 
     [Fact]

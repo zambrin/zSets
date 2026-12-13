@@ -86,4 +86,88 @@ public sealed class PowerControlTests
             _power.SetActiveScheme(before);
         }
     }
+
+    [Fact]
+    public void Balanced_lists_its_settings()
+    {
+        var listed = _power.ListSettings(PowerSettings.BalancedScheme);
+
+        Assert.True(listed.IsOk, $"{listed.Status} {listed.ErrorCode}");
+        Assert.Contains(PowerSettings.Known.Single(k => k.Alias == "PERFEPP").Id, listed.Value!);
+        Assert.True(listed.Value!.Count > 20, $"only {listed.Value.Count} settings");
+    }
+
+    [Fact]
+    public void A_pow_export_of_Balanced_reads_back_and_leaves_nothing_behind()
+    {
+        var file = Path.Combine(Path.GetTempPath(), $"zsets-ci-{Guid.NewGuid():N}.pow");
+        var export = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("powercfg", $"/export \"{file}\" {PowerSettings.BalancedScheme}")
+        {
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+        })!;
+        export.WaitForExit();
+        Assert.SkipUnless(File.Exists(file), "powercfg /export did not write a file on this runner.");
+        try
+        {
+            PowFileReport report;
+            try
+            {
+                report = PowFileReader.Read(_power, file, "ci-import");
+            }
+            catch (PolicyException ex) when (ex.Message.Contains("error 5)", StringComparison.Ordinal))
+            {
+                Assert.Skip("Importing power plans needs rights this runner does not have: " + ex.Message);
+                return;
+            }
+
+            Assert.Equal(0, report.OtherChanged);
+            Assert.Null(report.Suggested);
+            Assert.Contains(report.Known, k => k.Key == "PERFEPP");
+            Assert.All(report.Known, k => Assert.False(k.Differs, k.Key));
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
+    [Fact]
+    public void A_plan_is_installed_checked_and_uninstalled()
+    {
+        var installer = new PowerPlanInstaller(_power);
+        var before = _power.GetActiveScheme().Value;
+        var plan = new PowerPlan { Name = "ci-install", Settings = new Dictionary<string, uint> { ["PERFEPP"] = 17 } };
+        InstallOutcome? outcome = null;
+        try
+        {
+            try
+            {
+                outcome = installer.Install(plan, existing: null);
+            }
+            catch (PolicyException ex) when (ex.Message.Contains("AccessDenied", StringComparison.Ordinal))
+            {
+                Assert.Skip("Creating power plans needs rights this runner does not have: " + ex.Message);
+            }
+
+            var scheme = outcome!.Plan.Scheme;
+            Assert.Equal("zSets · ci-install", _power.GetSchemeName(scheme).Value);
+            Assert.Equal(before, _power.GetActiveScheme().Value);
+            Assert.Equal(InstalledPlanState.Ok, installer.Check(outcome.Plan));
+
+            _power.WriteValue(scheme, PowerSettings.Known.Single(k => k.Alias == "PERFEPP").Id, PowerSource.DC, 33);
+            Assert.Equal(InstalledPlanState.ChangedOutside, installer.Check(outcome.Plan));
+
+            installer.Uninstall(outcome.Plan);
+            Assert.Equal(InstalledPlanState.Gone, installer.Check(outcome.Plan));
+        }
+        finally
+        {
+            _power.SetActiveScheme(before);
+            if (outcome is not null)
+            {
+                _power.DeleteScheme(outcome.Plan.Scheme);
+            }
+        }
+    }
 }

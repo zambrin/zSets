@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using ZSets.Core.Policies;
+using ZSets.Core.Power;
 using ZSets.Core.ProcessSets;
 
 namespace ZSets.Core.Watching;
@@ -12,7 +13,7 @@ namespace ZSets.Core.Watching;
 public sealed record ServiceConfig
 {
     /// <summary>The schema version this build writes and understands.</summary>
-    public const int CurrentSchemaVersion = 2;
+    public const int CurrentSchemaVersion = 3;
 
     /// <summary>Format version of the document.</summary>
     public int SchemaVersion { get; set; } = CurrentSchemaVersion;
@@ -28,6 +29,9 @@ public sealed record ServiceConfig
 
     /// <summary>Process Sets rules in priority order (ADR-0019; added in schema 2).</summary>
     public IReadOnlyList<ProcessSetRule> ProcessSets { get; set; } = [];
+
+    /// <summary>zSets power plans installed into Windows (ADR-0020; added in schema 3).</summary>
+    public IReadOnlyList<InstalledPowerPlan> InstalledPowerPlans { get; set; } = [];
 }
 
 /// <summary>Reads and writes <see cref="ServiceConfig"/>.</summary>
@@ -66,7 +70,7 @@ public static class ServiceConfigJson
             ProcessSetRule.Validate(rule);
         }
 
-        // Schema 1 files are read as they are and written back as schema 2.
+        // Older files are read as they are and written back with the current schema.
         return config with { SchemaVersion = ServiceConfig.CurrentSchemaVersion };
     }
 }

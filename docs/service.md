@@ -11,7 +11,7 @@ terminal; `status`, `use`, `pause` and `resume` work from a normal one (they tal
 | Command | What it does |
 | --- | --- |
 | `install [<profile>...]` | Copies this `zsets.exe` to `C:\Program Files\zSets`, registers and starts the service, and enables the given profiles. Run it again from a newer build to update |
-| `uninstall` | Stops the service (restoring everything) and removes it. Settings and logs stay in `%ProgramData%\zSets` |
+| `uninstall [--remove-plans \| --keep-plans]` | Stops the service (restoring everything) and removes it. Asks whether to remove the zSets power plans installed in Windows ([power.md](power.md#installed-in-windows)). Settings and logs stay in `%ProgramData%\zSets` |
 | `start` / `stop` | Starts or stops the service. Stopping restores everything it applied |
 | `status` | Service state, detection (`etw` or `polling`), enabled profiles, and the applied profile with its game processes |
 | `use <profile>...` | Enables these profiles in priority order (the first one whose game runs wins). `use --none` disables all |
@@ -76,7 +76,7 @@ stateDiagram-v2
 | Path | What |
 | --- | --- |
 | `C:\Program Files\zSets\zsets.exe` | The installed copy the service runs |
-| `%ProgramData%\zSets\service.json` | Enabled profiles, the pause flag and Process Sets rules (schema 2; schema 1 still loads) |
+| `%ProgramData%\zSets\service.json` | Enabled profiles, the pause flag, Process Sets rules and power plans installed in Windows (schema 3; schemas 1 and 2 still load) |
 | `%ProgramData%\zSets\journal.json` | Undo journal of the running session (gone when nothing is applied) |
 | `%ProgramData%\zSets\process-sets.journal.json` | Undo journal of Process Sets rules ([process-sets.md](process-sets.md)) |
 | `%ProgramData%\zSets\power.journal.json` | Undo journal of the shared session power plan ([power.md](power.md#in-the-service)) |
@@ -103,9 +103,14 @@ The Windows event log (Application, source `zSets`) gets one line per session st
 | `resume` | none | |
 | `setProcessSet`, `removeProcessSet`, `enableProcessSet`, `planProcessSet` | see [process-sets.md](process-sets.md#pipe-methods) | `-32000` refused rule, `-32602` missing parameters |
 | `savePowerPlan` | `{"plan": {...}}` (a zSets power plan) | `-32000` invalid plan or shipped name |
-| `deletePowerPlan` | `{"name": "mine"}` | `-32000` shipped, missing, or named by a profile or rule |
+| `deletePowerPlan` | `{"name": "mine"}` | `-32000` shipped, missing, installed in Windows, or named by a profile or rule |
+| `installPowerPlan` | `{"name": "boost", "force": false}` | `-32000` unknown plan, Windows refused, or changed outside zSets without `force` |
+| `uninstallPowerPlan` | `{"name": "boost"}` | `-32000` not installed, or Windows refused |
+| `importPowerPlan` | `{"data": "<base64 of the .pow>", "name": "guide", "installWhole": false}` | `-32000` file over 512 KB, bad name, or Windows refused the file |
 
-The status also carries `power` (the copy's name, owners, merged settings, conflicts, problem) and `powerPlans`
-(every plan, shipped or not, and who uses it).
+The status also carries `power` (the copy's name, owners, merged settings, conflicts, problem), `powerPlans`
+(every plan, shipped or not, and who uses it), `installedPowerPlans` (name, Windows name, GUID, state, imported,
+active) and, after `importPowerPlan` only, `import` (the file's plan name, known settings with Balanced's values, how
+many other settings differ, and the suggested plan). A request line may be up to 1 MiB.
 
 Only SYSTEM, Administrators and users signed in at the PC (INTERACTIVE) may connect; network clients are denied.
