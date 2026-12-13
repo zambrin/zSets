@@ -7,6 +7,7 @@
 | [power.md](power.md) | The session power plan: modes, settings, `zsets power`, crash and reboot safety |
 | [applying.md](applying.md) | `zsets apply / restore / status / diag`, the undo journal and how restore decides |
 | [service.md](service.md) | `zsets service ...`: the background service, ETW detection, files and pipe protocol |
+| [ui-design.md](ui-design.md) | Design of the WinUI 3 app: screens, architecture, pipe protocol v2, MVP vs later |
 | [process-sets.md](process-sets.md) | Process Sets: rules that keep any app and its children on chosen cores, `zsets sets ...` |
 | [display.md](display.md) | `zsets display / present / mpo`: overlay planes, present mode of a running game, the MPO switch |
 | [presentation-path.md](presentation-path.md) | How a frame reaches the display: present modes, MPO, DirectFlip (target of the app's Learn more button) |
