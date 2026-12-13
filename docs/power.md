@@ -22,6 +22,28 @@ when the game exits. The decisions are in [ADR-0006](adr/0006-session-scoped-pow
 
 Each value is written for both AC (plugged in) and DC (battery).
 
+## zSets power plans
+
+Accepted in [ADR-0020](adr/0020-zsets-power-plans-for-games-and-apps.md), not built yet. The settings move out of game
+profiles into **zSets power plans** (shipped: `boost`), managed on their own page and with their own commands:
+
+- **Attached** to a game profile (`"power": {"mode": "Session", "plan": "boost"}`) or a [Process Sets](process-sets.md)
+  rule (`"power": "boost"`): active only while that game or app runs. One zSets copy of the user's plan serves everyone;
+  on a conflict the Process Sets rule's value wins.
+- **Installed in Windows** on request: a real plan "zSets · <name>" the user activates like any other, removed on
+  request or when zSets is uninstalled.
+- **Imported** from a `.pow` file: Windows imports it under a temporary GUID, zSets reads the settings it knows and
+  deletes it again; the user saves the known settings as a zSets plan or installs the whole file.
+- **Experimental settings** (today `IDLEDISABLE`) live in a plan's `experimental` block, off unless turned on in that plan.
+
+| Command (planned) | What it does |
+| --- | --- |
+| `zsets power plans` | zSets plans: shipped and saved, where each is attached, installed or not |
+| `zsets power show <plan>` | Settings of a plan with their meaning |
+| `zsets power import <file.pow> [--name <plan>] [--install-whole]` | Reads a `.pow` and prints the settings zSets knows; `--name` saves them as a zSets plan, `--install-whole` installs the file as it is |
+| `zsets power install <plan>` / `uninstall <plan>` | Puts the plan in Windows as "zSets · <plan>" / takes it out |
+| `zsets power delete <plan>` | Deletes a saved plan (refused while attached or installed) |
+
 ## Settings
 
 On a hybrid CPU, a setting without a suffix is for efficiency class 0 (E-cores) and the one ending in `1` for class 1
