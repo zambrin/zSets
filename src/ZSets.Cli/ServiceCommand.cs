@@ -5,6 +5,7 @@ using System.ServiceProcess;
 using System.Text;
 using ZSets.Core.Applying;
 using ZSets.Core.Policies;
+using ZSets.Core.Power;
 using ZSets.Core.Watching;
 using ZSets.Service;
 using ZSets.Win32;
@@ -30,7 +31,7 @@ internal static class ServiceCommand
             {
                 ["run"] => ServiceHost.Run(),
                 ["install", .. var profiles] => Install(profiles),
-                ["uninstall"] => Uninstall(),
+                ["uninstall", .. var options] => Uninstall(options),
                 ["start"] => Start(),
                 ["stop"] => Stop(),
                 ["status"] => Status(),
@@ -67,14 +68,33 @@ internal static class ServiceCommand
     /// <returns>An exit code, or null.</returns>
     public static int? GuardApply(string[] options)
     {
-        if (options.Contains("--dry-run") || TryCall("getStatus") is not { State: WatchState.Active } status)
+        if (options.Contains("--dry-run") || TryCall("getStatus") is not { } status)
         {
             return null;
         }
 
-        Console.Error.WriteLine(
-            $"error: the zSets service is applying profile {status.ActiveProfile}. Pause it first with zsets service pause (zsets service resume afterwards).");
-        return 1;
+        if (status.State == WatchState.Active)
+        {
+            Console.Error.WriteLine(
+                $"error: the zSets service is applying profile {status.ActiveProfile}. Pause it first with zsets service pause (zsets service resume afterwards).");
+            return 1;
+        }
+
+        if (status.ProcessSets is { JournalEntries: > 0 } sets)
+        {
+            Console.Error.WriteLine(
+                $"error: the zSets service has Process Sets rules applied ({sets.JournalEntries} change(s)). Pause it first with zsets service pause (zsets service resume afterwards).");
+            return 1;
+        }
+
+        if (status.Power is { SessionPlan: { } plan })
+        {
+            Console.Error.WriteLine(
+                $"error: the zSets service runs the power plan {plan}. Pause it first with zsets service pause (zsets service resume afterwards).");
+            return 1;
+        }
+
+        return null;
     }
 
     private static int Install(string[] profiles)
@@ -130,8 +150,20 @@ internal static class ServiceCommand
         return Status();
     }
 
-    private static int Uninstall()
+    private static int Uninstall(string[] options)
     {
+        bool? removePlans = options switch
+        {
+            [] => null,
+            ["--remove-plans"] => true,
+            ["--keep-plans"] => false,
+            _ => default(bool?),
+        };
+        if (options.Length > 0 && removePlans is null)
+        {
+            return Program.Fail($"Unknown option for service uninstall: {string.Join(' ', options)} (use --remove-plans or --keep-plans)");
+        }
+
         if (!RequireElevation("uninstall"))
         {
             return 1;
@@ -144,6 +176,7 @@ internal static class ServiceCommand
         }
 
         StopIfRunning();
+        RemoveInstalledPlans(removePlans);
         ServiceInstaller.Uninstall(ServicePaths.ServiceName);
         var target = Path.Combine(ServicePaths.InstallFolder, "zsets.exe");
         try
@@ -162,6 +195,59 @@ internal static class ServiceCommand
 
         Console.WriteLine("Removed the zSets service. Its settings and logs stay in " + ServicePaths.Home + ".");
         return 0;
+    }
+
+    /// <summary>
+    /// Offers to take away the zSets plans installed into Windows (ADR-0020): asks when run interactively, follows
+    /// <c>--remove-plans</c> / <c>--keep-plans</c> otherwise, and keeps them when neither is possible.
+    /// </summary>
+    private static void RemoveInstalledPlans(bool? remove)
+    {
+        ServiceConfig config;
+        try
+        {
+            config = File.Exists(ServicePaths.Config) ? ServiceConfigJson.Deserialize(File.ReadAllText(ServicePaths.Config)) : new ServiceConfig();
+        }
+        catch (PolicyException ex)
+        {
+            Console.WriteLine($"Cannot read {ServicePaths.Config} ({ex.Message}); installed power plans, if any, stay in Windows.");
+            return;
+        }
+
+        if (config.InstalledPowerPlans.Count == 0)
+        {
+            return;
+        }
+
+        var names = string.Join(", ", config.InstalledPowerPlans.Select(i => $"'{PowerPlanInstaller.WindowsName(i.Name, i.Imported)}'"));
+        if (remove is null && !Console.IsInputRedirected)
+        {
+            Console.Write($"Remove the zSets power plans installed in Windows ({names})? [y/N] ");
+            remove = Console.ReadLine()?.Trim() is "y" or "Y" or "yes";
+        }
+
+        if (remove != true)
+        {
+            Console.WriteLine($"Kept in Windows: {names}. Delete them later in Control Panel or with powercfg /delete <guid>.");
+            return;
+        }
+
+        var installer = new PowerPlanInstaller(new Win32PowerControl());
+        var left = new List<InstalledPowerPlan>();
+        foreach (var plan in config.InstalledPowerPlans)
+        {
+            try
+            {
+                Console.WriteLine(installer.Uninstall(plan));
+            }
+            catch (PolicyException ex)
+            {
+                Console.WriteLine($"Could not remove '{PowerPlanInstaller.WindowsName(plan.Name, plan.Imported)}': {ex.Message}");
+                left.Add(plan);
+            }
+        }
+
+        File.WriteAllText(ServicePaths.Config, ServiceConfigJson.Serialize(config with { InstalledPowerPlans = left }) + Environment.NewLine);
     }
 
     private static int Start()
@@ -222,17 +308,29 @@ internal static class ServiceCommand
             return Program.Fail("The zSets service is running and owns its journal. Use zsets service pause or zsets service stop.");
         }
 
-        var journal = JournalSession.Open(new FileJournalStore(ServicePaths.Journal));
-        if (journal is null)
+        var left = 0;
+        var found = false;
+        foreach (var path in new[] { ServicePaths.Journal, ServicePaths.ProcessSetsJournal, ServicePaths.PowerJournal })
         {
-            Console.WriteLine("Nothing to restore: the service journal is empty.");
-            return 0;
+            var journal = JournalSession.Open(new FileJournalStore(path));
+            if (journal is null)
+            {
+                continue;
+            }
+
+            found = true;
+            Console.WriteLine($"Restoring {journal.Entries.Count} change(s) recorded by the service ({journal.Profile})...");
+            var outcomes = Restorer.Restore(new Win32ProcessControl(), journal, new Win32PowerControl());
+            Console.Write(ApplyReport.FormatRestore(outcomes));
+            left += journal.Entries.Count;
         }
 
-        Console.WriteLine($"Restoring {journal.Entries.Count} change(s) recorded by the service (profile {journal.Profile})...");
-        var outcomes = Restorer.Restore(new Win32ProcessControl(), journal, new Win32PowerControl());
-        Console.Write(ApplyReport.FormatRestore(outcomes));
-        return journal.Entries.Count == 0 ? 0 : 3;
+        if (!found)
+        {
+            Console.WriteLine("Nothing to restore: the service journals are empty.");
+        }
+
+        return left == 0 ? 0 : 3;
     }
 
     private static int Print(ServiceStatus status)
@@ -249,13 +347,39 @@ internal static class ServiceCommand
             Console.WriteLine($"Journal     {status.JournalEntries} change(s)");
         }
 
+        if (status.ProcessSets is { Rules.Count: > 0 } sets)
+        {
+            var owned = sets.Rules.Sum(r => r.Processes.Count);
+            Console.WriteLine($"Sets        {sets.Rules.Count} rule(s), {owned} process(es) on chosen cores, {sets.JournalEntries} change(s) (zsets sets)");
+        }
+
+        if (status.Power is { } power && (power.SessionPlan is not null || power.Problem is not null))
+        {
+            Console.WriteLine(power.SessionPlan is { } plan
+                ? $"Power       {plan}: {string.Join(", ", power.Settings.Select(s => $"{s.Setting}={s.Value}"))}"
+                : $"Power       not changed: {power.Problem}");
+            foreach (var conflict in power.Conflicts)
+            {
+                Console.WriteLine($"            conflict: {conflict}");
+            }
+        }
+
         return 0;
     }
 
     private static ServiceStatus Call(string method, IReadOnlyList<string>? profiles = null) =>
         TryCall(method, profiles, throwIfDown: true)!;
 
-    private static ServiceStatus? TryCall(string method, IReadOnlyList<string>? profiles = null, bool throwIfDown = false)
+    private static ServiceStatus? TryCall(string method, IReadOnlyList<string>? profiles = null, bool throwIfDown = false) =>
+        TrySend(ServiceRpc.Request(1, method, profiles), throwIfDown);
+
+    /// <summary>Sends one request line to the service and reads the status it answers with.</summary>
+    /// <param name="request">The request line, from <see cref="ServiceRpc"/>.</param>
+    /// <returns>The status.</returns>
+    /// <exception cref="ServiceRpcException">The service is down, refused the call or answered badly.</exception>
+    internal static ServiceStatus Send(string request) => TrySend(request, throwIfDown: true)!;
+
+    private static ServiceStatus? TrySend(string request, bool throwIfDown)
     {
         using var pipe = new NamedPipeClientStream(".", ServiceRpc.PipeName, PipeDirection.InOut);
         try
@@ -277,7 +401,7 @@ internal static class ServiceCommand
 
         using var writer = new StreamWriter(pipe, new UTF8Encoding(false), 4096, leaveOpen: true) { AutoFlush = true, NewLine = "\n" };
         using var reader = new StreamReader(pipe, new UTF8Encoding(false), false, 4096, leaveOpen: true);
-        writer.WriteLine(ServiceRpc.Request(1, method, profiles));
+        writer.WriteLine(request);
         return ServiceRpc.ReadResponse(reader.ReadLine());
     }
 

@@ -63,6 +63,7 @@ public sealed class AutoApplyController
     private JournalSession? _journal;
     private Applier? _applier;
     private PowerSession? _powerSession;
+    private readonly bool _sessionPower;
     private Profile? _active;
     private IReadOnlyList<ProcessInfo> _gameProcesses = [];
     private DateTimeOffset? _activeSince;
@@ -82,6 +83,10 @@ public sealed class AutoApplyController
     /// Power plan calls, for profiles with a session power plan (ADR-0015). Null leaves the power plan alone, and a
     /// power entry in a journal then stays for a later restore.
     /// </param>
+    /// <param name="sessionPower">
+    /// False when a <see cref="PowerCoordinator"/> runs the power plan (the service, ADR-0020): the controller then only
+    /// uses <paramref name="power"/> to undo power entries an older build left in its journal.
+    /// </param>
     public AutoApplyController(
         CpuTopology topology,
         IProcessControl control,
@@ -89,7 +94,8 @@ public sealed class AutoApplyController
         TimeProvider time,
         int ownerProcessId,
         Func<int, bool>? heldByOthers = null,
-        IPowerControl? power = null)
+        IPowerControl? power = null,
+        bool sessionPower = true)
     {
         ArgumentNullException.ThrowIfNull(topology);
         ArgumentNullException.ThrowIfNull(control);
@@ -102,6 +108,7 @@ public sealed class AutoApplyController
         _ownerProcessId = ownerProcessId;
         _heldByOthers = heldByOthers ?? (_ => false);
         _power = power;
+        _sessionPower = sessionPower;
     }
 
     /// <summary>The current state.</summary>
@@ -109,6 +116,12 @@ public sealed class AutoApplyController
 
     /// <summary>The enabled profiles, in priority order.</summary>
     public IReadOnlyList<Profile> Profiles => _profiles;
+
+    /// <summary>Executables of every enabled profile: Process Sets rules never take these processes.</summary>
+    public IReadOnlyList<string> GameExecutables => [.. _profiles.SelectMany(p => p.Executables)];
+
+    /// <summary>The applied profile, or null.</summary>
+    public Profile? Active => _active;
 
     /// <summary>Name of the applied profile, or null.</summary>
     public string? ActiveProfile => _active?.Name;
@@ -195,8 +208,9 @@ public sealed class AutoApplyController
     /// service calls it on every batch of process start/stop events.
     /// </summary>
     /// <param name="processes">Every running process.</param>
+    /// <param name="leaveAlone">Processes owned by Process Sets rules, which the session never touches (ADR-0019).</param>
     /// <returns>What it did.</returns>
-    public WatchUpdate Evaluate(IReadOnlyList<ProcessInfo> processes)
+    public WatchUpdate Evaluate(IReadOnlyList<ProcessInfo> processes, IReadOnlySet<int>? leaveAlone = null)
     {
         ArgumentNullException.ThrowIfNull(processes);
         if (_paused)
@@ -208,7 +222,7 @@ public sealed class AutoApplyController
         WatchUpdate? ended = null;
         if (_active is not null)
         {
-            var plan = PolicyEngine.Plan(_topology, _active, processes, SessionOf(_active, processes) ?? 0);
+            var plan = PolicyEngine.Plan(_topology, _active, processes, SessionOf(_active, processes) ?? 0, leaveAlone);
             if (plan.GameProcesses.Count > 0)
             {
                 _gameProcesses = plan.GameProcesses;
@@ -221,7 +235,7 @@ public sealed class AutoApplyController
             ended = EndSession($"{_active.Name}: game exited");
         }
 
-        var started = TryStart(processes, notes);
+        var started = TryStart(processes, notes, leaveAlone);
         if (ended is null)
         {
             return started ?? (notes.Count == 0 ? WatchUpdate.None : WatchUpdate.None with { Notes = notes });
@@ -232,7 +246,7 @@ public sealed class AutoApplyController
             : started with { Ended = ended.Ended, Restored = ended.Restored, Notes = [.. ended.Notes, .. started.Notes] };
     }
 
-    private WatchUpdate? TryStart(IReadOnlyList<ProcessInfo> processes, List<string> notes)
+    private WatchUpdate? TryStart(IReadOnlyList<ProcessInfo> processes, List<string> notes, IReadOnlySet<int>? leaveAlone)
     {
         foreach (var profile in _profiles)
         {
@@ -253,13 +267,14 @@ public sealed class AutoApplyController
             }
 
             _deferredNoted.Remove(profile.Name);
-            return StartSession(profile, processes, session, notes);
+            return StartSession(profile, processes, session, notes, leaveAlone);
         }
 
         return null;
     }
 
-    private WatchUpdate StartSession(Profile profile, IReadOnlyList<ProcessInfo> processes, int session, List<string> notes)
+    private WatchUpdate StartSession(
+        Profile profile, IReadOnlyList<ProcessInfo> processes, int session, List<string> notes, IReadOnlySet<int>? leaveAlone)
     {
         // Entries a previous session could not undo stay in the stored journal: retry them, and keep any that still
         // fail in the new session so nothing is forgotten.
@@ -274,11 +289,11 @@ public sealed class AutoApplyController
 
         _journal = JournalSession.Open(_store) ?? JournalSession.Start(_store, profile.Name, _ownerProcessId, _time);
         _applier = new Applier(_control, _journal, _time);
-        _powerSession = _power is null ? null : new PowerSession(_power, _journal, profile, _time);
+        _powerSession = _power is null || !_sessionPower ? null : new PowerSession(_power, _journal, profile, _time);
         _active = profile;
         _activeSince = _time.GetUtcNow();
 
-        var plan = PolicyEngine.Plan(_topology, profile, processes, session);
+        var plan = PolicyEngine.Plan(_topology, profile, processes, session, leaveAlone);
         _gameProcesses = plan.GameProcesses;
         var running = processes.Select(p => p.Id).ToList();
         var released = _applier.Release(plan, running);

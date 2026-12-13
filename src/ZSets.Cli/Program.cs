@@ -20,6 +20,15 @@ internal static class Program
           zsets apply <profile> [options]          Apply a profile; hold it until Enter/Ctrl+C, then restore
           zsets restore                            Undo every recorded zSets change
           zsets status                             Show whether a profile is applied and what would be undone
+          zsets power plans                        List the zSets power plans (boost and your own) and who uses them
+          zsets power show <plan>                  A plan's settings, what each does and today's value
+          zsets power save <plan.json>             Save a plan of your own through the service (replaces one of that name)
+          zsets power delete <plan>                Delete a saved plan that no profile or rule uses
+          zsets power install <plan> [--force]     Install a plan into Windows as "zSets · <plan>" (never activated)
+          zsets power uninstall <plan>             Remove an installed plan from Windows
+          zsets power import <file.pow> [--name <plan>] [--save | --install-whole]
+                                                   Show what a .pow file does; save its known settings as a
+                                                   zSets plan, or install the whole file into Windows
           zsets power [<profile>]                  Show the active power plan and the settings zSets knows;
                                                    with a profile, what its session plan would change
           zsets display                            Show each display's overlay (MPO) planes and the MPO registry values
@@ -28,6 +37,7 @@ internal static class Program
           zsets mpo default|lowfps|off|undo        Switch MPO (elevated; applies after a restart)
           zsets diag [--out <file>]                Write a diagnostics zip (topology, logs, journal, process names)
           zsets service <command>                  Run zSets in the background: apply when the game starts
+          zsets sets [<command>]                   Process Sets: keep an app and its children on chosen cores
           zsets --version                          Show the version and commit
           zsets --help                             Show this help
 
@@ -62,18 +72,32 @@ internal static class Program
 
         Commands for service (install, uninstall, start, stop and restore need an elevated terminal):
           install [<profile>...]  Copy zsets.exe to Program Files, register the zSets service and start it
-          uninstall               Stop the service (restoring everything) and remove it
+          uninstall [--remove-plans | --keep-plans]
+                                  Stop the service (restoring everything) and remove it; asks whether to
+                                  remove the zSets power plans installed in Windows
           start | stop            Start or stop the service; stopping restores everything it applied
           status                  Show what the service is doing
           use <profile>...        Enable these profiles (first running game wins); --none disables all
           pause | resume          Restore now and stop applying / apply again
           restore                 Undo a service journal by hand while the service is stopped
 
+        Commands for sets (through the service; no elevation needed):
+          list                    Rules, the processes each one owns now, and what is left to undo (default)
+          add <app> [--cores efficiency|performance|<layout.json>] [--no-children] [--disabled] [--power <plan>]
+                                  Add or replace the rule for <app> (image name, such as obs64) and apply it now
+          remove <app>            Restore the app's processes and delete its rule
+          enable <app> | disable <app>
+                                  Apply a rule again / restore and keep it
+          plan <app> [--cores ...] [--no-children]
+                                  Dry run: what the rule would take now, changes nothing
+          A rule always wins over a game session; the game of an enabled profile cannot have one.
+
         zsets topology, profiles, plan, status, power, display and diag only read information: they change nothing and open no
         process handle. zsets apply records every change, with the value it replaced, in an undo journal before making
         it; zsets restore (or stopping zsets apply) puts the old values back. The game only ever gets a CPU Set.
-        A profile with a power section in Session mode also activates a copy of the active power plan while the game
-        runs; the user's own plans are never edited.
+        A profile with a power section in Session mode (or a rule with --power) also activates a copy of the active power
+        plan while the game or app runs; with the service, games and apps share one copy. The user's own plans are never
+        edited.
         State, journal and logs: %LOCALAPPDATA%\zSets (or ZSETS_HOME).
         """;
 
@@ -94,6 +118,14 @@ internal static class Program
                 ["status", .. var rest] => RestoreCommand.Status(rest),
                 ["diag", .. var rest] => DiagCommand.Run(rest),
                 ["service", .. var rest] => ServiceCommand.Run(rest),
+                ["sets", .. var rest] => SetsCommand.Run(rest),
+                ["power", "plans"] => PowerCommand.Plans(),
+                ["power", "show", var plan] => PowerCommand.Show(plan),
+                ["power", "save", var file] => PowerCommand.Save(file),
+                ["power", "delete", var plan] => PowerCommand.Delete(plan),
+                ["power", "install", var plan, .. var rest] => PowerCommand.Install(plan, rest),
+                ["power", "uninstall", var plan] => PowerCommand.Uninstall(plan),
+                ["power", "import", var file, .. var rest] => PowerCommand.Import(file, rest),
                 ["power", .. var rest] => PowerCommand.Run(rest),
                 ["display", .. var rest] => DisplayCommand.Display(rest),
                 ["present", .. var rest] => DisplayCommand.Present(rest),

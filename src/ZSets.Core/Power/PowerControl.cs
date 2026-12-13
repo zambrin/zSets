@@ -53,4 +53,15 @@ public interface IPowerControl
     /// <param name="value">The value.</param>
     /// <returns>The result.</returns>
     ControlResult WriteValue(Guid scheme, PowerSettingId setting, PowerSource source, uint value);
+
+    /// <summary>Imports a <c>.pow</c> file (what <c>powercfg /export</c> writes) as a new plan (<c>PowerImportPowerScheme</c>).</summary>
+    /// <param name="path">The file.</param>
+    /// <param name="destination">GUID of the new plan.</param>
+    /// <returns>The result; Failed with the Windows error when the file is not a plan.</returns>
+    ControlResult ImportScheme(string path, Guid destination);
+
+    /// <summary>Lists every setting a plan holds values for (<c>PowerEnumerate</c> over its subgroups).</summary>
+    /// <param name="scheme">The plan.</param>
+    /// <returns>The settings; <see cref="ControlStatus.Gone"/> when there is no such plan.</returns>
+    ControlResult<IReadOnlyList<PowerSettingId>> ListSettings(Guid scheme);
 }

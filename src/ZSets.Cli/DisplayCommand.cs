@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using ZSets.Core.Display;
+using ZSets.Core.Policies;
 using ZSets.Win32;
 
 namespace ZSets.Cli;
@@ -233,8 +234,8 @@ internal static class DisplayCommand
             return all.Any(p => p.Id == id) ? id : null;
         }
 
-        var name = target.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? target : target + ".exe";
-        return all.Where(p => p.SessionId == session && p.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
+        // Snapshot names carry no ".exe" (Process.ProcessName convention); match the way profiles do.
+        return all.Where(p => p.SessionId == session && ProcessNamePattern.Matches(target, p.Name))
             .Select(p => (int?)p.Id)
             .FirstOrDefault();
     }

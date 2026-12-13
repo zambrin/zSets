@@ -70,9 +70,29 @@ The two values together turn MPO off on 26300 and undo brings it back. Which of 
 isolated; zSets writes both, so it does not need to know. A CS2 bench capture from 2026-12-12 shows CS2 at 100%
 `Hardware Composed: Independent Flip` with MPO on.
 
+## Lab result: `zsets present` on CS2 with MPO on and off (2026-12-13)
+
+Build ddb06a5, `present-checks.ps1` (outputs in `C:\zsets-lab\builds\2026-12-13_0616Z_ddb06a5\outputs`), CS2 at
+1280 x 960 stretched on a 2560 x 1440 480 Hz display, 10 s per capture with PresentMon 2.6.1, game in front. Scenes
+were not the same in each run, so frame rates are not comparable; the present mode is the result.
+
+| Step | `zsets display` | Present mode | Median MsUntilDisplayed |
+| --- | --- | --- | --- |
+| MPO on (default) | 3 planes | 100% Hardware Composed: Independent Flip | 0.8 ms |
+| `mpo off`, reboot | 1 plane, caps none | 99.9% Composed: Flip, 0.1% Hardware: Legacy Copy to front buffer | 94 ms (p99 ~1 s) |
+| `mpo undo`, reboot | 3 planes | 100% Hardware Composed: Independent Flip | 1.5 ms |
+
+With a stretched resolution the scaling is done by an overlay plane. With MPO off there is no plane to scale on, so
+DWM composes every frame: the game falls off the direct path. MPO off is therefore harmful for players who use a
+stretched or non-native resolution. The large MsUntilDisplayed with MPO off is PresentMon's figure for composed
+frames and is taken as a sign, not a precise latency.
+
+The first live run found a bug: `zsets present cs2.exe` did not match the process, because snapshot names carry no
+`.exe` (fixed in the same change as this table).
+
 ## Open
 
-- Does CS2 stay on independent flip with MPO off (expected `Hardware: Independent Flip` at native resolution)?
+- Does CS2 at native resolution stay on `Hardware: Independent Flip` with MPO off (not tested: lab plays stretched)?
 
 ## Sources
 

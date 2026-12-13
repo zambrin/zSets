@@ -15,9 +15,14 @@ public static class PolicyEngine
     /// <param name="interactiveSessionId">
     /// Session to use for background rules when the game is not running (the caller's own session).
     /// </param>
+    /// <param name="leaveAlone">
+    /// Processes a Process Sets rule owns (ADR-0019): the rule wins, so they are skipped whatever side they would be on.
+    /// The game's own processes are never in it (the planner refuses them), and are planned as usual if they are.
+    /// </param>
     /// <returns>The plan.</returns>
     /// <exception cref="PolicyException">The profile is invalid or does not fit the CPU.</exception>
-    public static PolicyPlan Plan(CpuTopology topology, Profile profile, IReadOnlyList<ProcessInfo> processes, int interactiveSessionId)
+    public static PolicyPlan Plan(
+        CpuTopology topology, Profile profile, IReadOnlyList<ProcessInfo> processes, int interactiveSessionId, IReadOnlySet<int>? leaveAlone = null)
     {
         ArgumentNullException.ThrowIfNull(topology);
         ArgumentNullException.ThrowIfNull(profile);
@@ -48,6 +53,13 @@ public static class PolicyEngine
                 continue;
             }
 
+            var isGame = gameProcesses.Contains(process);
+            if (!isGame && leaveAlone is not null && leaveAlone.Contains(process.Id))
+            {
+                skipped.Add(new SkippedProcess(process, SkipReason.ProcessSetRule, null));
+                continue;
+            }
+
             var member = chain.Find(process.Id);
             if (NeverTouchList.Find(process.Name) is { } entry && !(member is not null && NeverTouchList.AllowsGameChain(entry)))
             {
@@ -61,7 +73,6 @@ public static class PolicyEngine
                 continue;
             }
 
-            var isGame = gameProcesses.Contains(process);
             if (isGame || member is not null)
             {
                 if (steersGame)

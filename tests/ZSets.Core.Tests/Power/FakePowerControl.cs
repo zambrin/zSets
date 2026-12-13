@@ -24,6 +24,9 @@ internal sealed class FakePowerControl : IPowerControl
 
     public ControlStatus FailDelete { get; set; } = ControlStatus.Ok;
 
+    /// <summary>Files <see cref="ImportScheme"/> can read, by path.</summary>
+    public Dictionary<string, Plan> Files { get; } = [];
+
     public FakePowerControl()
     {
         Plans[PowerSettings.BalancedScheme] = new Plan("Balanced");
@@ -124,4 +127,20 @@ internal sealed class FakePowerControl : IPowerControl
         Plans[scheme].Values[(setting, source)] = value;
         return ControlResult.Ok;
     }
+
+    public ControlResult ImportScheme(string path, Guid destination)
+    {
+        if (!Files.TryGetValue(path, out var plan))
+        {
+            return new(ControlStatus.Failed, 1168);
+        }
+
+        Plans[destination] = plan.Copy();
+        return ControlResult.Ok;
+    }
+
+    public ControlResult<IReadOnlyList<PowerSettingId>> ListSettings(Guid scheme) =>
+        Plans.TryGetValue(scheme, out var p)
+            ? new(ControlStatus.Ok, [.. Existing.Union(p.Values.Keys.Select(k => k.Item1))])
+            : new(ControlStatus.Gone, null, 2);
 }
