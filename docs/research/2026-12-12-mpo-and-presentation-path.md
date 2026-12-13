@@ -56,12 +56,23 @@ a windowed one falls back to `Composed: Flip`.
 - `DirectXUserGlobalSettings` = `VRROptimizeEnable=1;` (no per-game entry for cs2.exe).
 - PresentMon 2.6.1 in `C:\zsets-lab\tools`.
 
+## Lab result: `zsets mpo` on build 26300 (2026-12-13)
+
+Build 67f1c03, `mpo-checks.ps1` (outputs in `C:\zsets-lab\builds\2026-12-12_2328Z_67f1c03\outputs`):
+
+| Step | Registry | `zsets display` |
+| --- | --- | --- |
+| Before | all three absent | 3 planes (2 RGB, 2 YUV), stretch 10x to 0.5x, caps StretchRgb, StretchYuv, BilinearFilter, HighFilter, Shared, Immediate, Version3DdiSupport |
+| `mpo off`, reboot | `DisableOverlays` 1, `OverlayTestMode` 5 | 1 plane, stretch 1x, caps none: MPO off |
+| `mpo undo`, reboot | all three absent again, backup deleted | 3 planes, same caps as before |
+
+The two values together turn MPO off on 26300 and undo brings it back. Which of the two does it alone was not
+isolated; zSets writes both, so it does not need to know. A CS2 bench capture from 2026-12-12 shows CS2 at 100%
+`Hardware Composed: Independent Flip` with MPO on.
+
 ## Open
 
-- Answered by the user's experience (2026-12-12): `DisableOverlays = 1` plus `OverlayTestMode = 5` turn MPO off.
-  Still to record: which of the two does it alone on build 26300 (a plane read after a reboot), so the app can say
-  which value took effect.
-- Does CS2 report `Hardware: Independent Flip` or `Hardware Composed: Independent Flip` at stock?
+- Does CS2 stay on independent flip with MPO off (expected `Hardware: Independent Flip` at native resolution)?
 
 ## Sources
 
