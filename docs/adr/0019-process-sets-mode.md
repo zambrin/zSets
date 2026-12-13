@@ -34,7 +34,7 @@ Facts that shape the answer:
 ### A rule is three things
 
 ```json
-{ "app": "obs64", "cores": "efficiency", "children": true }
+{ "app": "obs64", "cores": "efficiency", "children": true, "power": null }
 ```
 
 - `app`: image name without `.exe`, the same pattern rules as `executables` in profiles (a trailing `*` is allowed).
@@ -46,7 +46,8 @@ Facts that shape the answer:
   of the game chain (`GameChain` descendants, same PID-reuse guard). There is no walk up: an app started from Explorer
   has no launcher, and walking up would pull in the shell.
 
-A rule only ever sets the **default CPU Set**: no EcoQoS, no priority, no power setting. It is the lightest thing zSets
+A rule only ever sets the **default CPU Set**: no EcoQoS, no priority. A rule may also name a power preset
+(`"power": "boost"`, [ADR-0020](0020-power-presets-for-games-and-apps.md)); without one it changes no power setting. It is the lightest thing zSets
 can do and is undone the same way as every other CPU Set (ADR-0013: restore only if the value is still ours).
 
 ### Where rules run
@@ -64,23 +65,24 @@ can do and is undone the same way as every other CPU Set (ADR-0013: restore only
 
 ### When a game session is active
 
-The game session wins inside its chain, and the user's rule wins outside it:
+**The rule always wins** (user decision, 2026-12-13). A Process Sets rule is the user naming one app and its cores on
+purpose; a game profile describes the game and "everything else" in bulk. So the explicit rule beats the bulk one, in
+both directions:
 
 | Process | During a game session | After the game exits |
 | --- | --- | --- |
-| In the game chain and matched by a rule | Rule's entry is released first, then the game's cores are applied | Game entry restored, rule applied again on the next evaluation |
-| Matched by a rule, not in the chain | Rule's cores. The Inverse policy treats it as *leave alone* (like the profile's `neverTouch`) | Rule's cores |
+| Matched by a rule, outside the game chain | Rule's cores. Inverse leaves it alone (like the profile's `neverTouch`): OBS on P-cores stays on P-cores even while the CS2 profile sends the background to the E-cores | Rule's cores |
+| Matched by a rule, inside the game chain (for example a launcher helper with a rule) | Rule's cores; the game session skips it | Rule's cores |
+| The game's own executable | Never matched: a rule for an image that is a game of an enabled profile is refused, so a game has one owner | |
 | Not matched by any rule | As today | As today |
 
-Order on every evaluation: (1) build the game chain, (2) match rules, (3) plan the game session with the matched
-processes outside the chain added to its leave-alone set, (4) apply Process Sets to the matched processes outside the
-chain. Both controllers write their own journals, so each restore stays independent.
+Order on every evaluation: (1) match rules, (2) build the game chain and plan the game session with every matched
+process in its leave-alone set, (3) apply the rules. Each controller writes its own journal, so each restore stays
+independent, and the game session never holds an entry for a process a rule owns.
 
-A rule may point an app at cores the game also uses (for example `performance` during the Game policy). That is
-allowed, since CPU Sets are soft and the user asked for it, but the plan report and the app show a warning: "OBS
-shares cores with your game".
-
-A rule for an image that is also a game in an enabled profile is refused, so a game has one owner.
+A rule may put an app on cores the game also uses (OBS on P-cores with the Game policy). That is allowed, since CPU
+Sets are soft and the user asked for it, but the plan report and the app show a warning: "OBS shares cores with your
+game".
 
 ### CLI
 
@@ -113,8 +115,8 @@ SID.
 - The service now changes processes while no game runs. The Activity page and `zsets service status` must show
   Process Sets as clearly as game sessions, so nothing looks like it happens "by itself".
 - Two journals instead of one: restore code, `zsets restore` and diagnostics read both.
-- The Inverse policy gets one more source of leave-alone processes; its plan report must say why a process was left
-  alone ("Process Sets rule").
+- The Inverse policy and the game chain get one more source of leave-alone processes; the plan report must say why a
+  process was left alone ("Process Sets rule").
 - On AMD multi-CCD (later), `efficiency` and `performance` will need CCD-shaped targets (cache die, frequency die);
   the rule format leaves room for that through the custom layout.
 
@@ -127,4 +129,6 @@ SID.
 - **EcoQoS for apps sent to E-cores (Task Manager's Efficiency mode).** Lowers clocks too, which hurts encoders such
   as OBS; Windows already offers it in Task Manager. Can come back later as an opt-in switch.
 - **Affinity.** Hard and inherited by children, but ADR-0003 holds: CPU Sets only.
+- **Game session wins inside its chain** (the first draft of this ADR). Predictable for games, but it overrides a
+  choice the user made by name; rejected by the user.
 - **Run rules only while a game runs.** Simpler, but misses the stated use: OBS on E-cores whether a game runs or not.

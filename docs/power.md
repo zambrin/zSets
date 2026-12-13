@@ -22,6 +22,13 @@ when the game exits. The decisions are in [ADR-0006](adr/0006-session-scoped-pow
 
 Each value is written for both AC (plugged in) and DC (battery).
 
+## Presets
+
+Proposed in [ADR-0020](adr/0020-power-presets-for-games-and-apps.md), not built yet: the settings move into named
+**presets** (`boost`, `boost-noidle`) that a game profile (`"power": {"mode": "Session", "preset": "boost"}`) and a
+[Process Sets](process-sets.md) rule (`"power": "boost"`) can both name. One zSets copy of the plan serves everyone
+who wants a preset at the moment; on a conflict the Process Sets rule's value wins.
+
 ## Settings
 
 On a hybrid CPU, a setting without a suffix is for efficiency class 0 (E-cores) and the one ending in `1` for class 1

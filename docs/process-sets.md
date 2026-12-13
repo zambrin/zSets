@@ -12,7 +12,7 @@ zSets has two modes:
 | For | Games | Any app (OBS, browser, Discord, a compiler...) |
 | Set up with | A profile per game ([policies.md](policies.md)) | A rule: app name + cores |
 | Applies | While the game runs | Whenever the app runs |
-| Changes | CPU Sets, EcoQoS and priority of background apps, session power plan | Default CPU Set only |
+| Changes | CPU Sets, EcoQoS and priority of background apps, optional power preset | Default CPU Set, optional power preset |
 | Process tree | Up to the launcher, the launcher's helpers, and down ([ADR-0014](adr/0014-game-process-chain.md)) | Down only (the app and its children) |
 | Undo | When the game exits | When the rule is removed or disabled, the service pauses or stops |
 
@@ -40,6 +40,7 @@ Rules live in `%ProgramData%\zSets\service.json`, next to the enabled game profi
 | `path` | Optional full path of the exe, to match one install only |
 | `cores` | `efficiency`: every E-core. `performance`: every P-core thread. Or a layout object in profile terms (`smt`, `efficiencyClusters`) |
 | `children` | Also steer every process the app starts (default `true`) |
+| `power` | Optional power preset to run while the app runs (`"boost"`), see [power.md](power.md#presets). `null`: no power change |
 | `enabled` | `false` keeps the rule but does not apply it |
 
 A rule is refused when its app is on the built-in never-touch list or is a game of an enabled profile. A rule that
@@ -50,31 +51,31 @@ does not fit the CPU (no E-cores, cluster that does not exist) is kept and shown
 ```mermaid
 flowchart TD
     E[ETW process start / stop] --> S[Process snapshot]
-    S --> C[Build game chain<br/>if a game of an enabled profile runs]
     S --> M[Match Process Sets rules<br/>app + children, user sessions only]
-    C --> G[Plan the game session<br/>matched apps outside the chain = leave alone]
-    M --> X{In the game chain?}
-    X -- yes --> R[Release the rule's entry<br/>game cores win]
-    X -- no --> P[Apply the rule's CPU Set]
+    M --> G[Build game chain and plan the game session<br/>every matched process = leave alone]
+    M --> P[Apply each rule's CPU Set]
+    M --> W[Power presets wanted now<br/>rules + running game]
     G --> J1[(journal.json)]
     P --> J2[(process-sets.journal.json)]
-    R --> J2
+    W --> PS[One session plan: merged presets]
 ```
 
 - The service evaluates on every ETW event batch, the same 250 ms window as Game Sessions ([service.md](service.md)).
-- A process that leaves the game chain (the game exited) gets its rule's cores again on the next evaluation.
 - A process that matches no rule any more (rule removed or disabled) is restored, only if its CPU Set is still the
   one zSets set ([applying.md](applying.md)).
 
 ### Next to a game session
 
+The rule always wins ([ADR-0019](adr/0019-process-sets-mode.md#when-a-game-session-is-active)).
+
 | Process | During a game session | After |
 | --- | --- | --- |
-| In the game chain and matched by a rule | Game's cores | Rule's cores |
-| Matched by a rule, outside the chain | Rule's cores; Inverse leaves it alone | Rule's cores |
+| Matched by a rule (inside or outside the game chain) | Rule's cores; the game session leaves it alone | Rule's cores |
+| The game's own exe | Cannot have a rule | |
 | No rule | As in Game Sessions | Untouched |
 
-If a rule puts an app on cores the game also uses, zSets allows it and warns: "OBS shares cores with your game".
+Example: OBS on performance cores, CS2 on `cs2-inverse-game` (game on P, background to E). OBS stays on the
+performance cores, next to the game, and zSets warns: "OBS shares cores with your game".
 
 ## Commands
 
@@ -110,7 +111,7 @@ Additive to protocol v2 (ADR-0017). `getStatus` gains a `processSets` object.
 
 ## Safety
 
-- Only the default CPU Set changes. No EcoQoS, priority or power setting, no handles beyond
+- Only the default CPU Set changes, plus the power preset when the rule names one. No EcoQoS or priority, no handles beyond
   `PROCESS_SET_LIMITED_INFORMATION` ([ADR-0005](adr/0005-non-invasive-by-design.md)).
 - Only processes in a signed-in user's session; services in session 0 are never steered.
 - The never-touch list always wins.
