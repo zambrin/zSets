@@ -1,0 +1,5 @@
+Application,ProcessID,SwapChainAddress,PresentRuntime,SyncInterval,PresentFlags,AllowsTearing,PresentMode,FrameType,CPUStartTime,MsBetweenAppStart
+cs2.exe,4242,0x0000020D1A2B3C40,DXGI,0,512,1,Hardware Composed: Independent Flip,Application,10.000,2.100
+cs2.exe,4242,0x0000020D1A2B3C40,DXGI,0,512,1,Hardware Composed: Independent Flip,Application,12.100,2.050
+cs2.exe,4242,0x0000020D1A2B3C40,DXGI,0,512,1,Hardware Composed: Independent Flip,Application,14.150,2.080
+cs2.exe,4242,0x0000020D1A2B3C40,DXGI,0,512,1,Composed: Flip,Application,16.230,2.120
