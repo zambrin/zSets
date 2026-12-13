@@ -32,13 +32,14 @@ that everything is undone. It speaks plain language; the measurements and resear
 | **Experimental** (hub) | Opt-in tools for people who like to tinker | Warning `InfoBar` ("May not help"), three cards with a status tag and how long a change lasts |
 | **Experimental › Display and presentation** | MPO and how frames reach the screen | Warning `InfoBar`, display cards, presentation check as four route steps and a result box with Learn more, MPO `RadioButtons` with restart choice |
 | **Experimental › Interrupts** | Which cores handle each device, and optional pinning | Warning `InfoBar`, device list (`ListView` with columns), detail pane with a core picker (`ToggleButton` grid), priority `ComboBox`, MSI info, Apply and restart device, Undo |
-| **Experimental › Power extras** | Extra session-only power switches | Warning `InfoBar`, `SettingsCard` "Disable idle while playing" with a `ToggleSwitch`, warnings list |
+| **Power plans** | zSets power plans, attached to games and apps or installed in Windows | `CommandBar` (New plan, Import .pow), plan list (`ListView`: name, "Used by" chips, Installed tag), plan editor (`SettingsCard` per known setting, Experimental `SettingsExpander` with Disable idle and warnings), Install in Windows / Remove from Windows, import result `ContentDialog` |
+| **Experimental › Power extras** | Points to experimental settings of power plans | Warning `InfoBar`, list of plans with experimental settings on, link to the Power plans page |
 | **Activity** | Trust and support | Sessions list (`ItemsView`), changes table (`TableView`), "Safe by design" card, Export diagnostics |
 | **Settings** | The app and the service | `SettingsCard`s: service state and repair (shield buttons), start with Windows, notifications, taskbar badge, theme, processor details, about |
 | **Taskbar and tray** | Control without the window | First-run `ContentDialog`, app notification, `JumpList` (recent games, Pause optimization, Open activity), badge notification while a game is optimized, tray flyout (H.NotifyIcon) with status, mini core map, profile picker, Pause, "Apps on efficiency cores" list with a switch per rule |
 
 Window chrome: the `TitleBar` control with a search box (games and settings), back button, Mica backdrop and a
-`NavigationView` (Home, Games, Apps, Activity; Settings in the footer).
+`NavigationView` (Home, Games, Apps, Power plans, Activity; Settings in the footer).
 
 zSets has two modes ([ADR-0019](adr/0019-process-sets-mode.md)): **Game Sessions** (Games page: a profile per game,
 while it runs) and **Process Sets** (Apps page: a rule per app, always). The app never says "Game Mode" for its own
@@ -54,7 +55,8 @@ features; that name is the Windows setting on the PC check page.
 | `smt: AllThreads` / `OnePerCore` | Use both threads of each performance core (Hyper-Threading) |
 | `efficiencyClusters` | Add efficiency core groups (4 cores each) |
 | Game chain | Include the launcher and helpers |
-| Session power plan with `HETEROPOLICY` 4 (preset `boost`, ADR-0020) | Boost while playing (games), Power while it runs: Boost (apps) |
+| zSets power plan `boost` (`HETEROPOLICY` 4, ADR-0020) | Boost while playing (games, a switch; Advanced picks another plan), Power while it runs: Boost (apps) |
+| Power plan installed in Windows | Installed in Windows (shows in Control Panel) |
 | Never-touch list | Apps to leave alone (Steam, audio and Windows processes always protected) |
 | Journal entry restored | Undone |
 | Game Sessions | Games (the page) and "Optimizing <game>" (the status) |
@@ -93,8 +95,8 @@ What the page explains in plain words:
 - A rule always wins over a game session (ADR-0019): OBS on performance cores stays there even while the game's
   profile sends the background to the efficiency cores. A rule that puts an app on cores the game also uses shows a
   warning tag: "Shares cores with your game".
-- Each rule has "Power while it runs" (`ComboBox`: None, Boost), the same power presets as games
-  ([ADR-0020](adr/0020-power-presets-for-games-and-apps.md)). None is the default.
+- Each rule has "Power while it runs" (`ComboBox`: None, Boost), the same zSets power plans as games
+  ([ADR-0020](adr/0020-zsets-power-plans-for-games-and-apps.md)): None, Boost or any plan from the Power plans page. None is the default.
 - Removing a rule or turning its switch off undoes it at once. Activity lists Process Sets changes next to game
   sessions, so nothing looks like it happens by itself.
 
@@ -137,7 +139,7 @@ and each can be undone from here or from Activity") and three cards:
 | --- | --- | --- |
 | Display and presentation | last presentation check | Windows setting, until changed back |
 | Interrupts | number of devices, "Windows defaults" or "N pinned by you" | Device setting, survives restarts until undone |
-| Power extras | "Disable idle: off / on" | Only while the game runs |
+| Power extras | "N plans with experimental settings" | While a game or app with that plan runs |
 
 Under the bar, a **"Recommended: create a restore point first"** card with a *Create restore point* button and the
 date of the newest restore point. zSets undoes its own changes, but a Windows restore point also brings back drivers
@@ -218,19 +220,33 @@ Protocol: `getInterruptDevices` (list with masks, MSI and policy), `setInterrupt
 (journaled, returns whether a restart or a reboot is needed), `restartDevice {instanceId}` and
 `undoInterruptPolicy {instanceId}`.
 
+### Power plans
+
+zSets power plans ([ADR-0020](adr/0020-zsets-power-plans-for-games-and-apps.md)) get a page of their own, in the
+navigation under Apps. Each plan is a short list of settings in plain words on top of the plan Windows is on:
+
+- **List:** shipped `Boost` and the user's own plans, each with "Used by" chips (Counter-Strike 2, HandBrake) and an
+  *Installed in Windows* tag when it is.
+- **Editor:** one `SettingsCard` per known setting with a plain description ("Keep efficiency cores awake for
+  interrupts" for `HETEROPOLICY` 4, "Never suspend USB devices"), and a closed **Experimental** expander with *Disable
+  idle* and its warnings. Shipped plans are read-only; *Duplicate* makes an editable copy.
+- **Install in Windows / Remove from Windows:** the one persistent action, behind a confirmation that says the plan
+  will stay in Windows until removed.
+- **Import .pow:** the app reads the file and the service imports it under a temporary GUID, reads the settings zSets
+  knows and deletes it. The result dialog lists the known settings, experimental ones under the warning, and "N other
+  settings zSets does not manage", with two buttons: *Save as zSets plan* and *Install whole file in Windows*.
+
 ### Experimental: power extras
 
-Session-only power switches that sit on top of *Boost while playing*. They are applied by the session power plan and
-restored when the game exits, like the rest of the plan.
+Experimental power settings live inside power plans (ADR-0020), so this page no longer has switches of its own. It
+explains them and lists the plans that have one turned on, with a link to each plan's Experimental section.
 
-- **Disable idle while playing** (`IDLEDISABLE = 1` in the session plan; [power plan tweaks](research/2026-12-12-power-plan-tweaks.md),
-  PR #34). Off by default. The card says what was measured and what was not: mouse input delay, slowest 1% of
-  samples 0.46 → 0.42 ms; frame rate not measured. Warnings under the switch: the CPU runs hotter and uses more power,
-  cores that never rest can boost a little less, and the switch is unavailable on battery (the service skips it while
-  the PC runs on battery).
+- **Disable idle** (`IDLEDISABLE = 1`; [power plan tweaks](research/2026-12-12-power-plan-tweaks.md), PR #34). Off in
+  every plan unless turned on there. What was measured and what was not: mouse input delay, slowest 1% of samples
+  0.46 → 0.42 ms; frame rate not measured. Warnings: the CPU runs hotter and uses more power, cores that never rest can
+  boost a little less, and the service skips it while the PC runs on battery.
 
-The switch is stored in the game's profile as a session power setting, so `saveProfile` must allow `IDLEDISABLE` in
-its power-setting allowlist. New switches land on this page only after the lab shows a measured effect.
+New experimental settings land in the plan editor only after the lab shows a measured effect.
 
 ### Core map
 
@@ -336,7 +352,7 @@ methods are added; v1 methods keep working for `zsets service status/use/pause/r
 | `deleteProfile` | `{name}` | saved profiles only | Yes |
 | `restoreNow` | none | restores the session now (like pause, without the sticky flag) | Yes |
 | `listProcessSets`, `setProcessSet`, `removeProcessSet`, `enableProcessSet`, `planProcessSet`, `listRunningApps` | see [process-sets.md](process-sets.md) | rules, applied processes, dry run, running apps with what covers them | With ADR-0019 |
-| `listPowerPresets`, `savePowerPreset`, `deletePowerPreset` | see ADR-0020 | shipped and saved presets; save validated against the power-setting allowlist | With ADR-0020 |
+| `listPowerPlans`, `getPowerPlan`, `savePowerPlan`, `deletePowerPlan`, `importPowerPlan` (file bytes), `installPowerPlan`, `uninstallPowerPlan` | see ADR-0020 | zSets plans with where they are used; import report (known settings, experimental, count of others); saves validated against the power-setting allowlist | With ADR-0020 |
 | `getActivity` | `{since}` | session events from the service log and journal | Yes |
 | `exportDiagnostics` | none | path of a zip the user can open | Yes |
 | `getSystemChecks` | none | only the checks a normal user cannot read | If needed |
@@ -388,7 +404,8 @@ milestone 8. `AppNotificationManager` works unpackaged after registration, which
 | PC check page and the "Your PC" strip on Home | ✔ | |
 | Experimental hub with the "May not help" bar and the restore point button | | ✔ with the first Experimental page |
 | Experimental: display cards, presentation check (route steps, result, Learn more), MPO mode | | ✔ right after the MVP, together with ADR-0018 |
-| Experimental: power extras (Disable idle while playing) | | ✔ right after the MVP (profile setting, no new service code beyond the allowlist) |
+| Power plans page: list, editor, attach, install in Windows, import .pow | | ✔ right after the MVP, with ADR-0020 (Boost while playing stays in the MVP as today's profile setting) |
+| Experimental: power extras (Disable idle inside a plan) | | ✔ with the Power plans page |
 | Experimental: interrupts view (read-only) | | ✔ after the MVP |
 | Experimental: interrupt pinning with device restart and undo | | ✔ last, behind its own ADR |
 | First-run dialog with one-click service install | ✔ | |
