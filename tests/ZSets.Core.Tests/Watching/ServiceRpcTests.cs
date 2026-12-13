@@ -1,4 +1,5 @@
 using ZSets.Core.Policies;
+using ZSets.Core.ProcessSets;
 using ZSets.Core.Watching;
 
 namespace ZSets.Core.Tests.Watching;
@@ -36,6 +37,41 @@ public sealed class ServiceRpcTests
             State = WatchState.Idle;
             return GetStatus();
         }
+
+        public List<ProcessSetRule> Rules { get; } = [];
+
+        private ServiceStatus WithRules() => GetStatus() with
+        {
+            ProcessSets = new ProcessSetsStatus([.. Rules.Select(r => new ProcessSetRuleStatus(r, true, null, 12, [], [], []))], 0),
+        };
+
+        public ServiceStatus SetProcessSet(ProcessSetRule rule)
+        {
+            if (rule.App == "cs2")
+            {
+                throw new PolicyException("cs2 is the game of an enabled profile.");
+            }
+
+            Rules.RemoveAll(r => r.IsFor(rule.App));
+            Rules.Add(rule);
+            return WithRules();
+        }
+
+        public ServiceStatus RemoveProcessSet(string app)
+        {
+            Rules.RemoveAll(r => r.IsFor(app));
+            return WithRules();
+        }
+
+        public ServiceStatus EnableProcessSet(string app, bool enabled)
+        {
+            var i = Rules.FindIndex(r => r.IsFor(app));
+            Rules[i] = Rules[i] with { Enabled = enabled };
+            return WithRules();
+        }
+
+        public ServiceStatus PlanProcessSet(ProcessSetRule rule) =>
+            WithRules() with { Preview = new ProcessSetRuleStatus(rule, true, null, 12, [], [new ServiceProcess(8000, "obs64.exe", 1)], []) };
     }
 
     private readonly FakeApi _api = new();
@@ -112,6 +148,61 @@ public sealed class ServiceRpcTests
         Assert.Equal(["cs2-game"], back.Profiles);
         Assert.True(back.Paused);
         Assert.Throws<PolicyException>(() => ServiceConfigJson.Deserialize("""{"schemaVersion":1,"profile":["x"]}"""));
-        Assert.Throws<PolicyException>(() => ServiceConfigJson.Deserialize("""{"schemaVersion":2}"""));
+        Assert.Throws<PolicyException>(() => ServiceConfigJson.Deserialize("""{"schemaVersion":3}"""));
+    }
+
+    [Fact]
+    public void Config_schema_1_still_loads_and_rules_round_trip()
+    {
+        var old = ServiceConfigJson.Deserialize("""{"schemaVersion":1,"profiles":["cs2-game"],"paused":false}""");
+        Assert.Equal(ServiceConfig.CurrentSchemaVersion, old.SchemaVersion);
+        Assert.Empty(old.ProcessSets);
+
+        var config = old with
+        {
+            ProcessSets =
+            [
+                new ProcessSetRule { App = "obs64" },
+                new ProcessSetRule { App = "chrome", Cores = ProcessSetCores.Custom(new GameCores { PerformanceCores = false, EfficiencyClusters = 1 }), Children = false },
+            ],
+        };
+        var text = ServiceConfigJson.Serialize(config);
+        var back = ServiceConfigJson.Deserialize(text);
+
+        Assert.Contains("\"cores\": \"efficiency\"", text, StringComparison.Ordinal);
+        Assert.Equal(CoreTarget.Efficiency, back.ProcessSets[0].Cores.Target);
+        Assert.Equal(1, back.ProcessSets[1].Cores.Layout!.EfficiencyClusters);
+        Assert.False(back.ProcessSets[1].Children);
+        Assert.Throws<PolicyException>(() => ServiceConfigJson.Deserialize("""{"schemaVersion":2,"processSets":[{"app":"audiodg"}]}"""));
+    }
+
+    private ServiceStatus Send(string request) => ServiceRpc.ReadResponse(ServiceRpc.Handle(request, _api));
+
+    [Fact]
+    public void Process_set_methods_round_trip()
+    {
+        var rule = new ProcessSetRule { App = "obs64", Cores = ProcessSetCores.Performance };
+
+        var set = Send(ServiceRpc.ProcessSetRequest(1, "setProcessSet", rule));
+        Assert.Equal(CoreTarget.Performance, Assert.Single(set.ProcessSets!.Rules).Rule.Cores.Target);
+
+        var off = Send(ServiceRpc.ProcessSetRequest(2, "enableProcessSet", app: "obs64", enabled: false));
+        Assert.False(off.ProcessSets!.Rules[0].Rule.Enabled);
+
+        var plan = Send(ServiceRpc.ProcessSetRequest(3, "planProcessSet", rule));
+        Assert.Equal(8000, Assert.Single(plan.Preview!.Processes).Id);
+
+        var removed = Send(ServiceRpc.ProcessSetRequest(4, "removeProcessSet", app: "obs64"));
+        Assert.Empty(removed.ProcessSets!.Rules);
+    }
+
+    [Fact]
+    public void Process_set_refusals_and_missing_parameters_are_errors()
+    {
+        var refused = Assert.Throws<ServiceRpcException>(() => Send(ServiceRpc.ProcessSetRequest(1, "setProcessSet", new ProcessSetRule { App = "cs2" })));
+        Assert.Contains("game of an enabled profile", refused.Message, StringComparison.Ordinal);
+
+        Assert.Contains($"{ServiceRpc.InvalidParams}", ServiceRpc.Handle(ServiceRpc.ProcessSetRequest(2, "enableProcessSet", app: "obs64"), _api), StringComparison.Ordinal);
+        Assert.Contains($"{ServiceRpc.InvalidParams}", ServiceRpc.Handle(ServiceRpc.ProcessSetRequest(3, "removeProcessSet"), _api), StringComparison.Ordinal);
     }
 }

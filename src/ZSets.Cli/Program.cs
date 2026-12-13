@@ -24,6 +24,7 @@ internal static class Program
                                                    with a profile, what its session plan would change
           zsets diag [--out <file>]                Write a diagnostics zip (topology, logs, journal, process names)
           zsets service <command>                  Run zSets in the background: apply when the game starts
+          zsets sets [<command>]                   Process Sets: keep an app and its children on chosen cores
           zsets --version                          Show the version and commit
           zsets --help                             Show this help
 
@@ -53,6 +54,17 @@ internal static class Program
           pause | resume          Restore now and stop applying / apply again
           restore                 Undo a service journal by hand while the service is stopped
 
+        Commands for sets (through the service; no elevation needed):
+          list                    Rules, the processes each one owns now, and what is left to undo (default)
+          add <app> [--cores efficiency|performance|<layout.json>] [--no-children] [--disabled]
+                                  Add or replace the rule for <app> (image name, such as obs64) and apply it now
+          remove <app>            Restore the app's processes and delete its rule
+          enable <app> | disable <app>
+                                  Apply a rule again / restore and keep it
+          plan <app> [--cores ...] [--no-children]
+                                  Dry run: what the rule would take now, changes nothing
+          A rule always wins over a game session; the game of an enabled profile cannot have one.
+
         zsets topology, profiles, plan, status, power and diag only read information: they change nothing and open no
         process handle. zsets apply records every change, with the value it replaced, in an undo journal before making
         it; zsets restore (or stopping zsets apply) puts the old values back. The game only ever gets a CPU Set.
@@ -78,6 +90,7 @@ internal static class Program
                 ["status", .. var rest] => RestoreCommand.Status(rest),
                 ["diag", .. var rest] => DiagCommand.Run(rest),
                 ["service", .. var rest] => ServiceCommand.Run(rest),
+                ["sets", .. var rest] => SetsCommand.Run(rest),
                 ["power", .. var rest] => PowerCommand.Run(rest),
                 _ => Fail($"Unknown command: {string.Join(' ', args)}"),
             };

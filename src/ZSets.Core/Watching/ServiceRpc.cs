@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using ZSets.Core.Policies;
+using ZSets.Core.ProcessSets;
 
 namespace ZSets.Core.Watching;
 
@@ -9,6 +10,28 @@ namespace ZSets.Core.Watching;
 /// <param name="Name">Image name.</param>
 /// <param name="SessionId">Windows session.</param>
 public sealed record ServiceProcess(int Id, string Name, int SessionId);
+
+/// <summary>One Process Sets rule as the service reports it (ADR-0019).</summary>
+/// <param name="Rule">The rule.</param>
+/// <param name="Fits">True when its cores exist on this CPU.</param>
+/// <param name="Problem">Why it is not applied (disabled, does not fit), or null.</param>
+/// <param name="LogicalProcessors">Logical processors of its cores (0 when it does not fit).</param>
+/// <param name="CpuSetIds">CPU Set IDs of its cores.</param>
+/// <param name="Processes">Processes it owns now.</param>
+/// <param name="Warnings">Things to know, such as sharing cores with the running game.</param>
+public sealed record ProcessSetRuleStatus(
+    ProcessSetRule Rule,
+    bool Fits,
+    string? Problem,
+    int LogicalProcessors,
+    IReadOnlyList<uint> CpuSetIds,
+    IReadOnlyList<ServiceProcess> Processes,
+    IReadOnlyList<string> Warnings);
+
+/// <summary>The Process Sets part of the status.</summary>
+/// <param name="Rules">Every rule, in priority order.</param>
+/// <param name="JournalEntries">Changes recorded in the Process Sets journal.</param>
+public sealed record ProcessSetsStatus(IReadOnlyList<ProcessSetRuleStatus> Rules, int JournalEntries);
 
 /// <summary>What <c>getStatus</c> (and every other method) returns.</summary>
 /// <param name="Version">Version of the service.</param>
@@ -19,6 +42,8 @@ public sealed record ServiceProcess(int Id, string Name, int SessionId);
 /// <param name="ActiveSinceUtc">When it was applied.</param>
 /// <param name="JournalEntries">Changes recorded in the journal.</param>
 /// <param name="Detection"><c>etw</c>, or <c>polling</c> when the ETW session could not start.</param>
+/// <param name="ProcessSets">Process Sets rules and what they own (null from a service older than ADR-0019).</param>
+/// <param name="Preview">What a rule would do, filled only by <c>planProcessSet</c>.</param>
 public sealed record ServiceStatus(
     string Version,
     WatchState State,
@@ -27,7 +52,9 @@ public sealed record ServiceStatus(
     IReadOnlyList<ServiceProcess> GameProcesses,
     DateTimeOffset? ActiveSinceUtc,
     int JournalEntries,
-    string Detection);
+    string Detection,
+    ProcessSetsStatus? ProcessSets = null,
+    ProcessSetRuleStatus? Preview = null);
 
 /// <summary>What the service offers over its named pipe. Every method returns the status after the call.</summary>
 public interface IServiceApi
@@ -49,6 +76,31 @@ public interface IServiceApi
     /// <summary>Applies automatically again.</summary>
     /// <returns>The status.</returns>
     ServiceStatus ResumeApplying();
+
+    /// <summary>Adds a Process Sets rule, or replaces the rule for the same app, saves it and applies it now.</summary>
+    /// <param name="rule">The rule.</param>
+    /// <returns>The status.</returns>
+    /// <exception cref="PolicyException">The rule is invalid, for a never-touch app or for a game of an enabled profile.</exception>
+    ServiceStatus SetProcessSet(ProcessSetRule rule);
+
+    /// <summary>Restores the app's processes and deletes its rule.</summary>
+    /// <param name="app">The rule's app.</param>
+    /// <returns>The status.</returns>
+    /// <exception cref="PolicyException">There is no rule for the app.</exception>
+    ServiceStatus RemoveProcessSet(string app);
+
+    /// <summary>Turns a rule on or off, keeping it.</summary>
+    /// <param name="app">The rule's app.</param>
+    /// <param name="enabled">On or off.</param>
+    /// <returns>The status.</returns>
+    /// <exception cref="PolicyException">There is no rule for the app.</exception>
+    ServiceStatus EnableProcessSet(string app, bool enabled);
+
+    /// <summary>Dry run of a rule against the running processes; changes nothing.</summary>
+    /// <param name="rule">The rule.</param>
+    /// <returns>The status with <see cref="ServiceStatus.Preview"/> filled in.</returns>
+    /// <exception cref="PolicyException">The rule is invalid.</exception>
+    ServiceStatus PlanProcessSet(ProcessSetRule rule);
 }
 
 /// <summary>Thrown by the client side when the service answers with an error or something unreadable.</summary>
@@ -78,7 +130,8 @@ public sealed class ServiceRpcException : Exception
 /// <summary>
 /// The service's pipe protocol (ADR-0016): JSON-RPC 2.0, one UTF-8 JSON message per line, one request per connection
 /// or several in a row. Methods: <c>getStatus</c>, <c>setProfiles</c> (<c>{"profiles":[...]}</c>), <c>pause</c>,
-/// <c>resume</c>. The framing matches StreamJsonRpc's newline-delimited handler, so the tray app can use either.
+/// <c>resume</c>, and for Process Sets (ADR-0019) <c>setProcessSet</c> and <c>planProcessSet</c> (<c>{"rule":{...}}</c>),
+/// <c>removeProcessSet</c> (<c>{"app":"obs64"}</c>), <c>enableProcessSet</c> (<c>{"app":"obs64","enabled":false}</c>). The framing matches StreamJsonRpc's newline-delimited handler, so the tray app can use either.
 /// </summary>
 public static class ServiceRpc
 {
@@ -107,6 +160,18 @@ public static class ServiceRpc
             new RpcRequest { Id = id, Method = method, Params = profiles is null ? null : new RpcParams { Profiles = profiles } },
             ServiceJsonContext.Default.RpcRequest);
 
+    /// <summary>Builds a Process Sets request line (without the newline).</summary>
+    /// <param name="id">Request ID.</param>
+    /// <param name="method"><c>setProcessSet</c>, <c>planProcessSet</c>, <c>removeProcessSet</c> or <c>enableProcessSet</c>.</param>
+    /// <param name="rule">The rule, for set and plan.</param>
+    /// <param name="app">The app, for remove and enable.</param>
+    /// <param name="enabled">On or off, for enable.</param>
+    /// <returns>JSON text.</returns>
+    public static string ProcessSetRequest(int id, string method, ProcessSetRule? rule = null, string? app = null, bool? enabled = null) =>
+        JsonSerializer.Serialize(
+            new RpcRequest { Id = id, Method = method, Params = new RpcParams { Rule = rule, App = app, Enabled = enabled } },
+            ServiceJsonContext.Default.RpcRequest);
+
     /// <summary>Handles one request line on the service side. Never throws for bad input: errors become responses.</summary>
     /// <param name="line">The request.</param>
     /// <param name="api">The service.</param>
@@ -131,17 +196,22 @@ public static class ServiceRpc
 
         try
         {
+            var p = request.Params;
             var status = request.Method switch
             {
                 "getStatus" => api.GetStatus(),
-                "setProfiles" when request.Params?.Profiles is { } names => api.SetProfiles(names),
-                "setProfiles" => null,
+                "setProfiles" when p?.Profiles is { } names => api.SetProfiles(names),
                 "pause" => api.PauseApplying(),
                 "resume" => api.ResumeApplying(),
+                "setProcessSet" when p?.Rule is { } rule => api.SetProcessSet(rule),
+                "planProcessSet" when p?.Rule is { } rule => api.PlanProcessSet(rule),
+                "removeProcessSet" when p?.App is { Length: > 0 } app => api.RemoveProcessSet(app),
+                "enableProcessSet" when p is { App: { Length: > 0 } app, Enabled: { } on } => api.EnableProcessSet(app, on),
+                "setProfiles" or "setProcessSet" or "planProcessSet" or "removeProcessSet" or "enableProcessSet" => null,
                 _ => throw new MissingMethodException(request.Method),
             };
             return status is null
-                ? Error(request.Id, InvalidParams, "setProfiles needs {\"profiles\": [...]}.")
+                ? Error(request.Id, InvalidParams, $"{request.Method}: missing parameters (see docs/service.md).")
                 : JsonSerializer.Serialize(new RpcResponse { Id = request.Id, Result = status }, ServiceJsonContext.Default.RpcResponse);
         }
         catch (MissingMethodException)
@@ -200,10 +270,20 @@ internal sealed record RpcRequest
     public RpcParams? Params { get; set; }
 }
 
-/// <summary>Parameters of every method (only <c>setProfiles</c> has any).</summary>
+/// <summary>Parameters of every method; each method reads only its own.</summary>
 internal sealed record RpcParams
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<string>? Profiles { get; set; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ProcessSetRule? Rule { get; set; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? App { get; set; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? Enabled { get; set; }
 }
 
 /// <summary>A JSON-RPC 2.0 response.</summary>

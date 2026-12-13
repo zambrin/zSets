@@ -113,6 +113,9 @@ public sealed class AutoApplyController
     /// <summary>Executables of every enabled profile: Process Sets rules never take these processes.</summary>
     public IReadOnlyList<string> GameExecutables => [.. _profiles.SelectMany(p => p.Executables)];
 
+    /// <summary>The applied profile, or null.</summary>
+    public Profile? Active => _active;
+
     /// <summary>Name of the applied profile, or null.</summary>
     public string? ActiveProfile => _active?.Name;
 

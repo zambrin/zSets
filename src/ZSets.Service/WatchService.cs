@@ -3,6 +3,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using ZSets.Core.Applying;
 using ZSets.Core.Policies;
+using ZSets.Core.ProcessSets;
 using ZSets.Core.Topology;
 using ZSets.Core.Watching;
 using ZSets.Win32;
@@ -29,6 +30,8 @@ public sealed partial class WatchService : BackgroundService, IServiceApi
     private readonly Lock _gate = new();
     private readonly SemaphoreSlim _signal = new(0, 1);
     private AutoApplyController? _controller;
+    private ProcessSetController? _sets;
+    private CpuTopology? _topology;
     private ServiceConfig _config = new();
     private volatile string _detection = "starting";
     private int _pending;
@@ -69,12 +72,86 @@ public sealed partial class WatchService : BackgroundService, IServiceApi
     }
 
     /// <inheritdoc />
+    public ServiceStatus SetProcessSet(ProcessSetRule rule)
+    {
+        ArgumentNullException.ThrowIfNull(rule);
+        ProcessSetRule.Validate(rule);
+        lock (_gate)
+        {
+            var (controller, sets) = Controllers();
+            if (ProcessNamePattern.FirstMatch(controller.GameExecutables, rule.App) is { } game)
+            {
+                throw new PolicyException($"{rule.App} is the game of an enabled profile ({game}); its profile decides its cores.");
+            }
+
+            var rules = sets.Rules.Where(r => !r.IsFor(rule.App)).ToList();
+            var index = sets.Rules.ToList().FindIndex(r => r.IsFor(rule.App));
+            rules.Insert(index < 0 ? rules.Count : index, rule);
+            ChangeRules(sets, rules, $"rule set: {rule.App} -> {rule.Cores}{(rule.Children ? "" : ", no children")}{(rule.Enabled ? "" : ", disabled")}");
+        }
+
+        return PassAndStatus();
+    }
+
+    /// <inheritdoc />
+    public ServiceStatus RemoveProcessSet(string app)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(app);
+        lock (_gate)
+        {
+            var (_, sets) = Controllers();
+            if (!sets.Rules.Any(r => r.IsFor(app)))
+            {
+                throw new PolicyException($"There is no Process Sets rule for {app}.");
+            }
+
+            ChangeRules(sets, [.. sets.Rules.Where(r => !r.IsFor(app))], $"rule removed: {app}");
+        }
+
+        return PassAndStatus();
+    }
+
+    /// <inheritdoc />
+    public ServiceStatus EnableProcessSet(string app, bool enabled)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(app);
+        lock (_gate)
+        {
+            var (_, sets) = Controllers();
+            if (!sets.Rules.Any(r => r.IsFor(app)))
+            {
+                throw new PolicyException($"There is no Process Sets rule for {app}.");
+            }
+
+            ChangeRules(sets, [.. sets.Rules.Select(r => r.IsFor(app) ? r with { Enabled = enabled } : r)], $"rule {(enabled ? "enabled" : "disabled")}: {app}");
+        }
+
+        return PassAndStatus();
+    }
+
+    /// <inheritdoc />
+    public ServiceStatus PlanProcessSet(ProcessSetRule rule)
+    {
+        ArgumentNullException.ThrowIfNull(rule);
+        ProcessSetRule.Validate(rule);
+        var processes = ProcessLister.Snapshot();
+        lock (_gate)
+        {
+            var (controller, _) = Controllers();
+            var plan = ProcessSetPlanner.Plan(_topology!, [rule], processes, controller.GameExecutables);
+            var (game, gameName) = GameCores(controller);
+            return StatusLocked() with { Preview = ProcessSetReport.Status(plan.Rules[0], game, gameName) };
+        }
+    }
+
+    /// <inheritdoc />
     public ServiceStatus PauseApplying()
     {
         lock (_gate)
         {
             var controller = _controller ?? throw new PolicyException("The service is still starting; try again in a moment.");
             Log(controller.Pause());
+            Log(_sets!.Pause());
             _config = _config with { Paused = true };
             SaveConfig();
             ServiceLog.Write("paused");
@@ -89,6 +166,7 @@ public sealed partial class WatchService : BackgroundService, IServiceApi
         {
             var controller = _controller ?? throw new PolicyException("The service is still starting; try again in a moment.");
             controller.Resume();
+            _sets!.Resume();
             _config = _config with { Paused = false };
             SaveConfig();
             ServiceLog.Write("resumed");
@@ -107,6 +185,11 @@ public sealed partial class WatchService : BackgroundService, IServiceApi
             if (_controller is { } controller)
             {
                 Log(controller.Stop("service stopping"));
+            }
+
+            if (_sets is { } sets)
+            {
+                Log(sets.Stop("service stopping"));
             }
         }
 
@@ -144,8 +227,16 @@ public sealed partial class WatchService : BackgroundService, IServiceApi
         ServiceLog.Write($"service {Version} starting · journal {ServicePaths.Journal}");
 
         var topology = TopologyBuilder.Build(TopologyReader.Capture());
+        _topology = topology;
         var store = new FileJournalStore(ServicePaths.Journal);
-        var controller = new AutoApplyController(topology, new Win32ProcessControl(), store, TimeProvider.System, Environment.ProcessId, IsHeldByCli, new Win32PowerControl());
+        var processControl = new Win32ProcessControl();
+        var controller = new AutoApplyController(topology, processControl, store, TimeProvider.System, Environment.ProcessId, IsHeldByCli, new Win32PowerControl());
+        var sets = new ProcessSetController(topology, processControl, new FileJournalStore(ServicePaths.ProcessSetsJournal), TimeProvider.System, Environment.ProcessId);
+        if (sets.Recover() is { } recoveredSets)
+        {
+            ServiceLog.Write("recovered a Process Sets journal left by an earlier run:" + Environment.NewLine + ApplyReport.FormatRestore(recoveredSets));
+            LogRecovered(_logger, recoveredSets.Count);
+        }
 
         // A journal left by a killed service or a power loss is undone before anything else (ADR-0013).
         var recovered = controller.Recover();
@@ -167,18 +258,29 @@ public sealed partial class WatchService : BackgroundService, IServiceApi
             LogBadProfiles(_logger, ex.Message);
         }
 
+        try
+        {
+            sets.SetRules(_config.ProcessSets);
+        }
+        catch (PolicyException ex)
+        {
+            ServiceLog.Write($"Process Sets rules in {ServicePaths.Config} not used: {ex.Message}");
+        }
+
         if (_config.Paused)
         {
             controller.Pause();
+            sets.Pause();
         }
 
         lock (_gate)
         {
             _controller = controller;
+            _sets = sets;
         }
 
         using var watcher = StartWatcher();
-        ServiceLog.Write($"watching ({_detection}) · profiles: {(_config.Profiles.Count == 0 ? "none" : string.Join(", ", _config.Profiles))}{(_config.Paused ? " · paused" : "")}");
+        ServiceLog.Write($"watching ({_detection}) · profiles: {(_config.Profiles.Count == 0 ? "none" : string.Join(", ", _config.Profiles))} · Process Sets rules: {_config.ProcessSets.Count}{(_config.Paused ? " · paused" : "")}");
 
         while (!stoppingToken.IsCancellationRequested)
         {
@@ -216,7 +318,10 @@ public sealed partial class WatchService : BackgroundService, IServiceApi
         {
             try
             {
-                Log(_controller!.Evaluate(processes));
+                // Rules first: their processes are left alone by the game session (the rule wins, ADR-0019).
+                var plan = _sets!.Plan(processes, _controller!.GameExecutables);
+                Log(_controller.Evaluate(processes, plan.Owned));
+                Log(_sets.Apply(plan, processes), "Process Sets");
             }
             catch (PolicyException ex)
             {
@@ -269,9 +374,49 @@ public sealed partial class WatchService : BackgroundService, IServiceApi
         }
     }
 
+    private (AutoApplyController Controller, ProcessSetController Sets) Controllers() =>
+        _controller is { } c && _sets is { } s ? (c, s) : throw new PolicyException("The service is still starting; try again in a moment.");
+
+    private void ChangeRules(ProcessSetController sets, IReadOnlyList<ProcessSetRule> rules, string message)
+    {
+        Log(sets.SetRules(rules), "Process Sets");
+        _config = _config with { ProcessSets = rules };
+        SaveConfig();
+        ServiceLog.Write($"Process Sets {message}");
+    }
+
+    /// <summary>Applies a rule change right away (the caller waits for the result) and returns the status.</summary>
+    private ServiceStatus PassAndStatus()
+    {
+        Pass();
+        return GetStatus();
+    }
+
+    private (CoreAssignment? Cores, string? Name) GameCores(AutoApplyController controller)
+    {
+        if (controller.Active is not { } profile || _topology is null)
+        {
+            return (null, null);
+        }
+
+        try
+        {
+            return (CoreSelector.SelectGame(_topology, profile.GameCores), profile.Name);
+        }
+        catch (PolicyException)
+        {
+            return (null, null);
+        }
+    }
+
     private ServiceStatus StatusLocked()
     {
         var c = _controller;
+        var sets = _sets;
+        var (game, gameName) = c is null ? (null, null) : GameCores(c);
+        var processSets = sets is null
+            ? new ProcessSetsStatus([], 0)
+            : ProcessSetReport.Status(sets.Rules, sets.LastPlan, sets.JournalEntries, sets.Paused, game, gameName);
         return new ServiceStatus(
             Version,
             c?.State ?? WatchState.Idle,
@@ -280,13 +425,40 @@ public sealed partial class WatchService : BackgroundService, IServiceApi
             [.. (c?.GameProcesses ?? []).Select(p => new ServiceProcess(p.Id, p.Name, p.SessionId))],
             c?.ActiveSinceUtc,
             c?.JournalEntries ?? 0,
-            _detection);
+            _detection,
+            processSets);
     }
 
-    private void Log(WatchUpdate update)
+    private void Log(WatchUpdate update, string? source = null)
     {
         if (update.IsEmpty)
         {
+            return;
+        }
+
+        if (source is not null)
+        {
+            foreach (var note in update.Notes)
+            {
+                ServiceLog.Write(note);
+            }
+
+            var changed = update.Applied.Where(o => o.Status is not (ActionStatus.ProcessExited or ActionStatus.AlreadySet)).ToList();
+            if (changed.Count > 0)
+            {
+                ServiceLog.Write($"{source} applied:" + Environment.NewLine + ApplyReport.FormatApply(changed));
+            }
+
+            if (update.Released.Count > 0)
+            {
+                ServiceLog.Write($"{source} released:" + Environment.NewLine + ApplyReport.FormatRestore(update.Released));
+            }
+
+            if (update.Restored.Count > 0)
+            {
+                ServiceLog.Write($"{source} restored:" + Environment.NewLine + ApplyReport.FormatRestore(update.Restored));
+            }
+
             return;
         }
 

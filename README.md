@@ -25,6 +25,10 @@ zSets applies a small, reversible policy for the length of a game session:
 
 See [docs/policies.md](docs/policies.md) for the layouts, the profile format and the never-touch list.
 
+Next to these **Game Sessions**, **Process Sets** keep any app and the processes it starts on the cores you choose, all
+the time, with no profile (for example OBS on the E-cores). A Process Sets rule always wins over a game session. See
+[docs/process-sets.md](docs/process-sets.md).
+
 ## Not a cheat
 
 zSets is built to stay far away from anything an anti-cheat looks for. It never reads or writes another process's
@@ -62,7 +66,15 @@ The full set of rules is in [SECURITY.md](SECURITY.md) and [ADR-0005](docs/adr/0
    .\zsets.exe service uninstall             # stops it (restoring everything) and removes it
    ```
 
-   Details: [docs/service.md](docs/service.md).
+   With the service running, Process Sets work from a normal terminal:
+
+   ```powershell
+   .\zsets.exe sets add obs64 --cores efficiency  # OBS and its children on the E-cores, from now on
+   .\zsets.exe sets                              # rules, the processes they cover and their cores
+   .\zsets.exe sets remove obs64                 # restores OBS and deletes the rule
+   ```
+
+   Details: [docs/service.md](docs/service.md), [docs/process-sets.md](docs/process-sets.md).
 
 On an Intel Core i7-14700K the core map matches Sysinternals Coreinfo line by line:
 

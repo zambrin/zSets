@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using ZSets.Core.Policies;
+using ZSets.Core.ProcessSets;
 
 namespace ZSets.Core.Watching;
 
@@ -11,7 +12,7 @@ namespace ZSets.Core.Watching;
 public sealed record ServiceConfig
 {
     /// <summary>The schema version this build writes and understands.</summary>
-    public const int CurrentSchemaVersion = 1;
+    public const int CurrentSchemaVersion = 2;
 
     /// <summary>Format version of the document.</summary>
     public int SchemaVersion { get; set; } = CurrentSchemaVersion;
@@ -22,8 +23,11 @@ public sealed record ServiceConfig
     /// </summary>
     public IReadOnlyList<string> Profiles { get; set; } = [];
 
-    /// <summary>True when the user paused automatic applying.</summary>
+    /// <summary>True when the user paused automatic applying (game sessions and Process Sets).</summary>
     public bool Paused { get; set; }
+
+    /// <summary>Process Sets rules in priority order (ADR-0019; added in schema 2).</summary>
+    public IReadOnlyList<ProcessSetRule> ProcessSets { get; set; } = [];
 }
 
 /// <summary>Reads and writes <see cref="ServiceConfig"/>.</summary>
@@ -52,12 +56,18 @@ public static class ServiceConfigJson
             throw new PolicyException($"Invalid service settings JSON: {ex.Message}", ex);
         }
 
-        if (config.SchemaVersion != ServiceConfig.CurrentSchemaVersion)
+        if (config.SchemaVersion is < 1 or > ServiceConfig.CurrentSchemaVersion)
         {
             throw new PolicyException($"Service settings schema {config.SchemaVersion} is not supported (expected {ServiceConfig.CurrentSchemaVersion}).");
         }
 
-        return config;
+        foreach (var rule in config.ProcessSets)
+        {
+            ProcessSetRule.Validate(rule);
+        }
+
+        // Schema 1 files are read as they are and written back as schema 2.
+        return config with { SchemaVersion = ServiceConfig.CurrentSchemaVersion };
     }
 }
 
