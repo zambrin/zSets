@@ -54,7 +54,7 @@ features; that name is the Windows setting on the PC check page.
 | `smt: AllThreads` / `OnePerCore` | Use both threads of each performance core (Hyper-Threading) |
 | `efficiencyClusters` | Add efficiency core groups (4 cores each) |
 | Game chain | Include the launcher and helpers |
-| Session power plan with `HETEROPOLICY` 4 | Boost while playing |
+| Session power plan with `HETEROPOLICY` 4 (preset `boost`, ADR-0020) | Boost while playing (games), Power while it runs: Boost (apps) |
 | Never-touch list | Apps to leave alone (Steam, audio and Windows processes always protected) |
 | Journal entry restored | Undone |
 | Game Sessions | Games (the page) and "Optimizing <game>" (the status) |
@@ -84,14 +84,17 @@ The lighter mode: no profile, no power plan, no game needed. The page is a list 
 and name, a cores tag (Efficiency cores, Performance cores, Custom), how many of its processes are covered now, and a
 switch. **Add app** opens a dialog with the apps running in the user's session (icon, name, path, search box) and a
 Browse button for an exe that is not running. The user picks the app and one of three core choices; "Include apps it
-starts" is on by default. Custom opens the same core picker as Game settings (Hyper-Threading, efficiency core groups).
+starts" is on by default, and "Power while it runs" is None. Custom opens the same core picker as Game settings (Hyper-Threading, efficiency core groups).
 
 What the page explains in plain words:
 
 - Apps on the never-touch list (audio, Windows) and games already in Games are greyed out in the dialog, with the
   reason.
-- While a game is optimized, an app inside the game's chain follows the game; an `InfoBar` says so. A rule that puts
-  an app on cores the game also uses shows a warning tag: "Shares cores with your game".
+- A rule always wins over a game session (ADR-0019): OBS on performance cores stays there even while the game's
+  profile sends the background to the efficiency cores. A rule that puts an app on cores the game also uses shows a
+  warning tag: "Shares cores with your game".
+- Each rule has "Power while it runs" (`ComboBox`: None, Boost), the same power presets as games
+  ([ADR-0020](adr/0020-power-presets-for-games-and-apps.md)). None is the default.
 - Removing a rule or turning its switch off undoes it at once. Activity lists Process Sets changes next to game
   sessions, so nothing looks like it happens by itself.
 
@@ -333,6 +336,7 @@ methods are added; v1 methods keep working for `zsets service status/use/pause/r
 | `deleteProfile` | `{name}` | saved profiles only | Yes |
 | `restoreNow` | none | restores the session now (like pause, without the sticky flag) | Yes |
 | `listProcessSets`, `setProcessSet`, `removeProcessSet`, `enableProcessSet`, `planProcessSet`, `listRunningApps` | see [process-sets.md](process-sets.md) | rules, applied processes, dry run, running apps with what covers them | With ADR-0019 |
+| `listPowerPresets`, `savePowerPreset`, `deletePowerPreset` | see ADR-0020 | shipped and saved presets; save validated against the power-setting allowlist | With ADR-0020 |
 | `getActivity` | `{since}` | session events from the service log and journal | Yes |
 | `exportDiagnostics` | none | path of a zip the user can open | Yes |
 | `getSystemChecks` | none | only the checks a normal user cannot read | If needed |
