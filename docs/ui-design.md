@@ -27,6 +27,7 @@ that everything is undone. It speaks plain language; the measurements and resear
 | **Home** | What zSets is doing now | `InfoBar` (optimized / paused / problem), "Now playing" card with a `ToggleSplitButton` (Optimizing ▾ Pause, Restore now, switch profile), core map, CPU usage `Chart` with a `SelectorBar` (1 min, 10 min, session) |
 | **Games** | Which games it looks after | `CommandBar` (Add game, Scan libraries, Order), featured game banner (hero art + logo), `InfoBar` for new games found, `GridView` of cover cards with an Auto `ToggleSwitch`, `InfoBadge` on the nav item for games not set up |
 | **Game settings** | How zSets helps one game | `BreadcrumbBar`, `SettingsCard` and `SettingsExpander` (Community Toolkit): Optimize automatically, optimization mode (`RadioButtons`), cores for the game (Hyper-Threading switch, efficiency core groups `NumberBox`, launcher and helpers switch), Boost while playing, apps to leave alone, Advanced (view file, reset) |
+| **Apps** (Process Sets) | Keep any app and its children on chosen cores, always, no profile | `CommandBar` (Add app), `ListView` of rules (app icon, name, cores tag, processes now, `ToggleSwitch`), Add app `ContentDialog` (running apps list with icons and search, Browse for an exe, cores `RadioButtons`: Efficiency cores / Performance cores / Custom, "Include apps it starts" switch), `InfoBar` for rules that share cores with the game |
 | **PC check** | Windows and hardware settings that matter for games | `InfoBar` summary, grouped rows (Graphics, Display, Windows, Memory and power) with a status tag and a link to the Windows page; "Your PC" pill strip on Home |
 | **Experimental** (hub) | Opt-in tools for people who like to tinker | Warning `InfoBar` ("May not help"), three cards with a status tag and how long a change lasts |
 | **Experimental › Display and presentation** | MPO and how frames reach the screen | Warning `InfoBar`, display cards, presentation check as four route steps and a result box with Learn more, MPO `RadioButtons` with restart choice |
@@ -34,10 +35,14 @@ that everything is undone. It speaks plain language; the measurements and resear
 | **Experimental › Power extras** | Extra session-only power switches | Warning `InfoBar`, `SettingsCard` "Disable idle while playing" with a `ToggleSwitch`, warnings list |
 | **Activity** | Trust and support | Sessions list (`ItemsView`), changes table (`TableView`), "Safe by design" card, Export diagnostics |
 | **Settings** | The app and the service | `SettingsCard`s: service state and repair (shield buttons), start with Windows, notifications, taskbar badge, theme, processor details, about |
-| **Taskbar and tray** | Control without the window | First-run `ContentDialog`, app notification, `JumpList` (recent games, Pause optimization, Open activity), badge notification while a game is optimized, tray flyout (H.NotifyIcon) with status, mini core map, profile picker, Pause |
+| **Taskbar and tray** | Control without the window | First-run `ContentDialog`, app notification, `JumpList` (recent games, Pause optimization, Open activity), badge notification while a game is optimized, tray flyout (H.NotifyIcon) with status, mini core map, profile picker, Pause, "Apps on efficiency cores" list with a switch per rule |
 
 Window chrome: the `TitleBar` control with a search box (games and settings), back button, Mica backdrop and a
-`NavigationView` (Home, Games, Activity; Settings in the footer).
+`NavigationView` (Home, Games, Apps, Activity; Settings in the footer).
+
+zSets has two modes ([ADR-0019](adr/0019-process-sets-mode.md)): **Game Sessions** (Games page: a profile per game,
+while it runs) and **Process Sets** (Apps page: a rule per app, always). The app never says "Game Mode" for its own
+features; that name is the Windows setting on the PC check page.
 
 ### Plain words
 
@@ -52,6 +57,9 @@ Window chrome: the `TitleBar` control with a search box (games and settings), ba
 | Session power plan with `HETEROPOLICY` 4 | Boost while playing |
 | Never-touch list | Apps to leave alone (Steam, audio and Windows processes always protected) |
 | Journal entry restored | Undone |
+| Game Sessions | Games (the page) and "Optimizing <game>" (the status) |
+| Process Sets rule, `cores: efficiency` | Run <app> on efficiency cores |
+| `children: true` | Include apps it starts |
 
 The game settings screen maps one to one to the profile format, so the app needs no schema change: the core choice is
 "all performance cores, Hyper-Threading on or off, plus 0 to 3 efficiency core groups".
@@ -70,6 +78,26 @@ launcher. The art is read from what the store already keeps on the PC, so it wor
 
 The app only reads these files and copies nothing into the repo or the profile. Missing art never blocks anything.
 
+### Apps (Process Sets)
+
+The lighter mode: no profile, no power plan, no game needed. The page is a list of rules; each row shows the app's icon
+and name, a cores tag (Efficiency cores, Performance cores, Custom), how many of its processes are covered now, and a
+switch. **Add app** opens a dialog with the apps running in the user's session (icon, name, path, search box) and a
+Browse button for an exe that is not running. The user picks the app and one of three core choices; "Include apps it
+starts" is on by default. Custom opens the same core picker as Game settings (Hyper-Threading, efficiency core groups).
+
+What the page explains in plain words:
+
+- Apps on the never-touch list (audio, Windows) and games already in Games are greyed out in the dialog, with the
+  reason.
+- While a game is optimized, an app inside the game's chain follows the game; an `InfoBar` says so. A rule that puts
+  an app on cores the game also uses shows a warning tag: "Shares cores with your game".
+- Removing a rule or turning its switch off undoes it at once. Activity lists Process Sets changes next to game
+  sessions, so nothing looks like it happens by itself.
+
+The tray flyout lists the rules with a switch each, so "OBS on efficiency cores" can be turned off without opening the
+window.
+
 ### PC check
 
 A read-only list of the Windows and hardware settings that matter for games, with a "Your PC" strip of the main ones
@@ -79,7 +107,7 @@ at the bottom of Home. zSets never changes these (MPO is the one exception, in E
 
 | Check | How the app reads it (no elevation) | Worth a look when |
 | --- | --- | --- |
-| Game Mode | `HKCU\Software\Microsoft\GameBar\AutoGameModeEnabled` (missing = on) | Off |
+| Windows Game Mode | `HKCU\Software\Microsoft\GameBar\AutoGameModeEnabled` (missing = on) | Off |
 | Hardware-accelerated GPU scheduling | `D3DKMTQueryAdapterInfo` WDDM 2.7 caps (supported / enabled) | Supported but off |
 | Resizable BAR | D3D12 `OPTIONS16.GPUUploadHeapSupported`, which needs ReBAR; cross-check the CPU-visible VRAM segment size | GPU supports it but it is off (BIOS) |
 | Multiplane overlays | `D3DKMTGetMultiPlaneOverlayCaps` per display (ADR-0018) | Never: information only |
@@ -204,7 +232,8 @@ its power-setting allowlist. New switches land on this page only after the lab s
 ### Core map
 
 One tile per core, grouped as the CPU is built (performance cores, then efficiency cores), filled by load and coloured
-by who owns it: the accent colour for the game, grey for everything else. It is the one technical picture on Home and
+by who owns it: the accent colour for the game, a second colour for apps under a Process Sets rule, grey for
+everything else. It is the one technical picture on Home and
 works the same for a dual-CCD AMD CPU later (two groups by cache instead of by core kind).
 
 ### Preview controls
@@ -303,6 +332,7 @@ methods are added; v1 methods keep working for `zsets service status/use/pause/r
 | `saveProfile` | `{profile}` (JSON) | validated and written to `%ProgramData%\zSets\profiles\<name>.json` | Yes |
 | `deleteProfile` | `{name}` | saved profiles only | Yes |
 | `restoreNow` | none | restores the session now (like pause, without the sticky flag) | Yes |
+| `listProcessSets`, `setProcessSet`, `removeProcessSet`, `enableProcessSet`, `planProcessSet`, `listRunningApps` | see [process-sets.md](process-sets.md) | rules, applied processes, dry run, running apps with what covers them | With ADR-0019 |
 | `getActivity` | `{since}` | session events from the service log and journal | Yes |
 | `exportDiagnostics` | none | path of a zip the user can open | Yes |
 | `getSystemChecks` | none | only the checks a normal user cannot read | If needed |
@@ -358,6 +388,7 @@ milestone 8. `AppNotificationManager` works unpackaged after registration, which
 | Experimental: interrupts view (read-only) | | ✔ after the MVP |
 | Experimental: interrupt pinning with device restart and undo | | ✔ last, behind its own ADR |
 | First-run dialog with one-click service install | ✔ | |
+| Apps page (Process Sets): rules, Add app dialog, tray list | | ✔ right after the MVP, with ADR-0019 |
 | Tray flyout, notifications, taskbar badge, jump list | ✔ | Global hotkey to pause |
 | A/B benchmarking | | Stays a lab script (`tools/lab`), not an app feature |
 
