@@ -1,6 +1,6 @@
-# The zSets app (draft design)
+# The zSets app (design)
 
-**Status:** draft for review (v2, simplified), milestone 7 ([#17](https://github.com/zambrin/zSets/issues/17)). No app code exists yet.
+**Status:** design accepted 2026-12-13 (v2, simplified), milestone 7 ([#17](https://github.com/zambrin/zSets/issues/17)). No app code exists yet; implementation follows in #17.
 Screens: [design canvas](https://claude.ai/artifact/TVRHJTXRAJTRkGVWZCDEiC). Decision record:
 [ADR-0017](adr/0017-app-talks-to-the-service-through-pipe-protocol-v2.md).
 

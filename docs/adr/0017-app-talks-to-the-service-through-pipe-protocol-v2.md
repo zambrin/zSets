@@ -1,7 +1,7 @@
 # 0017. Let the app talk to the service through pipe protocol v2
 
-- **Status:** Proposed
-- **Date:** 2026-12-12
+- **Status:** Accepted
+- **Date:** 2026-12-12 (accepted 2026-12-13)
 
 ## Context
 
@@ -23,6 +23,10 @@ file. The draft design is in [ui-design.md](../ui-design.md).
   every save with the caller's SID.
 - Contracts move to `ZSets.Core` and a new `ZSets.Client` library holds the pipe client, so both sides share one
   definition and the client is tested on Linux.
+- Later features add their own methods to the same protocol, each under its ADR: display and MPO
+  ([ADR-0018](0018-mpo-check-and-toggle.md)), Process Sets ([ADR-0019](0019-process-sets-mode.md)), zSets power plans
+  ([ADR-0020](0020-zsets-power-plans-for-games-and-apps.md)), and the Experimental restore point and interrupt methods
+  listed in [ui-design.md](../ui-design.md). `hello` reports which ones the service has as capabilities.
 - Per-core load, interrupt and DPC figures are read by the app from PDH counters, which a normal user can read; the
   service gets no metrics method for now.
 
