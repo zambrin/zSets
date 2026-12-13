@@ -29,6 +29,12 @@ public static class ServicePaths
     /// <summary>Log files, one per day.</summary>
     public static string Logs => Path.Combine(Home, "logs");
 
+    /// <summary>Journal of the shared session power plan (ADR-0020).</summary>
+    public static string PowerJournal => Path.Combine(Home, "power.journal.json");
+
+    /// <summary>Saved zSets power plans, written only by the service (ADR-0020).</summary>
+    public static string PowerPlans => Path.Combine(Home, "power-plans");
+
     /// <summary>Extra profile files the service may use, by file name without <c>.json</c>.</summary>
     public static string Profiles => Path.Combine(Home, "profiles");
 

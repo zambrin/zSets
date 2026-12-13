@@ -42,7 +42,8 @@ public sealed record PowerOutcome(PowerChange Change, string Message)
 /// <param name="journal">The open journal.</param>
 /// <param name="profile">The profile; only its <see cref="Profile.Power"/> section is used.</param>
 /// <param name="time">Clock for journal timestamps.</param>
-public sealed class PowerSession(IPowerControl power, JournalSession journal, Profile profile, TimeProvider time)
+/// <param name="plans">Where the profile's <see cref="PowerRules.Plan"/> is looked up; shipped plans only when null.</param>
+public sealed class PowerSession(IPowerControl power, JournalSession journal, Profile profile, TimeProvider time, PowerPlanCatalog? plans = null)
 {
     /// <summary>Name prefix of the plans zSets creates.</summary>
     public const string SchemeNamePrefix = "zSets session";
@@ -110,12 +111,14 @@ public sealed class PowerSession(IPowerControl power, JournalSession journal, Pr
         }
 
         var previousName = power.GetSchemeName(active.Value) is { IsOk: true } n ? n.Value! : "unnamed plan";
-        var settings = new List<(PowerSettingId Id, uint Value)>();
-        foreach (var (key, value) in profile.Power.Settings)
+        List<(PowerSettingId Id, uint Value)> settings;
+        try
         {
-            // The validator already checked every key.
-            PowerSettings.TryResolve(key, out var id, out _);
-            settings.Add((id, value));
+            settings = [.. profile.Power.Resolve(plans)];
+        }
+        catch (PolicyException ex)
+        {
+            return Fail(ex.Message);
         }
 
         var entry = new PowerPlanEntry

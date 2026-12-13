@@ -1,3 +1,4 @@
+using ZSets.Core.Power;
 namespace ZSets.Core.Policies;
 
 /// <summary>Which processes a profile steers (ADR-0004).</summary>
@@ -182,4 +183,34 @@ public sealed record PowerRules
     /// to value. Each value is written for both AC and DC. Only with <see cref="PowerMode.Session"/>.
     /// </summary>
     public IReadOnlyDictionary<string, uint> Settings { get; set; } = new Dictionary<string, uint>();
+
+    /// <summary>
+    /// Name of a zSets power plan (ADR-0020), for example <c>boost</c>, used instead of <see cref="Settings"/>. Only with
+    /// <see cref="PowerMode.Session"/>.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? Plan { get; set; }
+
+    /// <summary>The settings of the session plan: the named plan's (looked up in <paramref name="plans"/>) or the inline ones.</summary>
+    /// <param name="plans">Where to find a named plan; shipped plans only when null.</param>
+    /// <returns>Setting IDs and values; empty with <see cref="PowerMode.Coexist"/>.</returns>
+    /// <exception cref="PolicyException">The named plan does not exist.</exception>
+    public IReadOnlyList<(PowerSettingId Id, uint Value)> Resolve(PowerPlanCatalog? plans = null)
+    {
+        if (Mode == PowerMode.Coexist)
+        {
+            return [];
+        }
+
+        if (Plan is { } name)
+        {
+            return (plans ?? new PowerPlanCatalog()).Get(name).Resolve();
+        }
+
+        return [.. Settings.Select(kv =>
+        {
+            PowerSettings.TryResolve(kv.Key, out var id, out _);
+            return (id, kv.Value);
+        })];
+    }
 }

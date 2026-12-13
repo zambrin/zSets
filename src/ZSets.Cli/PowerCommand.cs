@@ -14,6 +14,9 @@ internal static class PowerCommand
 {
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
+    /// <summary>Shipped plans and the ones saved through the service (read only here).</summary>
+    public static PowerPlanCatalog Plans { get; } = new(ZSets.Service.ServicePaths.PowerPlans);
+
     public static int Run(string[] options)
     {
         if (options.Length > 1 || (options.Length == 1 && options[0].StartsWith("--", StringComparison.Ordinal)))
@@ -41,9 +44,8 @@ internal static class PowerCommand
         var wanted = new Dictionary<PowerSettingId, uint>();
         if (profile is { Power.Mode: PowerMode.Session })
         {
-            foreach (var (key, value) in profile.Power.Settings)
+            foreach (var (id, value) in profile.Power.Resolve(Plans))
             {
-                PowerSettings.TryResolve(key, out var id, out _);
                 wanted[id] = value;
             }
         }

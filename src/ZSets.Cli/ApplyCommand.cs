@@ -126,7 +126,7 @@ internal static class ApplyCommand
 
         var journal = JournalSession.Start(store, profile.Name, Environment.ProcessId, TimeProvider.System);
         var applier = new Applier(control, journal, TimeProvider.System);
-        var powerSession = new PowerSession(power, journal, profile, TimeProvider.System);
+        var powerSession = new PowerSession(power, journal, profile, TimeProvider.System, PowerCommand.Plans);
         var gate = new Lock();
         var restored = false;
 

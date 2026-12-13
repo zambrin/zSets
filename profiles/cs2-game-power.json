@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
   "name": "cs2-game-power",
-  "description": "CS2, Game + session power plan: cs2-game (game chain on all 16 P-core threads) plus, while CS2 runs, a copy of the active plan with HETEROPOLICY 4, which keeps the E-cores unparked so they take the DPCs and interrupts that policy 0 puts on CPU 0 and the P-cores (about +9% average FPS on the lab i7-14700K, 2026-12-12). USB selective suspend is also off in the copy (user decision, 2026-12-12; peripherals in use are not suspended anyway, see docs/research/2026-12-12-power-plan-tweaks.md). The previous plan comes back when CS2 exits.",
+  "description": "CS2, Game + session power plan: cs2-game (game chain on all 16 P-core threads) plus, while CS2 runs, a copy of the active plan with the zSets power plan boost: HETEROPOLICY 4, which keeps the E-cores unparked so they take the DPCs and interrupts that policy 0 puts on CPU 0 and the P-cores (about +9% average FPS on the lab i7-14700K, 2026-12-12). USB selective suspend is also off in the copy (user decision, 2026-12-12; peripherals in use are not suspended anyway, see docs/research/2026-12-12-power-plan-tweaks.md). The previous plan comes back when CS2 exits.",
   "executables": ["cs2.exe"],
   "policy": "Game",
   "gameCores": { "performanceCores": true, "smt": "AllThreads", "efficiencyClusters": 0 },
   "chain": { "enabled": true, "launchers": [], "includeLauncherTree": true },
-  "power": { "mode": "Session", "settings": { "HETEROPOLICY": 4, "2a737441-1930-4402-8d77-b2bebba308a3/48e6b7a6-50f5-4782-a5d4-53bb8f07e226": 0 } },
+  "power": { "mode": "Session", "plan": "boost" },
   "neverTouch": []
 }

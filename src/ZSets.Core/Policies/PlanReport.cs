@@ -202,6 +202,8 @@ public static class PlanReport
         ArgumentNullException.ThrowIfNull(power);
         return power.Mode == PowerMode.Coexist
             ? "not touched (coexist with Windows)"
-            : "zSets session plan while the game runs: " + string.Join(", ", power.Settings.Select(s => string.Create(Inv, $"{s.Key}={s.Value}")));
+            : power.Plan is { } plan
+                ? $"zSets power plan {plan} while the game runs"
+                : "zSets session plan while the game runs: " + string.Join(", ", power.Settings.Select(s => string.Create(Inv, $"{s.Key}={s.Value}")));
     }
 }
