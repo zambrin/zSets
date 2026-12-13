@@ -86,6 +86,13 @@ internal static class ServiceCommand
             return 1;
         }
 
+        if (status.Power is { SessionPlan: { } plan })
+        {
+            Console.Error.WriteLine(
+                $"error: the zSets service runs the power plan {plan}. Pause it first with zsets service pause (zsets service resume afterwards).");
+            return 1;
+        }
+
         return null;
     }
 
@@ -236,7 +243,7 @@ internal static class ServiceCommand
 
         var left = 0;
         var found = false;
-        foreach (var path in new[] { ServicePaths.Journal, ServicePaths.ProcessSetsJournal })
+        foreach (var path in new[] { ServicePaths.Journal, ServicePaths.ProcessSetsJournal, ServicePaths.PowerJournal })
         {
             var journal = JournalSession.Open(new FileJournalStore(path));
             if (journal is null)
@@ -277,6 +284,17 @@ internal static class ServiceCommand
         {
             var owned = sets.Rules.Sum(r => r.Processes.Count);
             Console.WriteLine($"Sets        {sets.Rules.Count} rule(s), {owned} process(es) on chosen cores, {sets.JournalEntries} change(s) (zsets sets)");
+        }
+
+        if (status.Power is { } power && (power.SessionPlan is not null || power.Problem is not null))
+        {
+            Console.WriteLine(power.SessionPlan is { } plan
+                ? $"Power       {plan}: {string.Join(", ", power.Settings.Select(s => $"{s.Setting}={s.Value}"))}"
+                : $"Power       not changed: {power.Problem}");
+            foreach (var conflict in power.Conflicts)
+            {
+                Console.WriteLine($"            conflict: {conflict}");
+            }
         }
 
         return 0;

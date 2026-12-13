@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using ZSets.Core.Policies;
+using ZSets.Core.Power;
 using ZSets.Core.ProcessSets;
 
 namespace ZSets.Core.Watching;
@@ -33,6 +34,27 @@ public sealed record ProcessSetRuleStatus(
 /// <param name="JournalEntries">Changes recorded in the Process Sets journal.</param>
 public sealed record ProcessSetsStatus(IReadOnlyList<ProcessSetRuleStatus> Rules, int JournalEntries);
 
+/// <summary>One setting of the shared session power plan.</summary>
+/// <param name="Setting">Alias or GUID pair.</param>
+/// <param name="Value">Value (AC and DC).</param>
+/// <param name="Owner">The game or app whose plan set it.</param>
+public sealed record PowerSettingStatus(string Setting, uint Value, string Owner);
+
+/// <summary>The shared session power plan (ADR-0020).</summary>
+/// <param name="SessionPlan">Name of the zSets copy, or null when none is active.</param>
+/// <param name="Owners">Games and apps that want a plan now, highest priority first.</param>
+/// <param name="Settings">The merged settings.</param>
+/// <param name="Conflicts">Settings two owners want differently, with the winner.</param>
+/// <param name="Problem">Why the plan could not be applied, until the owners change.</param>
+public sealed record PowerStatus(
+    string? SessionPlan, IReadOnlyList<string> Owners, IReadOnlyList<PowerSettingStatus> Settings, IReadOnlyList<string> Conflicts, string? Problem);
+
+/// <summary>A zSets power plan the service knows.</summary>
+/// <param name="Plan">The plan.</param>
+/// <param name="Shipped">True for plans shipped with zSets (read only).</param>
+/// <param name="UsedBy">Enabled profiles and Process Sets rules that name it.</param>
+public sealed record PowerPlanStatus(PowerPlan Plan, bool Shipped, IReadOnlyList<string> UsedBy);
+
 /// <summary>What <c>getStatus</c> (and every other method) returns.</summary>
 /// <param name="Version">Version of the service.</param>
 /// <param name="State">Idle, Active or Paused.</param>
@@ -44,6 +66,8 @@ public sealed record ProcessSetsStatus(IReadOnlyList<ProcessSetRuleStatus> Rules
 /// <param name="Detection"><c>etw</c>, or <c>polling</c> when the ETW session could not start.</param>
 /// <param name="ProcessSets">Process Sets rules and what they own (null from a service older than ADR-0019).</param>
 /// <param name="Preview">What a rule would do, filled only by <c>planProcessSet</c>.</param>
+/// <param name="Power">The shared session power plan (null from a service older than ADR-0020).</param>
+/// <param name="PowerPlans">Every zSets power plan (null from a service older than ADR-0020).</param>
 public sealed record ServiceStatus(
     string Version,
     WatchState State,
@@ -54,7 +78,9 @@ public sealed record ServiceStatus(
     int JournalEntries,
     string Detection,
     ProcessSetsStatus? ProcessSets = null,
-    ProcessSetRuleStatus? Preview = null);
+    ProcessSetRuleStatus? Preview = null,
+    PowerStatus? Power = null,
+    IReadOnlyList<PowerPlanStatus>? PowerPlans = null);
 
 /// <summary>What the service offers over its named pipe. Every method returns the status after the call.</summary>
 public interface IServiceApi
@@ -101,6 +127,18 @@ public interface IServiceApi
     /// <returns>The status with <see cref="ServiceStatus.Preview"/> filled in.</returns>
     /// <exception cref="PolicyException">The rule is invalid.</exception>
     ServiceStatus PlanProcessSet(ProcessSetRule rule);
+
+    /// <summary>Validates and saves a zSets power plan; a plan in use is applied with its new settings.</summary>
+    /// <param name="plan">The plan.</param>
+    /// <returns>The status.</returns>
+    /// <exception cref="PolicyException">The plan is invalid or has a shipped plan's name.</exception>
+    ServiceStatus SavePowerPlan(PowerPlan plan);
+
+    /// <summary>Deletes a saved zSets power plan.</summary>
+    /// <param name="name">The plan's name.</param>
+    /// <returns>The status.</returns>
+    /// <exception cref="PolicyException">The plan is shipped, missing, or named by a profile or rule.</exception>
+    ServiceStatus DeletePowerPlan(string name);
 }
 
 /// <summary>Thrown by the client side when the service answers with an error or something unreadable.</summary>
@@ -131,7 +169,9 @@ public sealed class ServiceRpcException : Exception
 /// The service's pipe protocol (ADR-0016): JSON-RPC 2.0, one UTF-8 JSON message per line, one request per connection
 /// or several in a row. Methods: <c>getStatus</c>, <c>setProfiles</c> (<c>{"profiles":[...]}</c>), <c>pause</c>,
 /// <c>resume</c>, and for Process Sets (ADR-0019) <c>setProcessSet</c> and <c>planProcessSet</c> (<c>{"rule":{...}}</c>),
-/// <c>removeProcessSet</c> (<c>{"app":"obs64"}</c>), <c>enableProcessSet</c> (<c>{"app":"obs64","enabled":false}</c>). The framing matches StreamJsonRpc's newline-delimited handler, so the tray app can use either.
+/// <c>removeProcessSet</c> (<c>{"app":"obs64"}</c>), <c>enableProcessSet</c> (<c>{"app":"obs64","enabled":false}</c>),
+/// and for zSets power plans (ADR-0020) <c>savePowerPlan</c> (<c>{"plan":{...}}</c>) and <c>deletePowerPlan</c>
+/// (<c>{"name":"mine"}</c>). The framing matches StreamJsonRpc's newline-delimited handler, so the tray app can use either.
 /// </summary>
 public static class ServiceRpc
 {
@@ -172,6 +212,17 @@ public static class ServiceRpc
             new RpcRequest { Id = id, Method = method, Params = new RpcParams { Rule = rule, App = app, Enabled = enabled } },
             ServiceJsonContext.Default.RpcRequest);
 
+    /// <summary>Builds a power plan request line (without the newline).</summary>
+    /// <param name="id">Request ID.</param>
+    /// <param name="method"><c>savePowerPlan</c> or <c>deletePowerPlan</c>.</param>
+    /// <param name="plan">The plan, for save.</param>
+    /// <param name="name">The name, for delete.</param>
+    /// <returns>JSON text.</returns>
+    public static string PowerPlanRequest(int id, string method, PowerPlan? plan = null, string? name = null) =>
+        JsonSerializer.Serialize(
+            new RpcRequest { Id = id, Method = method, Params = new RpcParams { Plan = plan, Name = name } },
+            ServiceJsonContext.Default.RpcRequest);
+
     /// <summary>Handles one request line on the service side. Never throws for bad input: errors become responses.</summary>
     /// <param name="line">The request.</param>
     /// <param name="api">The service.</param>
@@ -207,7 +258,10 @@ public static class ServiceRpc
                 "planProcessSet" when p?.Rule is { } rule => api.PlanProcessSet(rule),
                 "removeProcessSet" when p?.App is { Length: > 0 } app => api.RemoveProcessSet(app),
                 "enableProcessSet" when p is { App: { Length: > 0 } app, Enabled: { } on } => api.EnableProcessSet(app, on),
-                "setProfiles" or "setProcessSet" or "planProcessSet" or "removeProcessSet" or "enableProcessSet" => null,
+                "savePowerPlan" when p?.Plan is { } plan => api.SavePowerPlan(plan),
+                "deletePowerPlan" when p?.Name is { Length: > 0 } name => api.DeletePowerPlan(name),
+                "setProfiles" or "setProcessSet" or "planProcessSet" or "removeProcessSet" or "enableProcessSet"
+                    or "savePowerPlan" or "deletePowerPlan" => null,
                 _ => throw new MissingMethodException(request.Method),
             };
             return status is null
@@ -284,6 +338,12 @@ internal sealed record RpcParams
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? Enabled { get; set; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public PowerPlan? Plan { get; set; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Name { get; set; }
 }
 
 /// <summary>A JSON-RPC 2.0 response.</summary>

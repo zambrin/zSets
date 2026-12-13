@@ -1,4 +1,5 @@
 using ZSets.Core.Policies;
+using ZSets.Core.Power;
 using ZSets.Core.ProcessSets;
 using ZSets.Core.Watching;
 
@@ -68,6 +69,26 @@ public sealed class ServiceRpcTests
             var i = Rules.FindIndex(r => r.IsFor(app));
             Rules[i] = Rules[i] with { Enabled = enabled };
             return WithRules();
+        }
+
+        public List<PowerPlan> Plans { get; } = [];
+
+        public ServiceStatus SavePowerPlan(PowerPlan plan)
+        {
+            PowerPlan.Validate(plan);
+            Plans.RemoveAll(p => p.Name == plan.Name);
+            Plans.Add(plan);
+            return GetStatus() with { PowerPlans = [.. Plans.Select(p => new PowerPlanStatus(p, false, []))] };
+        }
+
+        public ServiceStatus DeletePowerPlan(string name)
+        {
+            if (Plans.RemoveAll(p => p.Name == name) == 0)
+            {
+                throw new PolicyException($"There is no saved power plan named {name}.");
+            }
+
+            return GetStatus() with { PowerPlans = [.. Plans.Select(p => new PowerPlanStatus(p, false, []))] };
         }
 
         public ServiceStatus PlanProcessSet(ProcessSetRule rule) =>
@@ -194,6 +215,23 @@ public sealed class ServiceRpcTests
 
         var removed = Send(ServiceRpc.ProcessSetRequest(4, "removeProcessSet", app: "obs64"));
         Assert.Empty(removed.ProcessSets!.Rules);
+    }
+
+    [Fact]
+    public void Power_plan_methods_round_trip()
+    {
+        var plan = new PowerPlan { Name = "boost-noidle", Settings = new Dictionary<string, uint> { ["HETEROPOLICY"] = 4 }, Experimental = new Dictionary<string, uint> { ["IDLEDISABLE"] = 1 } };
+
+        var saved = Send(ServiceRpc.PowerPlanRequest(1, "savePowerPlan", plan: plan));
+        var back = Assert.Single(saved.PowerPlans!).Plan;
+        Assert.Equal(1u, back.Experimental["IDLEDISABLE"]);
+        Assert.Equal(4u, back.Settings["HETEROPOLICY"]);
+
+        Assert.Empty(Send(ServiceRpc.PowerPlanRequest(2, "deletePowerPlan", name: "boost-noidle")).PowerPlans!);
+        Assert.Throws<ServiceRpcException>(() => Send(ServiceRpc.PowerPlanRequest(3, "deletePowerPlan", name: "boost-noidle")));
+        Assert.Contains($"{ServiceRpc.InvalidParams}", ServiceRpc.Handle(ServiceRpc.PowerPlanRequest(4, "savePowerPlan"), _api), StringComparison.Ordinal);
+        Assert.Contains("\"power\":\"boost\"", ServiceRpc.ProcessSetRequest(5, "setProcessSet", new ProcessSetRule { App = "handbrake", Power = "boost" }), StringComparison.Ordinal);
+        Assert.DoesNotContain("\"power\"", ServiceRpc.ProcessSetRequest(6, "setProcessSet", new ProcessSetRule { App = "obs64" }), StringComparison.Ordinal);
     }
 
     [Fact]

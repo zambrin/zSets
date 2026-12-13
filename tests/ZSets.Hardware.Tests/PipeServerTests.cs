@@ -33,6 +33,10 @@ public sealed class PipeServerTests
         public ServiceStatus EnableProcessSet(string app, bool enabled) => GetStatus();
 
         public ServiceStatus PlanProcessSet(ProcessSetRule rule) => GetStatus();
+
+        public ServiceStatus SavePowerPlan(ZSets.Core.Power.PowerPlan plan) => GetStatus();
+
+        public ServiceStatus DeletePowerPlan(string name) => GetStatus();
     }
 
     [Fact]

@@ -163,6 +163,7 @@ Schema version 1. Only `name` and `executables` are required; everything else ha
   },
   "power": {                            // the power plan during the game (ADR-0015, docs/power.md)
     "mode": "Coexist",                  // Coexist: never touched | Session: zSets copy while the game runs
+    "plan": "boost",                    // Session: a zSets power plan (docs/power.md#zsets-power-plans), or instead:
     "settings": {}                      // Session only: { "CPMINCORES1": 100 }, alias or subgroup/setting GUIDs
   },
   "neverTouch": []                      // extra protected names; * wildcards allowed
@@ -176,7 +177,8 @@ Rules checked when a profile is read (all problems are reported at once):
 - the game gets at least one core; `background.efficiencyClusters` is 1 or more when set;
 - `scope: Listed` needs `processes`;
 - `chain.launchers` has no empty entry, does not match the game's executables and names no shell process;
-- `power.settings` only with `mode: Session`, not empty there, known aliases or GUID pairs, values in range, no setting twice.
+- `power.plan` and `power.settings` only with `mode: Session`, which needs exactly one of them; settings are known aliases or
+  GUID pairs, values in range, no setting twice. The service refuses a profile whose plan does not exist.
 
 Rules checked against the CPU: P-cores need a hybrid CPU; the E-core clusters asked for must exist; something must be
 left for the background.
@@ -190,7 +192,7 @@ left for the background.
 | `cs2-inverse` | Inverse | chain untouched (P-cores kept free) | E-cores, EcoQoS, BelowNormal |
 | `cs2-game` | Game | chain (Steam, helpers, cs2) on 16 P-core threads | untouched |
 | `cs2-game-exe` | Game | only `cs2.exe` on 16 P-core threads (chain off, the pre-ADR-0014 behavior) | untouched |
-| `cs2-game-power` | Game | chain on 16 P-core threads; while CS2 runs, session plan with `HETEROPOLICY` 4 (about +9% FPS in the lab) and USB selective suspend off | untouched |
+| `cs2-game-power` | Game | chain on 16 P-core threads; while CS2 runs, the zSets power plan `boost`: `HETEROPOLICY` 4 (about +9% FPS in the lab) and USB selective suspend off | untouched |
 | `cs2-game-power-skip0` | Game | as `cs2-game-power`, without logical 0-1 (experiment, -1%) | untouched |
 | `cs2-game-power-steer1` | Game | as `cs2-game-power`, plus interrupt steering mode 1 "Any processor" (experiment, -1%) | untouched |
 | `cs2-game-power-steer4` | Game | as `cs2-game-power`, plus interrupt steering mode 4 "Lock Interrupt Routing" (experiment, -8%) | untouched |
