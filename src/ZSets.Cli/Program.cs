@@ -22,6 +22,10 @@ internal static class Program
           zsets status                             Show whether a profile is applied and what would be undone
           zsets power [<profile>]                  Show the active power plan and the settings zSets knows;
                                                    with a profile, what its session plan would change
+          zsets display                            Show each display's overlay (MPO) planes and the MPO registry values
+          zsets present <game> [options]           Record a few seconds of the running game with PresentMon and show
+                                                   how its frames reach the screen (present mode)
+          zsets mpo default|lowfps|off|undo        Switch MPO (elevated; applies after a restart)
           zsets diag [--out <file>]                Write a diagnostics zip (topology, logs, journal, process names)
           zsets service <command>                  Run zSets in the background: apply when the game starts
           zsets --version                          Show the version and commit
@@ -44,6 +48,18 @@ internal static class Program
           --duration <s> Hold for <s> seconds, then restore (for scripted benchmark runs)
           --interval <s> How often to look for new processes while holding (default 2)
 
+        Options for present:
+          <game>              A running process name (cs2.exe) or process ID
+          --seconds <s>       How long to record (default 5)
+          --presentmon <exe>  PresentMon.exe to use (default: next to zsets.exe, then PATH)
+          --keep <file>       Keep the PresentMon CSV at <file>
+          --from <file>       Summarize a PresentMon CSV instead of recording
+
+        Modes for mpo (ADR-0018; the values from before zSets' first change are saved, zsets mpo undo puts them back):
+          default   Delete the three values: Windows decides
+          lowfps    OverlayMinFPS 0: MPO stays on and keeps low frame rate games on overlay planes
+          off       DisableOverlays 1 and OverlayTestMode 5: MPO off on old and new Windows builds
+
         Commands for service (install, uninstall, start, stop and restore need an elevated terminal):
           install [<profile>...]  Copy zsets.exe to Program Files, register the zSets service and start it
           uninstall               Stop the service (restoring everything) and remove it
@@ -53,7 +69,7 @@ internal static class Program
           pause | resume          Restore now and stop applying / apply again
           restore                 Undo a service journal by hand while the service is stopped
 
-        zsets topology, profiles, plan, status, power and diag only read information: they change nothing and open no
+        zsets topology, profiles, plan, status, power, display and diag only read information: they change nothing and open no
         process handle. zsets apply records every change, with the value it replaced, in an undo journal before making
         it; zsets restore (or stopping zsets apply) puts the old values back. The game only ever gets a CPU Set.
         A profile with a power section in Session mode also activates a copy of the active power plan while the game
@@ -79,10 +95,13 @@ internal static class Program
                 ["diag", .. var rest] => DiagCommand.Run(rest),
                 ["service", .. var rest] => ServiceCommand.Run(rest),
                 ["power", .. var rest] => PowerCommand.Run(rest),
+                ["display", .. var rest] => DisplayCommand.Display(rest),
+                ["present", .. var rest] => DisplayCommand.Present(rest),
+                ["mpo", .. var rest] => DisplayCommand.Mpo(rest),
                 _ => Fail($"Unknown command: {string.Join(' ', args)}"),
             };
         }
-        catch (Exception ex) when (ex is TopologyException or PolicyException or ZSets.Core.Applying.JournalException or System.ComponentModel.Win32Exception or IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is TopologyException or FormatException or PolicyException or ZSets.Core.Applying.JournalException or System.ComponentModel.Win32Exception or IOException or UnauthorizedAccessException)
         {
             Console.Error.WriteLine($"error: {ex.Message}");
             return 1;

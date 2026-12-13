@@ -22,3 +22,4 @@ New ADRs start from [template.md](template.md) and land in the same pull request
 | [0015](0015-session-power-plan-follows-the-game.md) | Run the session power plan only while the game runs, with a logon safety net | Accepted |
 | [0016](0016-windows-service-with-etw-detection.md) | Run as a LocalSystem service that reacts to ETW process events | Accepted |
 | [0017](0017-app-talks-to-the-service-through-pipe-protocol-v2.md) | Let the app talk to the service through pipe protocol v2 | Proposed |
+| [0018](0018-mpo-check-and-toggle.md) | Check the presentation path with bundled PresentMon and toggle MPO through both registry values | Accepted |

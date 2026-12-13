@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "name": "cs2-game-power-hpcpu",
+  "description": "CS2 experiment: cs2-game-power plus the processor block of the stock High performance plan while CS2 runs (time check interval 15 ms, rocket increase policy, increase/decrease thresholds 30/10, overutilization 60, soft park latency 1000, boost policy 100, minimum processor state 100 on both classes). EPP stays as in the active plan (EPP 0 was measured on 2026-12-12). Tests the 'Bitsum Highest Performance' idea: no frequency scaling below base, faster reaction.",
+  "executables": ["cs2.exe"],
+  "policy": "Game",
+  "gameCores": { "performanceCores": true, "smt": "AllThreads", "efficiencyClusters": 0 },
+  "chain": { "enabled": true, "launchers": [], "includeLauncherTree": true },
+  "power": { "mode": "Session", "settings": { "HETEROPOLICY": 4, "54533251-82be-4824-96c1-47b60b740d00/4d2b0152-7d5c-498b-88e2-34345392a2c5": 15, "54533251-82be-4824-96c1-47b60b740d00/465e1f50-b610-473a-ab58-00d1077dc418": 2, "54533251-82be-4824-96c1-47b60b740d00/06cadf0e-64ed-448a-8927-ce7bf90eb35d": 30, "54533251-82be-4824-96c1-47b60b740d00/12a0ab44-fe28-4fa9-b3bd-4b64f44960a6": 10, "54533251-82be-4824-96c1-47b60b740d00/40fbefc7-2e9d-4d25-a185-0cfd8574bac6": 1, "54533251-82be-4824-96c1-47b60b740d00/943c8cb6-6f93-4227-ad87-e9a3feec08d1": 60, "54533251-82be-4824-96c1-47b60b740d00/97cfac41-2217-47eb-992d-618b1977c907": 1000, "54533251-82be-4824-96c1-47b60b740d00/45bcc044-d885-43e2-8605-ee0ec6e96b59": 100, "PROCTHROTTLEMIN": 100, "PROCTHROTTLEMIN1": 100 } },
+  "neverTouch": []
+}

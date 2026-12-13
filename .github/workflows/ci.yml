@@ -83,6 +83,14 @@ jobs:
           & $exe power cs2-game-power-skip0;                   if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & $exe plan cs2-isolate --from tests/ZSets.Core.Tests/Fixtures/i7-14700K.json; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & $exe plan cs2-game-power-skip0 --from tests/ZSets.Core.Tests/Fixtures/i7-14700K.json; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $exe display;                                      if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $exe present --from tests/ZSets.Core.Tests/Fixtures/presentmon-sample.csv; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # The runner is a throwaway elevated VM: switch MPO off and undo it, checking the registry each time.
+          & $exe mpo off;                                      if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ((Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\GraphicsDrivers').DisableOverlays -ne 1) { Write-Error "DisableOverlays not set"; exit 1 }
+          if ((Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\Dwm').OverlayTestMode -ne 5) { Write-Error "OverlayTestMode not set"; exit 1 }
+          & $exe mpo undo;                                     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ($null -ne (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\GraphicsDrivers').DisableOverlays) { Write-Error "DisableOverlays left behind"; exit 1 }
           & $exe restore;                                      if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & $exe diag --out diag.zip;                          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if (-not (Test-Path diag.zip)) { Write-Error "diag.zip missing"; exit 1 }

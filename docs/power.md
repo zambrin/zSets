@@ -15,7 +15,8 @@ when the game exits. The decisions are in [ADR-0006](adr/0006-session-scoped-pow
 ```jsonc
 "power": {
   "mode": "Session",
-  "settings": { "HETEROPOLICY": 4 }      // E-cores stay unparked and take DPCs off CPU 0 and the P-cores
+  "settings": { "HETEROPOLICY": 4,       // E-cores stay unparked and take DPCs off CPU 0 and the P-cores
+                "2a737441-1930-4402-8d77-b2bebba308a3/48e6b7a6-50f5-4782-a5d4-53bb8f07e226": 0 }  // USB selective suspend off
 }
 ```
 
@@ -45,7 +46,9 @@ Lab values (i7-14700K, stock Balanced, 2026-10-24): `CPMINCORES1 = 0` (all P-cor
 
 Measured on CS2 (2026-12-12, [research note](research/2026-12-12-power-and-isolation-candidates.md)): `HETEROPOLICY`
 4 gives about +9% average FPS with the game's CPU Set (+6% without), confirmed over 18 runs; `CPMINCORES1 = 100`
-and EPP 0 give nothing measurable. `cs2-game-power` therefore sets `HETEROPOLICY` 4 only. The gain comes from DPCs leaving CPU 0: policy 0 keeps
+and EPP 0 give nothing measurable. `cs2-game-power` therefore sets `HETEROPOLICY` 4, plus USB selective suspend off (user decision; an active
+peripheral is not suspended anyway, so it is a safeguard rather than a measured gain, see the
+[power plan tweaks note](research/2026-12-12-power-plan-tweaks.md)). The gain comes from DPCs leaving CPU 0: policy 0 keeps
 about 10% DPC time on CPU 0 even with every core unparked, policy 4 runs them on the E-cores.
 
 ## Lifecycle
