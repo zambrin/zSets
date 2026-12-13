@@ -401,7 +401,9 @@ public sealed partial class WatchService : BackgroundService, IServiceApi
 
         try
         {
-            return (CoreSelector.SelectGame(_topology, profile.GameCores), profile.Name);
+            // Name the game the user sees (cs2), not the profile (cs2-inverse-game).
+            var game = controller.GameProcesses.Count > 0 ? controller.GameProcesses[0].Name : profile.Name;
+            return (CoreSelector.SelectGame(_topology, profile.GameCores), game);
         }
         catch (PolicyException)
         {
