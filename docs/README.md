@@ -7,6 +7,7 @@
 | [power.md](power.md) | The session power plan: modes, settings, `zsets power`, crash and reboot safety |
 | [applying.md](applying.md) | `zsets apply / restore / status / diag`, the undo journal and how restore decides |
 | [service.md](service.md) | `zsets service ...`: the background service, ETW detection, files and pipe protocol |
+| [process-sets.md](process-sets.md) | Process Sets: rules that keep any app and its children on chosen cores, `zsets sets ...` |
 | [roadmap.md](roadmap.md) | Milestones and how they depend on each other |
 | [adr/](adr/README.md) | Architecture decision records: one file per decision |
 | [research/](research/README.md) | Hypotheses, lab machine inventory, measurement results |

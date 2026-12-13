@@ -1,0 +1,119 @@
+# Process Sets
+
+**Status:** design ([ADR-0019](adr/0019-process-sets-mode.md), Proposed). No code yet.
+
+Process Sets keep an app and the processes it starts on the cores you choose, all the time, with no profile and no
+power plan. Example: OBS on the efficiency cores, so encoding never competes with the game for performance cores.
+
+zSets has two modes:
+
+| | Game Sessions | Process Sets |
+| --- | --- | --- |
+| For | Games | Any app (OBS, browser, Discord, a compiler...) |
+| Set up with | A profile per game ([policies.md](policies.md)) | A rule: app name + cores |
+| Applies | While the game runs | Whenever the app runs |
+| Changes | CPU Sets, EcoQoS and priority of background apps, session power plan | Default CPU Set only |
+| Process tree | Up to the launcher, the launcher's helpers, and down ([ADR-0014](adr/0014-game-process-chain.md)) | Down only (the app and its children) |
+| Undo | When the game exits | When the rule is removed or disabled, the service pauses or stops |
+
+"Game Mode" in the zSets app and docs always means the Windows feature.
+
+## Rules
+
+Rules live in `%ProgramData%\zSets\service.json`, next to the enabled game profiles:
+
+```json
+{
+  "schemaVersion": 2,
+  "profiles": ["cs2-game-power"],
+  "paused": false,
+  "processSets": [
+    { "app": "obs64", "cores": "efficiency", "children": true, "enabled": true },
+    { "app": "chrome", "cores": { "efficiencyClusters": [3] }, "children": true, "enabled": true }
+  ]
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `app` | Image name without `.exe`; a trailing `*` matches a prefix. Same rules as a profile's `executables` |
+| `path` | Optional full path of the exe, to match one install only |
+| `cores` | `efficiency`: every E-core. `performance`: every P-core thread. Or a layout object in profile terms (`smt`, `efficiencyClusters`) |
+| `children` | Also steer every process the app starts (default `true`) |
+| `enabled` | `false` keeps the rule but does not apply it |
+
+A rule is refused when its app is on the built-in never-touch list or is a game of an enabled profile. A rule that
+does not fit the CPU (no E-cores, cluster that does not exist) is kept and shown as *does not fit*.
+
+## How it runs
+
+```mermaid
+flowchart TD
+    E[ETW process start / stop] --> S[Process snapshot]
+    S --> C[Build game chain<br/>if a game of an enabled profile runs]
+    S --> M[Match Process Sets rules<br/>app + children, user sessions only]
+    C --> G[Plan the game session<br/>matched apps outside the chain = leave alone]
+    M --> X{In the game chain?}
+    X -- yes --> R[Release the rule's entry<br/>game cores win]
+    X -- no --> P[Apply the rule's CPU Set]
+    G --> J1[(journal.json)]
+    P --> J2[(process-sets.journal.json)]
+    R --> J2
+```
+
+- The service evaluates on every ETW event batch, the same 250 ms window as Game Sessions ([service.md](service.md)).
+- A process that leaves the game chain (the game exited) gets its rule's cores again on the next evaluation.
+- A process that matches no rule any more (rule removed or disabled) is restored, only if its CPU Set is still the
+  one zSets set ([applying.md](applying.md)).
+
+### Next to a game session
+
+| Process | During a game session | After |
+| --- | --- | --- |
+| In the game chain and matched by a rule | Game's cores | Rule's cores |
+| Matched by a rule, outside the chain | Rule's cores; Inverse leaves it alone | Rule's cores |
+| No rule | As in Game Sessions | Untouched |
+
+If a rule puts an app on cores the game also uses, zSets allows it and warns: "OBS shares cores with your game".
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `zsets sets` | Same as `zsets sets list` |
+| `zsets sets list` | Rules, fit on this CPU, processes they cover now and their cores |
+| `zsets sets add <app> --cores efficiency\|performance\|<layout.json> [--no-children] [--path <exe>]` | Adds or replaces a rule and applies it now |
+| `zsets sets remove <app>` | Restores the app's processes and deletes the rule |
+| `zsets sets disable <app>` / `zsets sets enable <app>` | Restores and keeps the rule / applies it again |
+| `zsets sets plan [<app>]` | Dry run: what would change, warnings, overlap with a game session |
+
+They talk to the service over its pipe and work from a normal terminal. Example:
+
+```text
+> zsets sets add obs64 --cores efficiency
+Rule obs64 -> efficiency cores (CPU 16-27), children on.
+Applied to 3 processes: obs64.exe (12044), obs-browser-page.exe (12210), obs-browser-page.exe (12236).
+```
+
+## Pipe methods
+
+Additive to protocol v2 (ADR-0017). `getStatus` gains a `processSets` object.
+
+| Method | Params | Result |
+| --- | --- | --- |
+| `listProcessSets` | none | rules with `fits`, `processes` (pid, name, cores) |
+| `setProcessSet` | `{rule}` | the stored rule and what was applied; `-32000` when refused (never-touch, game of an enabled profile, invalid) |
+| `removeProcessSet` | `{app}` | restore outcome |
+| `enableProcessSet` | `{app, enabled}` | the rule |
+| `planProcessSet` | `{rule}` | dry-run report |
+| `listRunningApps` | none | image name, path, session, `coveredBy` (rule, never-touch, game profile or none) |
+
+## Safety
+
+- Only the default CPU Set changes. No EcoQoS, priority or power setting, no handles beyond
+  `PROCESS_SET_LIMITED_INFORMATION` ([ADR-0005](adr/0005-non-invasive-by-design.md)).
+- Only processes in a signed-in user's session; services in session 0 are never steered.
+- The never-touch list always wins.
+- Its own write-ahead journal, replayed at service start after a crash, and restored by `zsets service stop`,
+  `pause` and `uninstall`.
+- Every rule change is logged with the caller's SID.
