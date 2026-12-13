@@ -101,9 +101,24 @@ internal static class Program
         State, journal and logs: %LOCALAPPDATA%\zSets (or ZSETS_HOME).
         """;
 
+    /// <summary>
+    /// Shows every character (·, →, …) without changing the console's code page. Setting UTF-8 here used to call
+    /// SetConsoleOutputCP(65001) on the shared console: Windows PowerShell 5.1 still decoded captured output with the
+    /// code page it started with, so "zSets · boost" came out as "zSets ┬╖ boost", and so did powercfg run after zsets.
+    /// On a real console, UTF-16 writes through WriteConsoleW and leaves the code page alone; when output goes to a pipe
+    /// or file, the console's own code page is kept, which is what PowerShell decodes with.
+    /// </summary>
+    private static void UseConsoleEncoding()
+    {
+        if (OperatingSystem.IsWindows() && !Console.IsOutputRedirected && !Console.IsErrorRedirected)
+        {
+            Console.OutputEncoding = Encoding.Unicode;
+        }
+    }
+
     private static int Main(string[] args)
     {
-        Console.OutputEncoding = Encoding.UTF8;
+        UseConsoleEncoding();
         try
         {
             return args switch
