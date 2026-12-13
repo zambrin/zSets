@@ -39,7 +39,7 @@ Rules live in `%ProgramData%\zSets\service.json`, next to the enabled game profi
 | `app` | Image name without `.exe`; a trailing `*` matches a prefix. Same rules as a profile's `executables` |
 | `cores` | `efficiency`: every E-core. `performance`: every P-core thread. Or a layout object, the same as a profile's `game` cores: `performanceCores`, `smt` (`allThreads` or `oneThreadPerCore`), `efficiencyClusters` (the first N E-core clusters), `skipFirstCore` |
 | `children` | Also steer every process the app starts (default `true`) |
-| `power` | Not yet: a zSets power plan to run while the app runs comes with [ADR-0020](adr/0020-zsets-power-plans-for-games-and-apps.md) |
+| `power` | Optional zSets power plan to run while the app runs (`"boost"`), see [power.md](power.md#zsets-power-plans). On a setting the game's plan also sets, the rule's value wins |
 | `enabled` | `false` keeps the rule but does not apply it |
 
 A rule is refused when its app is on the built-in never-touch list or is a game of an enabled profile. A rule that
@@ -87,7 +87,7 @@ performance cores, next to the game, and zSets warns: "OBS shares cores with you
 | --- | --- |
 | `zsets sets` | Same as `zsets sets list` |
 | `zsets sets list` | Rules, fit on this CPU, processes they cover now and their cores |
-| `zsets sets add <app> [--cores efficiency\|e\|performance\|p\|<layout.json>] [--no-children] [--disabled]` | Adds or replaces a rule and applies it now. Default cores: `efficiency` |
+| `zsets sets add <app> [--cores efficiency\|e\|performance\|p\|<layout.json>] [--no-children] [--disabled] [--power <plan>]` | Adds or replaces a rule and applies it now. Default cores: `efficiency` |
 | `zsets sets remove <app>` | Restores the app's processes and deletes the rule |
 | `zsets sets disable <app>` / `zsets sets enable <app>` | Restores and keeps the rule / applies it again |
 | `zsets sets plan <app> [--cores ...] [--no-children]` | Dry run: processes the rule would cover now, its cores and warnings |

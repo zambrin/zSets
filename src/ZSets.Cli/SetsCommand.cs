@@ -96,6 +96,9 @@ internal static class SetsCommand
                 case "--disabled":
                     rule.Enabled = false;
                     break;
+                case "--power" when i + 1 < options.Length:
+                    rule.Power = options[++i];
+                    break;
                 default:
                     Program.Fail($"Unknown option for sets: {options[i]}");
                     return null;

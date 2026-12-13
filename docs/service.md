@@ -16,7 +16,7 @@ terminal; `status`, `use`, `pause` and `resume` work from a normal one (they tal
 | `status` | Service state, detection (`etw` or `polling`), enabled profiles, and the applied profile with its game processes |
 | `use <profile>...` | Enables these profiles in priority order (the first one whose game runs wins). `use --none` disables all |
 | `pause` / `resume` | Restores now and stops applying / applies again. A pause survives a restart |
-| `restore` | Undoes both service journals (game session and Process Sets) by hand, while the service is stopped |
+| `restore` | Undoes the service journals (game session, Process Sets and power plan) by hand, while the service is stopped |
 
 Profiles are given by name: a shipped profile (`zsets profiles`) or a file an administrator copied to
 `%ProgramData%\zSets\profiles\<name>.json`. Paths are not accepted, so nobody can point the LocalSystem service at a
@@ -79,6 +79,8 @@ stateDiagram-v2
 | `%ProgramData%\zSets\service.json` | Enabled profiles, the pause flag and Process Sets rules (schema 2; schema 1 still loads) |
 | `%ProgramData%\zSets\journal.json` | Undo journal of the running session (gone when nothing is applied) |
 | `%ProgramData%\zSets\process-sets.journal.json` | Undo journal of Process Sets rules ([process-sets.md](process-sets.md)) |
+| `%ProgramData%\zSets\power.journal.json` | Undo journal of the shared session power plan ([power.md](power.md#in-the-service)) |
+| `%ProgramData%\zSets\power-plans\` | zSets power plans saved with `zsets power save` |
 | `%ProgramData%\zSets\logs\service-<date>.log` | What the service applied and restored, line by line |
 | `%ProgramData%\zSets\profiles\` | Extra profiles an administrator allows the service to use |
 
@@ -100,5 +102,10 @@ The Windows event log (Application, source `zSets`) gets one line per session st
 | `pause` | none | |
 | `resume` | none | |
 | `setProcessSet`, `removeProcessSet`, `enableProcessSet`, `planProcessSet` | see [process-sets.md](process-sets.md#pipe-methods) | `-32000` refused rule, `-32602` missing parameters |
+| `savePowerPlan` | `{"plan": {...}}` (a zSets power plan) | `-32000` invalid plan or shipped name |
+| `deletePowerPlan` | `{"name": "mine"}` | `-32000` shipped, missing, or named by a profile or rule |
+
+The status also carries `power` (the copy's name, owners, merged settings, conflicts, problem) and `powerPlans`
+(every plan, shipped or not, and who uses it).
 
 Only SYSTEM, Administrators and users signed in at the PC (INTERACTIVE) may connect; network clients are denied.

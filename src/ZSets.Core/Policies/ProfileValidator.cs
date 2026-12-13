@@ -99,9 +99,24 @@ public static class ProfileValidator
     {
         if (power.Mode == PowerMode.Coexist)
         {
+            if (power.Settings.Count > 0 || power.Plan is not null)
+            {
+                problems.Add("power.settings and power.plan only apply with power.mode Session; remove them or set the mode.");
+            }
+
+            return;
+        }
+
+        if (power.Plan is not null)
+        {
             if (power.Settings.Count > 0)
             {
-                problems.Add("power.settings only apply with power.mode Session; remove them or set the mode.");
+                problems.Add("power.plan and power.settings together: name a zSets power plan or list settings, not both.");
+            }
+
+            if (!PowerPlan.IsValidName(power.Plan))
+            {
+                problems.Add($"power.plan '{power.Plan}' is not a plan name (letters, digits, '-' and '_').");
             }
 
             return;
@@ -109,7 +124,7 @@ public static class ProfileValidator
 
         if (power.Settings.Count == 0)
         {
-            problems.Add("power.mode is Session but power.settings is empty: name at least one setting.");
+            problems.Add("power.mode is Session but has neither power.plan nor power.settings: name a plan (such as boost) or settings.");
         }
 
         var seen = new HashSet<PowerSettingId>();

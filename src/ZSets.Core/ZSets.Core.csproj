@@ -8,5 +8,7 @@
   <ItemGroup>
     <!-- Profiles shipped with zSets: profiles/*.json at the repository root, embedded as ZSets.Profiles.<name>.json. -->
     <EmbeddedResource Include="..\..\profiles\*.json" LogicalName="ZSets.Profiles.%(Filename)%(Extension)" />
+    <!-- zSets power plans shipped with zSets: power-plans/*.json, embedded as ZSets.PowerPlans.<name>.json (ADR-0020). -->
+    <EmbeddedResource Include="..\..\power-plans\*.json" LogicalName="ZSets.PowerPlans.%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

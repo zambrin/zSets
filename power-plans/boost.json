@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "name": "boost",
+  "description": "E-cores stay awake and take the DPCs and interrupts (HETEROPOLICY 4, about +6 to +9% average FPS on CS2 on the lab i7-14700K, 2026-12-12); USB selective suspend off.",
+  "settings": {
+    "HETEROPOLICY": 4,
+    "2a737441-1930-4402-8d77-b2bebba308a3/48e6b7a6-50f5-4782-a5d4-53bb8f07e226": 0
+  },
+  "experimental": {}
+}

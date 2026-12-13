@@ -30,7 +30,7 @@ public sealed class PowerProfileTests
     }
 
     [Theory]
-    [InlineData("""{ "mode": "Session", "settings": {} }""", "power.settings is empty")]
+    [InlineData("""{ "mode": "Session", "settings": {} }""", "has neither power.plan nor power.settings")]
     [InlineData("""{ "mode": "Coexist", "settings": { "CPMINCORES1": 100 } }""", "only apply with power.mode Session")]
     [InlineData("""{ "mode": "Session", "settings": { "NOPE": 1 } }""", "'NOPE' is not a known alias")]
     [InlineData("""{ "mode": "Session", "settings": { "CPMINCORES1": 101 } }""", "out of range 0..100")]
@@ -48,11 +48,13 @@ public sealed class PowerProfileTests
         var profile = BuiltInProfiles.Find("cs2-game-power")!;
 
         Assert.Equal(PowerMode.Session, profile.Power.Mode);
-        Assert.Equal(4u, profile.Power.Settings["HETEROPOLICY"]);
-        Assert.Equal(2, profile.Power.Settings.Count);
-        Assert.Equal(0u, profile.Power.Settings["2a737441-1930-4402-8d77-b2bebba308a3/48e6b7a6-50f5-4782-a5d4-53bb8f07e226"]);
+        Assert.Equal("boost", profile.Power.Plan);
+        var settings = profile.Power.Resolve().ToDictionary(s => PowerSettings.Name(s.Id), s => s.Value);
+        Assert.Equal(4u, settings["HETEROPOLICY"]);
+        Assert.Equal(2, settings.Count);
+        Assert.Equal(0u, settings["2a737441-1930-4402-8d77-b2bebba308a3/48e6b7a6-50f5-4782-a5d4-53bb8f07e226"]);
         string[] sessionProfiles = ["cs2-game-power-epp0", "cs2-game-power-hetero4", "cs2-isolate"];
-        string[] otherSessionProfiles = ["cs2-game-power", "cs2-game-power-skip0", "cs2-game-power-steer1", "cs2-game-power-steer4", "cs2-game-power-hpcpu", "cs2-game-power-links", "cs2-game-power-noidle"];
+        string[] otherSessionProfiles = ["cs2-game-power-skip0", "cs2-game-power-steer1", "cs2-game-power-steer4", "cs2-game-power-hpcpu", "cs2-game-power-links", "cs2-game-power-noidle"];
         Assert.All(sessionProfiles, n => Assert.Equal(PowerMode.Session, BuiltInProfiles.Find(n)!.Power.Mode));
         Assert.All(sessionProfiles, n => Assert.Equal(100u, BuiltInProfiles.Find(n)!.Power.Settings["CPMINCORES1"]));
         Assert.All(otherSessionProfiles, n => Assert.Equal(4u, BuiltInProfiles.Find(n)!.Power.Settings["HETEROPOLICY"]));
@@ -63,7 +65,7 @@ public sealed class PowerProfileTests
         Assert.Equal(100u, BuiltInProfiles.Find("cs2-game-power-hpcpu")!.Power.Settings["PROCTHROTTLEMIN1"]);
         Assert.Equal(0u, BuiltInProfiles.Find("cs2-game-power-links")!.Power.Settings["501a4d13-42af-4429-9fd1-a8218c268e20/ee12f906-d277-404b-b6da-e5fa1a576df5"]);
         Assert.Equal(1u, BuiltInProfiles.Find("cs2-game-power-noidle")!.Power.Settings["54533251-82be-4824-96c1-47b60b740d00/5d76a2ca-e8c0-402f-a133-2158492d58ad"]);
-        Assert.All(BuiltInProfiles.Names.Except(sessionProfiles).Except(otherSessionProfiles), n => Assert.Equal(PowerMode.Coexist, BuiltInProfiles.Find(n)!.Power.Mode));
+        Assert.All(BuiltInProfiles.Names.Except(sessionProfiles).Except(otherSessionProfiles).Except(["cs2-game-power"]), n => Assert.Equal(PowerMode.Coexist, BuiltInProfiles.Find(n)!.Power.Mode));
     }
 
     [Fact]
@@ -78,6 +80,7 @@ public sealed class PowerProfileTests
     public void Plan_report_shows_the_power_section()
     {
         Assert.Equal("not touched (coexist with Windows)", PlanReport.DescribePower(new PowerRules()));
-        Assert.Contains("HETEROPOLICY=4", PlanReport.DescribePower(BuiltInProfiles.Find("cs2-game-power")!.Power), StringComparison.Ordinal);
+        Assert.Contains("HETEROPOLICY=4", PlanReport.DescribePower(BuiltInProfiles.Find("cs2-game-power-hetero4")!.Power), StringComparison.Ordinal);
+        Assert.Equal("zSets power plan boost while the game runs", PlanReport.DescribePower(BuiltInProfiles.Find("cs2-game-power")!.Power));
     }
 }

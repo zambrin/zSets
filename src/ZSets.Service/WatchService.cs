@@ -3,6 +3,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using ZSets.Core.Applying;
 using ZSets.Core.Policies;
+using ZSets.Core.Power;
 using ZSets.Core.ProcessSets;
 using ZSets.Core.Topology;
 using ZSets.Core.Watching;
@@ -31,6 +32,8 @@ public sealed partial class WatchService : BackgroundService, IServiceApi
     private readonly SemaphoreSlim _signal = new(0, 1);
     private AutoApplyController? _controller;
     private ProcessSetController? _sets;
+    private PowerCoordinator? _power;
+    private readonly PowerPlanCatalog _plans = new(ServicePaths.PowerPlans);
     private CpuTopology? _topology;
     private ServiceConfig _config = new();
     private volatile string _detection = "starting";
@@ -58,6 +61,14 @@ public sealed partial class WatchService : BackgroundService, IServiceApi
     {
         ArgumentNullException.ThrowIfNull(profiles);
         var loaded = ProfileCatalog.Load(profiles);
+        foreach (var profile in loaded)
+        {
+            if (profile.Power.Plan is { } planName)
+            {
+                _plans.Get(planName);
+            }
+        }
+
         lock (_gate)
         {
             var controller = _controller ?? throw new PolicyException("The service is still starting; try again in a moment.");
@@ -76,6 +87,11 @@ public sealed partial class WatchService : BackgroundService, IServiceApi
     {
         ArgumentNullException.ThrowIfNull(rule);
         ProcessSetRule.Validate(rule);
+        if (rule.Power is { } planName)
+        {
+            _plans.Get(planName);
+        }
+
         lock (_gate)
         {
             var (controller, sets) = Controllers();
@@ -87,7 +103,7 @@ public sealed partial class WatchService : BackgroundService, IServiceApi
             var rules = sets.Rules.Where(r => !r.IsFor(rule.App)).ToList();
             var index = sets.Rules.ToList().FindIndex(r => r.IsFor(rule.App));
             rules.Insert(index < 0 ? rules.Count : index, rule);
-            ChangeRules(sets, rules, $"rule set: {rule.App} -> {rule.Cores}{(rule.Children ? "" : ", no children")}{(rule.Enabled ? "" : ", disabled")}");
+            ChangeRules(sets, rules, $"rule set: {rule.App} -> {rule.Cores}{(rule.Children ? "" : ", no children")}{(rule.Enabled ? "" : ", disabled")}{(rule.Power is { } p ? $", power plan {p}" : "")}");
         }
 
         return PassAndStatus();
@@ -145,6 +161,42 @@ public sealed partial class WatchService : BackgroundService, IServiceApi
     }
 
     /// <inheritdoc />
+    public ServiceStatus SavePowerPlan(PowerPlan plan)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        lock (_gate)
+        {
+            _plans.Save(plan);
+            ServiceLog.Write($"power plan saved: {plan.Name} ({PowerPlanText(plan)})");
+        }
+
+        // A plan in use takes its new settings on this pass.
+        return PassAndStatus();
+    }
+
+    /// <inheritdoc />
+    public ServiceStatus DeletePowerPlan(string name)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        lock (_gate)
+        {
+            var users = UsersOf(name);
+            if (users.Count > 0)
+            {
+                throw new PolicyException($"Power plan {name} is in use by {string.Join(", ", users)}; change those first.");
+            }
+
+            if (!_plans.Delete(name))
+            {
+                throw new PolicyException($"There is no saved power plan named {name}.");
+            }
+
+            ServiceLog.Write($"power plan deleted: {name}");
+            return StatusLocked();
+        }
+    }
+
+    /// <inheritdoc />
     public ServiceStatus PauseApplying()
     {
         lock (_gate)
@@ -152,6 +204,7 @@ public sealed partial class WatchService : BackgroundService, IServiceApi
             var controller = _controller ?? throw new PolicyException("The service is still starting; try again in a moment.");
             Log(controller.Pause());
             Log(_sets!.Pause());
+            LogPower(_power!.Stop("paused"));
             _config = _config with { Paused = true };
             SaveConfig();
             ServiceLog.Write("paused");
@@ -190,6 +243,11 @@ public sealed partial class WatchService : BackgroundService, IServiceApi
             if (_sets is { } sets)
             {
                 Log(sets.Stop("service stopping"));
+            }
+
+            if (_power is { } power)
+            {
+                LogPower(power.Stop("service stopping"));
             }
         }
 
@@ -230,7 +288,16 @@ public sealed partial class WatchService : BackgroundService, IServiceApi
         _topology = topology;
         var store = new FileJournalStore(ServicePaths.Journal);
         var processControl = new Win32ProcessControl();
-        var controller = new AutoApplyController(topology, processControl, store, TimeProvider.System, Environment.ProcessId, IsHeldByCli, new Win32PowerControl());
+        var powerControl = new Win32PowerControl();
+        var power = new PowerCoordinator(powerControl, new FileJournalStore(ServicePaths.PowerJournal), TimeProvider.System, Environment.ProcessId);
+        foreach (var line in power.Recover())
+        {
+            ServiceLog.Write(line);
+        }
+
+        // The coordinator runs every power plan (ADR-0020); the controller only undoes power entries of older builds.
+        var controller = new AutoApplyController(
+            topology, processControl, store, TimeProvider.System, Environment.ProcessId, IsHeldByCli, powerControl, sessionPower: false);
         var sets = new ProcessSetController(topology, processControl, new FileJournalStore(ServicePaths.ProcessSetsJournal), TimeProvider.System, Environment.ProcessId);
         if (sets.Recover() is { } recoveredSets)
         {
@@ -277,6 +344,7 @@ public sealed partial class WatchService : BackgroundService, IServiceApi
         {
             _controller = controller;
             _sets = sets;
+            _power = power;
         }
 
         using var watcher = StartWatcher();
@@ -322,6 +390,7 @@ public sealed partial class WatchService : BackgroundService, IServiceApi
                 var plan = _sets!.Plan(processes, _controller!.GameExecutables);
                 Log(_controller.Evaluate(processes, plan.Owned));
                 Log(_sets.Apply(plan, processes), "Process Sets");
+                LogPower(_power!.Update(PowerRequests(plan)));
             }
             catch (PolicyException ex)
             {
@@ -411,6 +480,105 @@ public sealed partial class WatchService : BackgroundService, IServiceApi
         }
     }
 
+    /// <summary>
+    /// Who wants a zSets power plan now, highest priority first: running apps whose rule names a plan, in rule order,
+    /// then the game session (a rule wins a conflict, ADR-0020).
+    /// </summary>
+    private List<PowerRequest> PowerRequests(ProcessSetPlan plan)
+    {
+        var requests = new List<PowerRequest>();
+        foreach (var result in plan.Rules)
+        {
+            if (result.Rule is { Enabled: true, Power: { } name } && result.Processes.Count > 0 && FindPlan(name) is { } found)
+            {
+                requests.Add(new PowerRequest($"app {result.Rule.App}", found));
+            }
+        }
+
+        if (_controller is { Active: { Power.Mode: PowerMode.Session } profile, GameProcesses.Count: > 0 })
+        {
+            var found = profile.Power.Plan is { } name
+                ? FindPlan(name)
+                : new PowerPlan { Name = profile.Name, Settings = profile.Power.Settings };
+            if (found is not null)
+            {
+                requests.Add(new PowerRequest($"game {profile.Name}", found));
+            }
+        }
+
+        return requests;
+    }
+
+    private PowerPlan? FindPlan(string name)
+    {
+        try
+        {
+            return _plans.Find(name);
+        }
+        catch (PolicyException)
+        {
+            return null;
+        }
+    }
+
+    private List<string> UsersOf(string plan)
+    {
+        var users = new List<string>();
+        foreach (var profile in _controller?.Profiles ?? [])
+        {
+            if (string.Equals(profile.Power.Plan, plan, StringComparison.OrdinalIgnoreCase))
+            {
+                users.Add($"profile {profile.Name}");
+            }
+        }
+
+        foreach (var rule in _sets?.Rules ?? [])
+        {
+            if (string.Equals(rule.Power, plan, StringComparison.OrdinalIgnoreCase))
+            {
+                users.Add($"rule {rule.App}");
+            }
+        }
+
+        return users;
+    }
+
+    private static string PowerPlanText(PowerPlan plan) =>
+        string.Join(", ", plan.Resolve().Select(s => $"{PowerSettings.Name(s.Id)}={s.Value}"));
+
+    private PowerStatus PowerStatusLocked()
+    {
+        var power = _power;
+        var applied = power?.Applied ?? MergedPower.None;
+        return new PowerStatus(
+            power?.Current?.SessionSchemeName,
+            applied.Owners,
+            [.. applied.Settings.Select(s => new PowerSettingStatus(PowerSettings.Name(s.Id), s.Value, s.Owner))],
+            applied.Conflicts,
+            power?.Problem);
+    }
+
+    private List<PowerPlanStatus> PowerPlansLocked()
+    {
+        try
+        {
+            return [.. _plans.All().Select(p => new PowerPlanStatus(p, PowerPlanCatalog.IsShipped(p.Name), UsersOf(p.Name)))];
+        }
+        catch (IOException ex)
+        {
+            ServiceLog.Write($"cannot list power plans: {ex.Message}");
+            return [];
+        }
+    }
+
+    private static void LogPower(IReadOnlyList<string> lines)
+    {
+        foreach (var line in lines)
+        {
+            ServiceLog.Write(line);
+        }
+    }
+
     private ServiceStatus StatusLocked()
     {
         var c = _controller;
@@ -428,7 +596,9 @@ public sealed partial class WatchService : BackgroundService, IServiceApi
             c?.ActiveSinceUtc,
             c?.JournalEntries ?? 0,
             _detection,
-            processSets);
+            processSets,
+            Power: PowerStatusLocked(),
+            PowerPlans: PowerPlansLocked());
     }
 
     private void Log(WatchUpdate update, string? source = null)

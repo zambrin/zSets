@@ -72,6 +72,13 @@ public sealed record ProcessSetRule
     /// <summary>False keeps the rule without applying it.</summary>
     public bool Enabled { get; set; } = true;
 
+    /// <summary>
+    /// A zSets power plan (ADR-0020), such as <c>boost</c>, to run while the app runs; null for none. The service checks
+    /// that the plan exists.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Power { get; set; }
+
     /// <summary>Checks a rule. Fit on the CPU is checked when planning, not here.</summary>
     /// <param name="rule">The rule.</param>
     /// <exception cref="PolicyException">The rule is not valid.</exception>
@@ -97,6 +104,11 @@ public sealed record ProcessSetRule
         if (rule.Cores is null || (rule.Cores.Target == CoreTarget.Custom) != (rule.Cores.Layout is not null))
         {
             throw new PolicyException($"Process Sets rule {app}: cores must be efficiency, performance or a layout.");
+        }
+
+        if (rule.Power is { } power && !ZSets.Core.Power.PowerPlan.IsValidName(power))
+        {
+            throw new PolicyException($"Process Sets rule {app}: power '{power}' is not a plan name (letters, digits, '-' and '_').");
         }
 
         if (rule.Cores.Layout is { } layout

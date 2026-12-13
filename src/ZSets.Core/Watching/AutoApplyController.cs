@@ -63,6 +63,7 @@ public sealed class AutoApplyController
     private JournalSession? _journal;
     private Applier? _applier;
     private PowerSession? _powerSession;
+    private readonly bool _sessionPower;
     private Profile? _active;
     private IReadOnlyList<ProcessInfo> _gameProcesses = [];
     private DateTimeOffset? _activeSince;
@@ -82,6 +83,10 @@ public sealed class AutoApplyController
     /// Power plan calls, for profiles with a session power plan (ADR-0015). Null leaves the power plan alone, and a
     /// power entry in a journal then stays for a later restore.
     /// </param>
+    /// <param name="sessionPower">
+    /// False when a <see cref="PowerCoordinator"/> runs the power plan (the service, ADR-0020): the controller then only
+    /// uses <paramref name="power"/> to undo power entries an older build left in its journal.
+    /// </param>
     public AutoApplyController(
         CpuTopology topology,
         IProcessControl control,
@@ -89,7 +94,8 @@ public sealed class AutoApplyController
         TimeProvider time,
         int ownerProcessId,
         Func<int, bool>? heldByOthers = null,
-        IPowerControl? power = null)
+        IPowerControl? power = null,
+        bool sessionPower = true)
     {
         ArgumentNullException.ThrowIfNull(topology);
         ArgumentNullException.ThrowIfNull(control);
@@ -102,6 +108,7 @@ public sealed class AutoApplyController
         _ownerProcessId = ownerProcessId;
         _heldByOthers = heldByOthers ?? (_ => false);
         _power = power;
+        _sessionPower = sessionPower;
     }
 
     /// <summary>The current state.</summary>
@@ -282,7 +289,7 @@ public sealed class AutoApplyController
 
         _journal = JournalSession.Open(_store) ?? JournalSession.Start(_store, profile.Name, _ownerProcessId, _time);
         _applier = new Applier(_control, _journal, _time);
-        _powerSession = _power is null ? null : new PowerSession(_power, _journal, profile, _time);
+        _powerSession = _power is null || !_sessionPower ? null : new PowerSession(_power, _journal, profile, _time);
         _active = profile;
         _activeSince = _time.GetUtcNow();
 

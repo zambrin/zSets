@@ -56,7 +56,15 @@ public static class PowerSettings
         Processor("SCHEDPOLICY", "93b8b6dc-0698-4d1c-9ee4-0644e900c85d", 0, 5, "Heterogeneous thread scheduling policy (long-running threads)"),
         Processor("SHORTSCHEDPOLICY", "bae08b81-2d5e-4688-ad6a-13243356654b", 0, 5, "Heterogeneous short-running thread scheduling policy"),
         Processor("HETEROPOLICY", "7f2f5cfa-f10c-4823-b5e1-e93ae85f46b5", 0, 4, "Heterogeneous policy in effect"),
+        Processor("IDLEDISABLE", "5d76a2ca-e8c0-402f-a133-2158492d58ad", 0, 1, "Processor idle disable (1 = every logical processor stays in C0; experimental)"),
     ];
+
+    /// <summary>
+    /// Settings that may not help and have side effects (heat, power, lower boost clocks). A zSets power plan holds them
+    /// only in its <c>experimental</c> block (ADR-0020).
+    /// </summary>
+    public static IReadOnlySet<PowerSettingId> Experimental { get; } =
+        new HashSet<PowerSettingId>([Known.Single(k => k.Alias == "IDLEDISABLE").Id]);
 
     /// <summary>Finds a setting by alias (case ignored) or by <c>subgroup-guid/setting-guid</c>.</summary>
     /// <param name="key">Alias or GUID pair.</param>

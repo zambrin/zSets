@@ -85,7 +85,7 @@ public static class ProcessSetReport
         ArgumentNullException.ThrowIfNull(rule);
         var sb = new StringBuilder();
         var cores = rule.Fits && rule.LogicalProcessors > 0 ? $"{rule.Rule.Cores} ({rule.LogicalProcessors} logical processors)" : rule.Rule.Cores.ToString();
-        sb.AppendLine(Inv, $"{rule.Rule.App} -> {cores}, children {(rule.Rule.Children ? "on" : "off")}{(rule.Problem is { } p ? $" · {p}" : "")}");
+        sb.AppendLine(Inv, $"{rule.Rule.App} -> {cores}, children {(rule.Rule.Children ? "on" : "off")}{(rule.Rule.Power is { } power ? $", power plan {power}" : "")}{(rule.Problem is { } p ? $" · {p}" : "")}");
         if (rule.Processes.Count == 0)
         {
             sb.AppendLine("  not running");
