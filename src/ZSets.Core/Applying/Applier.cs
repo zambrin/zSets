@@ -48,11 +48,21 @@ public sealed class Applier(IProcessControl control, JournalSession journal, Tim
     public IReadOnlyList<ActionOutcome> Apply(PolicyPlan plan, IEnumerable<int> running)
     {
         ArgumentNullException.ThrowIfNull(plan);
+        return Apply(plan.Actions, running);
+    }
+
+    /// <summary>Applies actions to processes not handled yet (Process Sets use it with their own actions, ADR-0019).</summary>
+    /// <param name="actions">The actions, in order.</param>
+    /// <param name="running">Every running process ID; handled processes that are gone are forgotten.</param>
+    /// <returns>The outcome of every action that was tried in this call, in order.</returns>
+    public IReadOnlyList<ActionOutcome> Apply(IReadOnlyList<PolicyAction> actions, IEnumerable<int> running)
+    {
+        ArgumentNullException.ThrowIfNull(actions);
         ArgumentNullException.ThrowIfNull(running);
         _handled.IntersectWith(running);
 
         var outcomes = new List<ActionOutcome>();
-        foreach (var group in plan.Actions.GroupBy(a => a.Process.Id))
+        foreach (var group in actions.GroupBy(a => a.Process.Id))
         {
             if (!_handled.Add(group.Key))
             {
@@ -89,7 +99,7 @@ public sealed class Applier(IProcessControl control, JournalSession journal, Tim
     /// <summary>
     /// Undoes, right away, the changes recorded for running processes that the plan no longer puts on the same side:
     /// for example Steam after the game exits (it left the game chain), or a process that joined the chain after it was
-    /// moved to the background. Call it before <see cref="Apply"/> with the same plan, so a released process can be
+    /// moved to the background. Call it before <see cref="Apply(PolicyPlan, IEnumerable{int})"/> with the same plan, so a released process can be
     /// applied again for its new side in the same pass.
     /// </summary>
     /// <param name="plan">The current plan.</param>
@@ -98,9 +108,19 @@ public sealed class Applier(IProcessControl control, JournalSession journal, Tim
     public IReadOnlyList<RestoreOutcome> Release(PolicyPlan plan, IEnumerable<int> running)
     {
         ArgumentNullException.ThrowIfNull(plan);
+        return Release(plan.Actions, running);
+    }
+
+    /// <summary>Like <see cref="Release(PolicyPlan, IEnumerable{int})"/>, for a list of actions.</summary>
+    /// <param name="actions">The actions wanted now.</param>
+    /// <param name="running">Every running process ID. Entries of exited processes are left for the final restore.</param>
+    /// <returns>One outcome per released entry, newest first.</returns>
+    public IReadOnlyList<RestoreOutcome> Release(IReadOnlyList<PolicyAction> actions, IEnumerable<int> running)
+    {
+        ArgumentNullException.ThrowIfNull(actions);
         ArgumentNullException.ThrowIfNull(running);
         var alive = running.ToHashSet();
-        var wanted = plan.Actions
+        var wanted = actions
             .Select(a => (a.Process.Id, Side: a is SetDefaultCpuSetsAction c ? c.Side : PlanSide.Background))
             .ToHashSet();
 
