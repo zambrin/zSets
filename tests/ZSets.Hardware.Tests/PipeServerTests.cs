@@ -37,6 +37,12 @@ public sealed class PipeServerTests
         public ServiceStatus SavePowerPlan(ZSets.Core.Power.PowerPlan plan) => GetStatus();
 
         public ServiceStatus DeletePowerPlan(string name) => GetStatus();
+
+        public ServiceStatus InstallPowerPlan(string name, bool force) => GetStatus();
+
+        public ServiceStatus UninstallPowerPlan(string name) => GetStatus();
+
+        public ServiceStatus ImportPowerPlan(byte[] data, string? name, bool installWhole) => GetStatus();
     }
 
     [Fact]

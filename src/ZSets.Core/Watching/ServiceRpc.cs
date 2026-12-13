@@ -55,6 +55,17 @@ public sealed record PowerStatus(
 /// <param name="UsedBy">Enabled profiles and Process Sets rules that name it.</param>
 public sealed record PowerPlanStatus(PowerPlan Plan, bool Shipped, IReadOnlyList<string> UsedBy);
 
+/// <summary>A zSets power plan installed into Windows (ADR-0020).</summary>
+/// <param name="Name">The zSets plan name (for an imported file, the name the user gave it).</param>
+/// <param name="WindowsName">Its name in Windows, <c>zSets · ...</c>.</param>
+/// <param name="Scheme">GUID of the Windows plan.</param>
+/// <param name="State">Ok, ChangedOutside or Gone.</param>
+/// <param name="Imported">True for a <c>.pow</c> file installed whole.</param>
+/// <param name="Active">True when it is the active Windows plan.</param>
+/// <param name="InstalledAtUtc">When it was installed or last rewritten.</param>
+public sealed record InstalledPowerPlanStatus(
+    string Name, string WindowsName, Guid Scheme, InstalledPlanState State, bool Imported, bool Active, DateTime InstalledAtUtc);
+
 /// <summary>What <c>getStatus</c> (and every other method) returns.</summary>
 /// <param name="Version">Version of the service.</param>
 /// <param name="State">Idle, Active or Paused.</param>
@@ -68,6 +79,8 @@ public sealed record PowerPlanStatus(PowerPlan Plan, bool Shipped, IReadOnlyList
 /// <param name="Preview">What a rule would do, filled only by <c>planProcessSet</c>.</param>
 /// <param name="Power">The shared session power plan (null from a service older than ADR-0020).</param>
 /// <param name="PowerPlans">Every zSets power plan (null from a service older than ADR-0020).</param>
+/// <param name="InstalledPowerPlans">zSets plans installed into Windows (null from a service without installs).</param>
+/// <param name="Import">What a <c>.pow</c> file holds, filled only by <c>importPowerPlan</c>.</param>
 public sealed record ServiceStatus(
     string Version,
     WatchState State,
@@ -80,7 +93,9 @@ public sealed record ServiceStatus(
     ProcessSetsStatus? ProcessSets = null,
     ProcessSetRuleStatus? Preview = null,
     PowerStatus? Power = null,
-    IReadOnlyList<PowerPlanStatus>? PowerPlans = null);
+    IReadOnlyList<PowerPlanStatus>? PowerPlans = null,
+    IReadOnlyList<InstalledPowerPlanStatus>? InstalledPowerPlans = null,
+    PowFileReport? Import = null);
 
 /// <summary>What the service offers over its named pipe. Every method returns the status after the call.</summary>
 public interface IServiceApi
@@ -139,6 +154,30 @@ public interface IServiceApi
     /// <returns>The status.</returns>
     /// <exception cref="PolicyException">The plan is shipped, missing, or named by a profile or rule.</exception>
     ServiceStatus DeletePowerPlan(string name);
+
+    /// <summary>Installs a zSets power plan into Windows as <c>zSets · &lt;name&gt;</c>, or rewrites it in place.</summary>
+    /// <param name="name">The plan's name.</param>
+    /// <param name="force">Overwrite an installed plan that was changed outside zSets.</param>
+    /// <returns>The status.</returns>
+    /// <exception cref="PolicyException">No such plan, Windows refused, or the plan was changed outside zSets.</exception>
+    ServiceStatus InstallPowerPlan(string name, bool force);
+
+    /// <summary>Removes an installed plan from Windows; Balanced is activated first when it was active.</summary>
+    /// <param name="name">The installed plan's name.</param>
+    /// <returns>The status.</returns>
+    /// <exception cref="PolicyException">Nothing is installed under that name, or Windows refused.</exception>
+    ServiceStatus UninstallPowerPlan(string name);
+
+    /// <summary>
+    /// Reads a <c>.pow</c> file (its bytes, never a path) and reports what it holds; nothing is kept. With
+    /// <paramref name="installWhole"/> the file is installed into Windows as it is instead.
+    /// </summary>
+    /// <param name="data">The file's bytes.</param>
+    /// <param name="name">Name for the plan; the file's own name when null.</param>
+    /// <param name="installWhole">Install the whole file as <c>zSets · imported &lt;name&gt;</c>.</param>
+    /// <returns>The status with <see cref="ServiceStatus.Import"/> filled in.</returns>
+    /// <exception cref="PolicyException">The file is too big or Windows refused it.</exception>
+    ServiceStatus ImportPowerPlan(byte[] data, string? name, bool installWhole);
 }
 
 /// <summary>Thrown by the client side when the service answers with an error or something unreadable.</summary>
@@ -171,7 +210,8 @@ public sealed class ServiceRpcException : Exception
 /// <c>resume</c>, and for Process Sets (ADR-0019) <c>setProcessSet</c> and <c>planProcessSet</c> (<c>{"rule":{...}}</c>),
 /// <c>removeProcessSet</c> (<c>{"app":"obs64"}</c>), <c>enableProcessSet</c> (<c>{"app":"obs64","enabled":false}</c>),
 /// and for zSets power plans (ADR-0020) <c>savePowerPlan</c> (<c>{"plan":{...}}</c>) and <c>deletePowerPlan</c>
-/// (<c>{"name":"mine"}</c>). The framing matches StreamJsonRpc's newline-delimited handler, so the tray app can use either.
+/// (<c>{"name":"mine"}</c>), <c>installPowerPlan</c> (<c>{"name":"boost","force":false}</c>), <c>uninstallPowerPlan</c>
+/// (<c>{"name":"boost"}</c>) and <c>importPowerPlan</c> (<c>{"data":"base64...","name":"guide","installWhole":false}</c>). The framing matches StreamJsonRpc's newline-delimited handler, so the tray app can use either.
 /// </summary>
 public static class ServiceRpc
 {
@@ -214,13 +254,25 @@ public static class ServiceRpc
 
     /// <summary>Builds a power plan request line (without the newline).</summary>
     /// <param name="id">Request ID.</param>
-    /// <param name="method"><c>savePowerPlan</c> or <c>deletePowerPlan</c>.</param>
+    /// <param name="method"><c>savePowerPlan</c>, <c>deletePowerPlan</c>, <c>installPowerPlan</c> or <c>uninstallPowerPlan</c>.</param>
     /// <param name="plan">The plan, for save.</param>
-    /// <param name="name">The name, for delete.</param>
+    /// <param name="name">The name, for the others.</param>
     /// <returns>JSON text.</returns>
-    public static string PowerPlanRequest(int id, string method, PowerPlan? plan = null, string? name = null) =>
+    /// <param name="force">Overwrite changes made outside zSets, for install.</param>
+    public static string PowerPlanRequest(int id, string method, PowerPlan? plan = null, string? name = null, bool? force = null) =>
         JsonSerializer.Serialize(
-            new RpcRequest { Id = id, Method = method, Params = new RpcParams { Plan = plan, Name = name } },
+            new RpcRequest { Id = id, Method = method, Params = new RpcParams { Plan = plan, Name = name, Force = force } },
+            ServiceJsonContext.Default.RpcRequest);
+
+    /// <summary>Builds an <c>importPowerPlan</c> request line (without the newline).</summary>
+    /// <param name="id">Request ID.</param>
+    /// <param name="data">The <c>.pow</c> file's bytes.</param>
+    /// <param name="name">Name for the plan, or null.</param>
+    /// <param name="installWhole">Install the whole file.</param>
+    /// <returns>JSON text.</returns>
+    public static string ImportRequest(int id, byte[] data, string? name = null, bool installWhole = false) =>
+        JsonSerializer.Serialize(
+            new RpcRequest { Id = id, Method = "importPowerPlan", Params = new RpcParams { Data = data, Name = name, InstallWhole = installWhole } },
             ServiceJsonContext.Default.RpcRequest);
 
     /// <summary>Handles one request line on the service side. Never throws for bad input: errors become responses.</summary>
@@ -260,8 +312,11 @@ public static class ServiceRpc
                 "enableProcessSet" when p is { App: { Length: > 0 } app, Enabled: { } on } => api.EnableProcessSet(app, on),
                 "savePowerPlan" when p?.Plan is { } plan => api.SavePowerPlan(plan),
                 "deletePowerPlan" when p?.Name is { Length: > 0 } name => api.DeletePowerPlan(name),
+                "installPowerPlan" when p?.Name is { Length: > 0 } name => api.InstallPowerPlan(name, p.Force ?? false),
+                "uninstallPowerPlan" when p?.Name is { Length: > 0 } name => api.UninstallPowerPlan(name),
+                "importPowerPlan" when p?.Data is { Length: > 0 } data => api.ImportPowerPlan(data, p.Name, p.InstallWhole ?? false),
                 "setProfiles" or "setProcessSet" or "planProcessSet" or "removeProcessSet" or "enableProcessSet"
-                    or "savePowerPlan" or "deletePowerPlan" => null,
+                    or "savePowerPlan" or "deletePowerPlan" or "installPowerPlan" or "uninstallPowerPlan" or "importPowerPlan" => null,
                 _ => throw new MissingMethodException(request.Method),
             };
             return status is null
@@ -344,6 +399,15 @@ internal sealed record RpcParams
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Name { get; set; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? Force { get; set; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public byte[]? Data { get; set; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? InstallWhole { get; set; }
 }
 
 /// <summary>A JSON-RPC 2.0 response.</summary>

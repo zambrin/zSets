@@ -1,4 +1,4 @@
-# Plan: zSets power plans for games and apps (first part)
+# Plan: zSets power plans for games and apps
 
 **Goal:** power plans of their own that game profiles and Process Sets rules name, with one session copy shared by
 everyone that wants a plan ([ADR-0020](../adr/0020-zsets-power-plans-for-games-and-apps.md)). Installing a plan into
@@ -48,8 +48,20 @@ crash at service start.
 5. CLI commands and help; docs (power.md, process-sets.md, service.md, profiles in policies.md).
 6. CI green; lab build with a check script (CS2 with `cs2-game-power`, an app rule with `boost`, both together).
 
-## Out of scope (second part)
+## Second part: install in Windows and `.pow` import
 
-- Install a plan into Windows ("zSets · <name>"), uninstall, "changed outside zSets".
-- `.pow` import (`PowerImportPowerScheme` spike from the service).
+1. Win32: `PowerImportPowerScheme` (with our own destination GUID) and `PowerEnumerate` (subgroups, then settings) behind
+   `IPowerControl.ImportScheme` / `ListSettings`.
+2. Core `PowerPlanInstaller` (install = copy of Balanced named "zSets · <name>", AC and DC; rewrite in place; dropped
+   settings back to Balanced; check Ok / ChangedOutside / Gone; uninstall switches off an active plan first; whole-file
+   install) and `PowFileReader` (temporary import, known settings vs Balanced, other changed count, suggested plan).
+   Friendly names for the GUID-only settings in `PowerSettings.Labels`.
+3. `service.json` schema 3 `installedPowerPlans`; pipe `installPowerPlan`, `uninstallPowerPlan`, `importPowerPlan`
+   (bytes, never a path; temp file in the service folder); status `installedPowerPlans` and `import`; line limit 1 MiB.
+4. CLI `zsets power install|uninstall|import`, installed plans in `zsets power plans`, `zsets service uninstall` asks.
+5. Tests on `FakePowerControl`, protocol round trip, Windows tests (export Balanced, read it back; install, change,
+   uninstall). Lab check on the real PC.
+
+## Out of scope
+
 - The Power plans page in the app.

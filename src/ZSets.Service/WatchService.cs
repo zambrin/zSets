@@ -34,6 +34,11 @@ public sealed partial class WatchService : BackgroundService, IServiceApi
     private ProcessSetController? _sets;
     private PowerCoordinator? _power;
     private readonly PowerPlanCatalog _plans = new(ServicePaths.PowerPlans);
+    private readonly Win32PowerControl _powerControl = new();
+    private readonly PowerPlanInstaller _installer;
+
+    /// <summary>Largest <c>.pow</c> file <see cref="ImportPowerPlan"/> takes (exports are tens of KB).</summary>
+    private const int MaxPowFileBytes = 512 * 1024;
     private CpuTopology? _topology;
     private ServiceConfig _config = new();
     private volatile string _detection = "starting";
@@ -41,7 +46,11 @@ public sealed partial class WatchService : BackgroundService, IServiceApi
 
     /// <summary>Creates the service.</summary>
     /// <param name="logger">Logger (Windows event log when running as a service).</param>
-    public WatchService(ILogger<WatchService> logger) => _logger = logger;
+    public WatchService(ILogger<WatchService> logger)
+    {
+        _logger = logger;
+        _installer = new PowerPlanInstaller(_powerControl);
+    }
 
     /// <summary>Version of the running service.</summary>
     public static string Version { get; } =
@@ -186,6 +195,11 @@ public sealed partial class WatchService : BackgroundService, IServiceApi
                 throw new PolicyException($"Power plan {name} is in use by {string.Join(", ", users)}; change those first.");
             }
 
+            if (_config.InstalledPowerPlans.Any(i => !i.Imported && string.Equals(i.Name, name, StringComparison.OrdinalIgnoreCase)))
+            {
+                throw new PolicyException($"Power plan {name} is installed in Windows; uninstall it first (zsets power uninstall {name}).");
+            }
+
             if (!_plans.Delete(name))
             {
                 throw new PolicyException($"There is no saved power plan named {name}.");
@@ -194,6 +208,106 @@ public sealed partial class WatchService : BackgroundService, IServiceApi
             ServiceLog.Write($"power plan deleted: {name}");
             return StatusLocked();
         }
+    }
+
+    /// <inheritdoc />
+    public ServiceStatus InstallPowerPlan(string name, bool force)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        lock (_gate)
+        {
+            var plan = _plans.Get(name);
+            var existing = Installed(plan.Name);
+            var outcome = _installer.Install(plan, existing, force);
+            Remember(outcome.Plan);
+            ServiceLog.Write($"power plan {(outcome.Updated ? "rewritten" : "installed")} in Windows: {PowerPlanInstaller.WindowsName(plan.Name)} {outcome.Plan.Scheme}" +
+                (outcome.Skipped.Count > 0 ? $" · not on this PC: {string.Join(", ", outcome.Skipped)}" : string.Empty));
+            return StatusLocked();
+        }
+    }
+
+    /// <inheritdoc />
+    public ServiceStatus UninstallPowerPlan(string name)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        lock (_gate)
+        {
+            var installed = Installed(name) ?? throw new PolicyException($"No zSets power plan named {name} is installed in Windows.");
+            ServiceLog.Write(_installer.Uninstall(installed));
+            _config = _config with { InstalledPowerPlans = [.. _config.InstalledPowerPlans.Where(i => i != installed)] };
+            SaveConfig();
+            return StatusLocked();
+        }
+    }
+
+    /// <inheritdoc />
+    public ServiceStatus ImportPowerPlan(byte[] data, string? name, bool installWhole)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        if (data.Length > MaxPowFileBytes)
+        {
+            throw new PolicyException($"The file is {data.Length / 1024} KB; a .pow export is far smaller (limit {MaxPowFileBytes / 1024} KB).");
+        }
+
+        if (name is not null && !PowerPlan.IsValidName(name))
+        {
+            throw new PolicyException($"'{name}' is not a valid plan name: use letters, digits, '-' and '_' (at most 64).");
+        }
+
+        // The service never opens a path a client names: it writes the bytes to its own folder and imports that.
+        ServicePaths.EnsureHome();
+        var file = Path.Combine(ServicePaths.Home, $"import-{Guid.NewGuid():N}.pow");
+        File.WriteAllBytes(file, data);
+        try
+        {
+            lock (_gate)
+            {
+                var report = PowFileReader.Read(_powerControl, file, name);
+                if (installWhole)
+                {
+                    var planName = name ?? PowFileReader.PlanName(report.FileName);
+                    if (Installed(planName) is not null)
+                    {
+                        throw new PolicyException($"A plan named {planName} is installed already; pick another name with --name.");
+                    }
+
+                    var installed = _installer.InstallWhole(file, planName);
+                    Remember(installed);
+                    ServiceLog.Write($"power plan file installed whole in Windows: {PowerPlanInstaller.WindowsName(planName, imported: true)} {installed.Scheme}");
+                }
+
+                return StatusLocked() with { Import = report };
+            }
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
+    private InstalledPowerPlan? Installed(string name) =>
+        _config.InstalledPowerPlans.FirstOrDefault(i => string.Equals(i.Name, name, StringComparison.OrdinalIgnoreCase));
+
+    private void Remember(InstalledPowerPlan plan)
+    {
+        _config = _config with
+        {
+            InstalledPowerPlans = [.. _config.InstalledPowerPlans.Where(i => !string.Equals(i.Name, plan.Name, StringComparison.OrdinalIgnoreCase)), plan],
+        };
+        SaveConfig();
+    }
+
+    private List<InstalledPowerPlanStatus> InstalledPlansLocked()
+    {
+        var active = _powerControl.GetActiveScheme();
+        return [.. _config.InstalledPowerPlans.Select(i => new InstalledPowerPlanStatus(
+            i.Name,
+            PowerPlanInstaller.WindowsName(i.Name, i.Imported),
+            i.Scheme,
+            _installer.Check(i),
+            i.Imported,
+            active.Status == ControlStatus.Ok && active.Value == i.Scheme,
+            i.InstalledAtUtc))];
     }
 
     /// <inheritdoc />
@@ -288,7 +402,7 @@ public sealed partial class WatchService : BackgroundService, IServiceApi
         _topology = topology;
         var store = new FileJournalStore(ServicePaths.Journal);
         var processControl = new Win32ProcessControl();
-        var powerControl = new Win32PowerControl();
+        var powerControl = _powerControl;
         var power = new PowerCoordinator(powerControl, new FileJournalStore(ServicePaths.PowerJournal), TimeProvider.System, Environment.ProcessId);
         foreach (var line in power.Recover())
         {
@@ -598,7 +712,8 @@ public sealed partial class WatchService : BackgroundService, IServiceApi
             _detection,
             processSets,
             Power: PowerStatusLocked(),
-            PowerPlans: PowerPlansLocked());
+            PowerPlans: PowerPlansLocked(),
+            InstalledPowerPlans: InstalledPlansLocked());
     }
 
     private void Log(WatchUpdate update, string? source = null)

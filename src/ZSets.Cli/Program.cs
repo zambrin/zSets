@@ -24,6 +24,11 @@ internal static class Program
           zsets power show <plan>                  A plan's settings, what each does and today's value
           zsets power save <plan.json>             Save a plan of your own through the service (replaces one of that name)
           zsets power delete <plan>                Delete a saved plan that no profile or rule uses
+          zsets power install <plan> [--force]     Install a plan into Windows as "zSets · <plan>" (never activated)
+          zsets power uninstall <plan>             Remove an installed plan from Windows
+          zsets power import <file.pow> [--name <plan>] [--save | --install-whole]
+                                                   Show what a .pow file does; save its known settings as a
+                                                   zSets plan, or install the whole file into Windows
           zsets power [<profile>]                  Show the active power plan and the settings zSets knows;
                                                    with a profile, what its session plan would change
           zsets display                            Show each display's overlay (MPO) planes and the MPO registry values
@@ -67,7 +72,9 @@ internal static class Program
 
         Commands for service (install, uninstall, start, stop and restore need an elevated terminal):
           install [<profile>...]  Copy zsets.exe to Program Files, register the zSets service and start it
-          uninstall               Stop the service (restoring everything) and remove it
+          uninstall [--remove-plans | --keep-plans]
+                                  Stop the service (restoring everything) and remove it; asks whether to
+                                  remove the zSets power plans installed in Windows
           start | stop            Start or stop the service; stopping restores everything it applied
           status                  Show what the service is doing
           use <profile>...        Enable these profiles (first running game wins); --none disables all
@@ -116,6 +123,9 @@ internal static class Program
                 ["power", "show", var plan] => PowerCommand.Show(plan),
                 ["power", "save", var file] => PowerCommand.Save(file),
                 ["power", "delete", var plan] => PowerCommand.Delete(plan),
+                ["power", "install", var plan, .. var rest] => PowerCommand.Install(plan, rest),
+                ["power", "uninstall", var plan] => PowerCommand.Uninstall(plan),
+                ["power", "import", var file, .. var rest] => PowerCommand.Import(file, rest),
                 ["power", .. var rest] => PowerCommand.Run(rest),
                 ["display", .. var rest] => DisplayCommand.Display(rest),
                 ["present", .. var rest] => DisplayCommand.Present(rest),

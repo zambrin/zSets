@@ -24,9 +24,8 @@ Each value is written for both AC (plugged in) and DC (battery).
 
 ## zSets power plans
 
-[ADR-0020](adr/0020-zsets-power-plans-for-games-and-apps.md). Attaching plans to games and apps is built (plan
-[0020](plans/0020-power-plans.md)); installing in Windows and `.pow` import come next. Settings live in **zSets power
-plans** (shipped: `boost`), named by game profiles and Process Sets rules:
+[ADR-0020](adr/0020-zsets-power-plans-for-games-and-apps.md), plan [0020](plans/0020-power-plans.md). Settings live
+in **zSets power plans** (shipped: `boost`), named by game profiles and Process Sets rules:
 
 ```json
 { "schemaVersion": 1, "name": "boost-noidle", "description": "boost, plus idle disable while playing",
@@ -54,8 +53,37 @@ Shipped plans are in the repository's `power-plans/` folder; plans of your own a
 | `zsets power save <plan.json>` | Saves a plan of your own through the service (a plan in use takes its new settings at once) |
 | `zsets power delete <plan>` | Deletes a saved plan (refused while a profile or rule names it) |
 | `zsets sets add <app> ... --power <plan>` | Attaches a plan to a Process Sets rule |
-| `zsets power import <file.pow> [--name <plan>] [--install-whole]` | Planned: reads a `.pow` and prints the settings zSets knows |
-| `zsets power install <plan>` / `uninstall <plan>` | Planned: puts the plan in Windows as "zSets · <plan>" / takes it out |
+| `zsets power install <plan> [--force]` | Puts the plan in Windows as "zSets · <plan>"; run again to rewrite it after editing the plan |
+| `zsets power uninstall <plan>` | Takes it out of Windows (Balanced is activated first if it was the active plan) |
+| `zsets power import <file.pow> [--name <plan>]` | Reads a `.pow` and prints the settings zSets knows, next to Balanced's values |
+| `... --save` | Also saves the known settings that differ from Balanced as a zSets plan |
+| `... --install-whole` | Installs the whole file in Windows as "zSets · imported <name>" instead |
+
+### Installed in Windows
+
+- The service copies **Balanced** (`PowerDuplicateScheme`) under a new GUID, names it `zSets · <name>` and writes the
+  plan's settings for AC and DC. It never activates it. Settings this PC does not have are skipped and logged.
+- `service.json` keeps each installed plan: name, GUID, what was written. `zsets power plans` shows them with a state:
+  *as installed*, *changed outside zSets* (a value zSets wrote differs now) or *deleted in Windows*.
+- Installing again rewrites the same plan in place; a setting the plan no longer has goes back to Balanced's value. A
+  plan changed outside zSets is not overwritten unless `--force` is given. A deleted one is created again.
+- A saved plan that is installed cannot be deleted; uninstall it first. Uninstalling the active plan switches to
+  Balanced first, since Windows refuses to delete the active plan.
+- `zsets service uninstall` asks whether to remove installed plans (`--remove-plans` / `--keep-plans` for scripts;
+  without a terminal they are kept and listed).
+- If the user is on an installed plan when a game or app needs a session plan, the session copy is made from it, like
+  from any other plan.
+
+### Importing a `.pow` file
+
+The CLI reads the file and sends its bytes to the service (`importPowerPlan`, at most 512 KB); the service writes them
+to a temporary file in `%ProgramData%\zSets`, imports it under a fresh GUID (`PowerImportPowerScheme`, the call behind
+`powercfg /import`), reads the settings zSets knows (the aliases plus USB selective suspend, USB 3 link power
+management, PCIe ASPM, interrupt steering and the performance check interval), counts the other settings that differ
+from Balanced (`PowerEnumerate`), deletes the imported plan and the file. Nothing stays installed or active.
+
+The suggested zSets plan takes the AC value of every known setting that differs from Balanced; `IDLEDISABLE` goes to
+`experimental`. A value outside zSets' range means no suggestion. A file Windows refuses is reported with its error.
 
 ## Settings
 
@@ -161,6 +189,8 @@ Plans are per machine but any user can switch them. If creating or writing the c
 `power plan not changed: ... access denied: try an elevated terminal` and goes on with the CPU Sets.
 
 ## Not covered yet
+
+- The Power plans page in the app (it will use the same pipe methods).
 
 - The Windows 11 power mode slider (an overlay on top of the plan) is left alone; what it does to a copied plan is a lab
   question.

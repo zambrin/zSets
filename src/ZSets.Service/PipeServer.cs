@@ -14,7 +14,7 @@ namespace ZSets.Service;
 /// <param name="api">The service.</param>
 public sealed class PipeServer(IServiceApi api) : BackgroundService
 {
-    private const int MaxLineChars = 64 * 1024;
+    private const int MaxLineChars = 1024 * 1024;
 
     /// <summary>Pipe name; tests use their own.</summary>
     public string PipeName { get; init; } = ServiceRpc.PipeName;
