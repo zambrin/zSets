@@ -16,6 +16,8 @@ public sealed partial class MainWindow : Window
     private readonly AppState _state;
     private readonly ShellViewModel _shell;
     private readonly OnboardingViewModel _onboarding;
+    private readonly ActivityViewModel _activity;
+    private readonly PcCheckViewModel _pcCheck;
     private readonly Dictionary<string, UIElement> _pages = [];
     private readonly DispatcherQueueTimer _timer;
     private PdhLoadSampler? _sampler;
@@ -24,7 +26,7 @@ public sealed partial class MainWindow : Window
     private bool _closed;
     private ContentDialog? _dialog;
 
-    internal MainWindow(AppState state, ShellViewModel shell, HomeViewModel home, GamesViewModel games, SettingsViewModel settings, OnboardingViewModel onboarding)
+    internal MainWindow(AppState state, ShellViewModel shell, HomeViewModel home, GamesViewModel games, ActivityViewModel activity, PcCheckViewModel pcCheck, SettingsViewModel settings, OnboardingViewModel onboarding)
     {
         _state = state;
         _shell = shell;
@@ -36,8 +38,14 @@ public sealed partial class MainWindow : Window
         SystemBackdrop = new MicaBackdrop();
         AppWindow.Resize(new SizeInt32(1180, 800));
 
-        _pages["home"] = new HomePage(home);
+        _activity = activity;
+        _pcCheck = pcCheck;
+        var homePage = new HomePage(home, pcCheck);
+        homePage.OpenPcCheckRequested += (_, _) => Select("pcCheck");
+        _pages["home"] = homePage;
         _pages["games"] = new GamesPage(games, () => WinRT.Interop.WindowNative.GetWindowHandle(this));
+        _pages["activity"] = new ActivityPage(activity);
+        _pages["pcCheck"] = new PcCheckPage(pcCheck);
         _pages["settings"] = new SettingsPage(settings);
         foreach (var page in shell.Pages)
         {
@@ -54,7 +62,11 @@ public sealed partial class MainWindow : Window
         settings.ThemeChanged += (_, theme) => ApplyTheme(theme);
         shell.PropertyChanged += OnShellChanged;
         onboarding.CloseRequested += (_, _) => _dialog?.Hide();
-        RootGrid.Loaded += (_, _) => ShowOnboardingIfNeeded();
+        RootGrid.Loaded += (_, _) =>
+        {
+            ShowOnboardingIfNeeded();
+            _ = _pcCheck.EnsureCheckedAsync();
+        };
 
         _timer = DispatcherQueue.CreateTimer();
         _timer.Interval = TimeSpan.FromSeconds(1);
@@ -97,6 +109,23 @@ public sealed partial class MainWindow : Window
             }
 
             Nav.Content = content;
+            if (page.Key == "activity")
+            {
+                _ = _activity.ActivateAsync();
+            }
+            else if (page.Key == "pcCheck" && !_pcCheck.IsChecking)
+            {
+                // Values refresh when the page opens and on Check again, not in a loop (ui-design.md "PC check").
+                _pcCheck.CheckCommand.Execute(null);
+            }
+        }
+    }
+
+    private void Select(string key)
+    {
+        if (Nav.MenuItems.Concat(Nav.FooterMenuItems).OfType<NavigationViewItem>().FirstOrDefault(i => i.Tag as string == key) is { } item)
+        {
+            Nav.SelectedItem = item;
         }
     }
 

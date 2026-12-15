@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using ZSets.App.ViewModels;
+using ZSets.Core.SystemChecks;
 
 namespace ZSets.App.Views;
 
@@ -49,6 +50,41 @@ public static class Ui
     /// <param name="owner">Who owns the core.</param>
     /// <returns>The visibility.</returns>
     public static Visibility IsOther(CoreOwner owner) => Show(owner == CoreOwner.Other);
+
+    /// <summary>Visible for a good PC check row. Icons pick their colour with ThemeResource, so they follow the theme.</summary>
+    /// <param name="status">The row's status.</param>
+    /// <returns>The visibility.</returns>
+    public static Visibility IsGood(CheckStatus status) => Show(status == CheckStatus.Good);
+
+    /// <summary>Visible for a PC check row worth a look.</summary>
+    /// <param name="status">The row's status.</param>
+    /// <returns>The visibility.</returns>
+    public static Visibility IsWorthALook(CheckStatus status) => Show(status == CheckStatus.WorthALook);
+
+    /// <summary>Visible for an information row.</summary>
+    /// <param name="status">The row's status.</param>
+    /// <returns>The visibility.</returns>
+    public static Visibility IsInfo(CheckStatus status) => Show(status == CheckStatus.Info);
+
+    /// <summary>Visible for an activity row about an optimized game.</summary>
+    /// <param name="tone">The row's tone.</param>
+    /// <returns>The visibility.</returns>
+    public static Visibility IsSuccess(ActivityTone tone) => Show(tone == ActivityTone.Success);
+
+    /// <summary>Visible for a warning activity row (paused).</summary>
+    /// <param name="tone">The row's tone.</param>
+    /// <returns>The visibility.</returns>
+    public static Visibility IsWarning(ActivityTone tone) => Show(tone == ActivityTone.Warning);
+
+    /// <summary>Visible for an activity row about a problem.</summary>
+    /// <param name="tone">The row's tone.</param>
+    /// <returns>The visibility.</returns>
+    public static Visibility IsError(ActivityTone tone) => Show(tone == ActivityTone.Error);
+
+    /// <summary>Visible for a plain activity row.</summary>
+    /// <param name="tone">The row's tone.</param>
+    /// <returns>The visibility.</returns>
+    public static Visibility IsNeutral(ActivityTone tone) => Show(tone == ActivityTone.Neutral);
 
     /// <summary>Height of a tile's load bar.</summary>
     /// <param name="load">Load, 0 to 100.</param>

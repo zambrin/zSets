@@ -18,7 +18,7 @@ public sealed class ShellViewModelTests
     [Fact]
     public void Navigation_has_the_pages_of_the_design_with_settings_in_the_footer()
     {
-        Assert.Equal(["home", "games", "apps", "powerPlans", "activity"], _shell.Pages.Select(p => p.Key));
+        Assert.Equal(["home", "games", "apps", "powerPlans", "activity", "pcCheck"], _shell.Pages.Select(p => p.Key));
         Assert.Equal("settings", Assert.Single(_shell.FooterPages).Key);
         Assert.Equal("home", _shell.Selected.Key);
     }
@@ -26,7 +26,7 @@ public sealed class ShellViewModelTests
     [Fact]
     public void Only_built_pages_are_ready()
     {
-        Assert.Equal(["home", "games", "settings"], _shell.Pages.Concat(_shell.FooterPages).Where(p => p.Ready).Select(p => p.Key));
+        Assert.Equal(["home", "games", "activity", "pcCheck", "settings"], _shell.Pages.Concat(_shell.FooterPages).Where(p => p.Ready).Select(p => p.Key));
     }
 
     [Fact]

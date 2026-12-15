@@ -29,7 +29,8 @@ public sealed class ShellViewModel : ObservableObject
             new("games", "Games", "", true),
             new("apps", "Apps", "", false),
             new("powerPlans", "Power plans", "", false),
-            new("activity", "Activity", "", false),
+            new("activity", "Activity", "", true),
+            new("pcCheck", "PC check", "\uE9D9", true),
         ];
         FooterPages = [new("settings", "Settings", "", true)];
         _selected = Pages[0];

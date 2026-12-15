@@ -89,7 +89,8 @@ internal sealed class FakeClient : IZSetsClient
     public void Raise(string kind, ServiceStatus status, string? profile = null)
     {
         Status = status;
-        EventReceived?.Invoke(this, new EventNotification(new ServiceEvent(1, kind, DateTimeOffset.UnixEpoch, profile, kind), status));
+        var seq = kind is "connected" or "status" ? 0 : 1;
+        EventReceived?.Invoke(this, new EventNotification(new ServiceEvent(seq, kind, DateTimeOffset.UnixEpoch, profile, kind), status));
     }
 
     /// <summary>Runs inside a call, before it returns: lets a test push an event while a command is in flight.</summary>
@@ -178,9 +179,34 @@ internal sealed class FakeClient : IZSetsClient
         });
     }
 
-    public Task<ActivityPage> GetActivityAsync(long since = 0, CancellationToken ct = default) => throw new NotSupportedException();
+    /// <summary>The service's activity log, oldest first.</summary>
+    public List<ServiceEvent> Activity { get; } = [];
 
-    public Task<DiagnosticsResult> ExportDiagnosticsAsync(CancellationToken ct = default) => throw new NotSupportedException();
+    public List<long> ActivityCalls { get; } = [];
+
+    public Task<ActivityPage> GetActivityAsync(long since = 0, CancellationToken ct = default)
+    {
+        ActivityCalls.Add(since);
+        return Call("getActivity", () => new ActivityPage([.. Activity.Where(e => e.Seq > since).Take(ActivityLog.PageSize)]));
+    }
+
+    public DiagnosticsResult Diagnostics { get; set; } = new("zsets-diag.zip", [1, 2, 3]);
+
+    public Task<DiagnosticsResult> ExportDiagnosticsAsync(CancellationToken ct = default) => Call("exportDiagnostics", () => Diagnostics);
+
+    /// <summary>Logs an event and pushes it, as the service does.</summary>
+    public ServiceEvent Log(string kind, string? profile = null, DateTimeOffset? at = null, bool push = true)
+    {
+        var e = new ServiceEvent((Activity.Count == 0 ? 0 : Activity[^1].Seq) + 1, kind, at ?? DateTimeOffset.UnixEpoch, profile, $"{kind} {profile}".Trim());
+        Activity.Add(e);
+        if (push)
+        {
+            var status = Status ?? TestData.Status();
+            EventReceived?.Invoke(this, new EventNotification(e, status));
+        }
+
+        return e;
+    }
 
     public Task<ServiceStatus> SetProcessSetAsync(ProcessSetRule rule, CancellationToken ct = default) => throw new NotSupportedException();
 

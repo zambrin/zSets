@@ -66,11 +66,14 @@ public partial class App : Application
         var state = new AppState(client, ui, () => ServiceInstaller.Exists(ServiceName));
         var installer = new ElevatedServiceInstaller(Path.Combine(AppContext.BaseDirectory, "zsets.exe"));
         var settingsFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "zSets");
+        var checks = ZSets.Core.SystemChecks.SystemCheckList.Create(Win32SystemReaders.Create());
         _window = new MainWindow(
             state,
             new ShellViewModel(state),
             new HomeViewModel(state),
             new GamesViewModel(state, new SteamLibrary(SteamFolder())),
+            new ActivityViewModel(state, new Views.ZipSavePicker(() => WinRT.Interop.WindowNative.GetWindowHandle(_window!))),
+            new PcCheckViewModel(state, () => ZSets.Core.SystemChecks.SystemCheckList.RunAll(checks)),
             new SettingsViewModel(state, new AppSettingsStore(settingsFolder), installer, Version),
             new OnboardingViewModel(state, installer));
         _window.Activate();

@@ -13,9 +13,11 @@ public sealed partial class HomePage : Page
 
     /// <summary>Creates the page.</summary>
     /// <param name="viewModel">Its view model.</param>
-    public HomePage(HomeViewModel viewModel)
+    /// <param name="pcCheck">The PC check, for the "Your PC" strip.</param>
+    public HomePage(HomeViewModel viewModel, PcCheckViewModel pcCheck)
     {
         ViewModel = viewModel;
+        PcCheck = pcCheck;
         InitializeComponent();
         ViewModel.PropertyChanged += OnViewModelChanged;
         SyncToggle();
@@ -24,6 +26,14 @@ public sealed partial class HomePage : Page
 
     /// <summary>The view model.</summary>
     public HomeViewModel ViewModel { get; }
+
+    /// <summary>The PC check, for the "Your PC" strip.</summary>
+    public PcCheckViewModel PcCheck { get; }
+
+    /// <summary>The user asked for the PC check page.</summary>
+    public event EventHandler? OpenPcCheckRequested;
+
+    private void OnOpenPcCheck(object sender, RoutedEventArgs e) => OpenPcCheckRequested?.Invoke(this, EventArgs.Empty);
 
     private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e)
     {

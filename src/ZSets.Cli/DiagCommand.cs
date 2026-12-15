@@ -1,6 +1,7 @@
 using System.IO.Compression;
 using System.Text;
 using ZSets.Core.Policies;
+using ZSets.Core.SystemChecks;
 using ZSets.Core.Topology;
 using ZSets.Win32;
 
@@ -52,6 +53,8 @@ internal static class DiagCommand
             });
             Add(zip, "topology.txt", () => topology is null ? "Topology could not be read; see topology.json." : TopologyReport.Format(topology));
 
+            Add(zip, "pc-check.txt", () => SystemCheckReport.Format(SystemCheckList.RunAll(SystemCheckList.Create(Win32SystemReaders.Create()))));
+
             if (File.Exists(AppPaths.Journal))
             {
                 Add(zip, "journal.json", () => File.ReadAllText(AppPaths.Journal));
@@ -88,7 +91,7 @@ internal static class DiagCommand
         }
 
         Console.WriteLine($"Diagnostics written to {outFile}");
-        Console.WriteLine("It holds your CPU topology, zSets logs and journal, and the names of running processes. Nothing else.");
+        Console.WriteLine("It holds your CPU topology, the PC check, zSets logs and journal, and the names of running processes. Nothing else.");
         return 0;
     }
 
