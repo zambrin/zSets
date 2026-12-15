@@ -29,6 +29,7 @@ unless noted. Full method and raw-data locations are in the linked notes.
 | Windows' "Temporal" target sets are computed by Windows and identical under policy 0 and 4; steering picks a CPU inside them, `HETEROPOLICY` changes the class preference | [interrupt-affinity](../research/2026-12-12-interrupt-affinity.md) |
 | Hidden steering modes (`SUB_INTSTEER`): mode 1 -1%, mode 4 -8% → default kept | same note |
 | No user-mode per-device steering: `NtSetSystemInformation` `0xAA` (interrupt CPU sets) only matches line GSIVs, MSI devices are tracked as `Gsiv 0xFFFFFFFF`; line IRQ 17 refused every mask. ETW provider `Microsoft-Windows-Kernel-Interrupt-Steering` shows live retargets (#62) | [interrupt-cpu-sets](../research/2026-12-15-interrupt-cpu-sets.md) |
+| Steering ignores `Affinity Policy` (line and MSI); with steering off (`InterruptSteeringFlags` `0x1`) each device sits on the first LP of a small block, masks never spread. Global flags: `0x10` puts interrupts back on P-cores under `HETEROPOLICY` 4, `0x4` removes the interleaved partitions, `0x2` no effect (#65) | [interrupt-cpu-sets](../research/2026-12-15-interrupt-cpu-sets.md) |
 | Per-device Affinity Policy / MSI edits are persistent and need a device restart → read-only by default, opt-in Experimental later (#45) | same note |
 
 ## Display

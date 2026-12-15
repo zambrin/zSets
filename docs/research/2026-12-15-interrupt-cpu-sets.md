@@ -65,20 +65,81 @@ capture). Only line interrupts carry a real GSIV (IRQ 17 was retargeted between 
 means "clear all" to `0xAA`, the GSIV path can never name a single MSI device. The per-object call would, but it is not
 exported, so using it needs kernel code, which [ADR-0005](../adr/0005-non-invasive-by-design.md) rules out.
 
+## Follow-up: flags, policies and partitions
+
+The maintainer asked for a per-device "device to core group" map that keeps steering. Everything below was measured on
+the lab i7-14700K (28 LPs: P-core *n* = LPs 2n and 2n+1, E-core modules 16-19, 20-23, 24-27) with `HETEROPOLICY` 4,
+VBS/HVCI on, a video playing (CS2 open for the policy A/B), one reboot per flag value and a 30 s capture of the
+steering provider ([`intsteer-capture.ps1`](../../tools/lab/intsteer-capture.ps1), summarized by
+[`intsteer-summary.py`](../../tools/lab/intsteer-summary.py)). Device sets come from
+[`irq-inventory.ps1`](../../tools/lab/irq-inventory.ps1).
+
+### `InterruptSteeringFlags`
+
+`HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Kernel\InterruptSteeringFlags` (REG_DWORD, read at boot) feeds
+`KiInterruptSteeringFlags` through the `CmControlVector`. It is undocumented. Bits found in `KiIntSteerInit` and
+`IntPartGetProcessorEfficiencyClass`, then tested:
+
+| Value | Effect measured | Scope |
+| --- | --- | --- |
+| none | Two interleaved partitions, `0x9999999` (one thread of every P-core, 6 E-cores) and `0x6666666` (the rest); steering moves interrupts inside each; device interrupts P 33% / E 67% under `HETEROPOLICY` 4 | global |
+| `0x1` | **Steering off**: the provider logs nothing. Each device gets a small static block (0-3, 4-7, 8-11, 12-15, 16-23, 24-27, or a single LP) and is delivered to the **first LP of it**, never moved | global |
+| `0x2` | No change (skips the active-group check; only matters past 64 LPs) | global |
+| `0x4` | **No partitions**: every device's set is `0xFFFFFFF`; steering still runs, retargets ~15x more often and uses one thread per P-core | global |
+| `0x10` | Changes the efficiency class used for interrupts: under `HETEROPOLICY` 4 device interrupts go back to P-cores (P 33% -> 72%) | global |
+
+### Affinity Policy against steering
+
+- **Steering on:** `DevicePolicy` 4 with `AssignmentSetOverride` `0x5500` (LPs 8, 10, 12, 14) on the HDMI audio
+  controller was **ignored**, both as a line interrupt (IRQ 17) and after switching it to MSI. Its vector, identified
+  by its ISR load counter resetting on a device restart, kept being retargeted to LPs 16, 14, 12, 11, 24 and 23.
+- **Steering off (`0x1`):** the policy is honoured, but only as "pick a block". The GPU with `0x5500` got the 4-LP block
+  8-11 and **all** its interrupts landed on LP 8 (4.6% interrupt time; 57/s on LP 8 without the policy). Without the
+  policy a device restart moved it to block 12-15, again only on LP 12 (8.7% with CS2). A multi-LP mask never spreads
+  load; this matches the community observation that multi-core masks must be contiguous and "stay on one core".
+- Interrupts that share an LP at a steering decision are moved together, which is why several vectors show identical
+  retarget histories. It is not a per-device group.
+
+So, on this platform, only steering spreads a device's interrupt load over several cores, and only over time (each
+MSI has one destination at a time). Steering takes no per-device input from the registry.
+
+### Per-device steering exists only for drivers
+
+`IoSteerInterrupt` (exported, undocumented) is the only caller of `KeIntSteerAssignCpuSet`: it gives one interrupt a
+CPU set **inside** steering. It needs the interrupt connection object, which only the driver that connected the
+interrupt has. Of 890 `.sys` files on the lab machine only `portcls.sys` (audio) imports it; no GPU, NIC, NVMe or USB
+driver does. A third-party driver cannot call it for someone else's interrupt, and a filter driver can only change the
+resource requirements, which is the same static policy as above. Kernel code is out of scope anyway
+([ADR-0005](../adr/0005-non-invasive-by-design.md)), and a new driver in the GPU stack is exactly what anti-cheats
+distrust.
+
+### Hypervisor layer
+
+With VBS on, Windows runs as the Hyper-V root partition and the hypervisor uses interrupt remapping
+([`hv-interrupt-probe.ps1`](../../tools/lab/hv-interrupt-probe.ps1)). Retargets go through the HAL
+(`HalpIsHvRemappingInterrupts`, `HvlRetargetDeviceInterrupt` hypercall); the decision itself is still made by the
+kernel's steering engine, so there is no extra policy knob below it that user mode can reach. A run with
+virtualization off is tracked in #64.
+
 ## Conclusion
 
-- No user-mode, per-device, session-scoped interrupt steering exists. The levers stay: `HETEROPOLICY` and the
-  `SUB_INTSTEER` settings (global, session-scoped, already in profiles) or `Affinity Policy` policy 4 (per device,
-  persistent, leaves steering).
-- Even if the `CpuSets` encoding were found, `0xAA` would only reach line interrupts (HDMI audio, GPIO, I2C on the lab
-  machine), not the devices that matter for games.
+- No user-mode, per-device, session-scoped interrupt steering exists, and no registry setting maps "device to core
+  group" while keeping steering. Steering ignores `Affinity Policy`; without steering a device sits on one LP.
+- The levers are global: `HETEROPOLICY` and the `SUB_INTSTEER` settings (session-scoped, already in profiles), and the
+  boot-time `InterruptSteeringFlags` bits `0x10` (interrupts on P-cores under `HETEROPOLICY` 4) and `0x4` (one
+  partition). The flags need a reboot, so they can only be opt-in Experimental items, never part of a game session.
+- `0xAA` only reaches line interrupts (HDMI audio, GPIO, I2C on the lab machine), not the devices that matter for games.
 - The ETW provider is useful on its own: a live, read-only view of where Windows steers each interrupt, with ISR and
   DPC load. Issue #62 tracks a steering monitor built on it.
+- Performance of `0x10` and `0x4` in games is not measured yet (#65).
 
 Tooling: [`tools/lab/intcpuset-probe.ps1`](../../tools/lab/intcpuset-probe.ps1) (`-Mode Query` read-only, `-Mode Set`
-changes routing until reboot or `-Gsiv 0xFFFFFFFF -Mask 0x0`). Raw data on the lab machine:
-`C:\zsets-lab\outputs\intcpuset-*-20261215-*`, `C:\zsets-lab\outputs\intsteer.etl` / `.xml`, kernel and symbols in
-`C:\zsets-lab\re`.
+changes routing until reboot or `-Gsiv 0xFFFFFFFF -Mask 0x0`),
+[`intsteer-capture.ps1`](../../tools/lab/intsteer-capture.ps1) (elevated, 30 s ETW capture plus conditions),
+[`intsteer-summary.py`](../../tools/lab/intsteer-summary.py) and
+[`hv-interrupt-probe.ps1`](../../tools/lab/hv-interrupt-probe.ps1) (read-only). Raw data on the lab machine:
+`C:\zsets-lab\outputs\intcpuset-*-20261215-*`, `intsteer.etl` / `.xml`, `intsteer-*-20261215-*` and
+`irq-inventory-*-2026-12-15_*`; kernel and symbols in `C:\zsets-lab\re`.
 
 Sources: [Geoff Chappell, ZwSetSystemInformation](https://www.geoffchappell.com/studies/windows/km/ntoskrnl/api/ex/sysinfo/set.htm),
 [yardenshafir/InformationClasses](https://github.com/yardenshafir/InformationClasses),
