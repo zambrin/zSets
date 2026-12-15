@@ -141,7 +141,13 @@ jobs:
           $p = Start-Process -FilePath (Resolve-Path artifacts/app/ZSets.App.exe) -PassThru
           $null = $p.Handle # without it ExitCode stays empty (CLAUDE.md gotcha)
           Start-Sleep -Seconds 10
-          if ($p.HasExited) { Write-Error "ZSets.App.exe exited with code $($p.ExitCode)"; exit 1 }
+          if ($p.HasExited) {
+            $log = Join-Path $env:LOCALAPPDATA 'zSets\logs\app-crash.log'
+            if (Test-Path $log) { Get-Content $log }
+            Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Level = 2; StartTime = (Get-Date).AddMinutes(-2) } -ErrorAction SilentlyContinue |
+              ForEach-Object { $_.Message }
+            Write-Error "ZSets.App.exe exited with code $($p.ExitCode)"; exit 1
+          }
           Stop-Process -Id $p.Id -Force
           "{0:N1} MB" -f ((Get-ChildItem artifacts/app -Recurse | Measure-Object Length -Sum).Sum / 1MB)
 

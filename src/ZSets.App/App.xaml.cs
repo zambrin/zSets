@@ -16,11 +16,33 @@ public partial class App : Application
     private MainWindow? _window;
 
     /// <summary>Creates the app.</summary>
-    public App() => InitializeComponent();
+    public App()
+    {
+        InitializeComponent();
+        UnhandledException += (_, e) => WriteCrash(e.Exception);
+        AppDomain.CurrentDomain.UnhandledException += (_, e) => WriteCrash(e.ExceptionObject as Exception);
+    }
+
+    /// <summary>Where a crash is written, for support and for the CI smoke test.</summary>
+    public static string CrashLog { get; } =
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "zSets", "logs", "app-crash.log");
 
     /// <summary>The app's version (MinVer).</summary>
     public static string Version { get; } =
         typeof(App).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "0.0.0";
+
+    private static void WriteCrash(Exception? ex)
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(CrashLog)!);
+            File.AppendAllText(CrashLog, $"{DateTimeOffset.Now:O} zSets app {Version}{Environment.NewLine}{ex}{Environment.NewLine}{Environment.NewLine}");
+        }
+        catch (Exception logError) when (logError is IOException or UnauthorizedAccessException)
+        {
+            // Nowhere to write: Windows Error Reporting still has the crash.
+        }
+    }
 
     /// <inheritdoc />
     protected override void OnLaunched(LaunchActivatedEventArgs args)
