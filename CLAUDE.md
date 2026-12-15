@@ -52,3 +52,5 @@ the project state, lab findings and working rules so you do not have to reread e
 - Windows PowerShell 5.1 is the lab shell: keep `.ps1` files ASCII, `Tee-Object` has no `-Encoding` (use `Out-File`),
   `Start-Process` exit codes need `.Handle` read first. The CLI writes UTF-16 to a real console and the console code
   page when redirected (PR #48).
+- The WinUI app (`src/ZSets.App`, not in `zSets.slnx`) only builds on Windows; CI is its compiler. Unpackaged, it still
+  needs `EnableMsixTooling=true` (builds the `.pri`); its crashes land in `%LocalAppData%\zSets\logs\app-crash.log`.
