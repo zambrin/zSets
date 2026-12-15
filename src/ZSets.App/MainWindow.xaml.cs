@@ -31,6 +31,7 @@ public sealed partial class MainWindow : Window
         _onboarding = onboarding;
         InitializeComponent();
 
+        Title = "zSets";
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
         SystemBackdrop = new MicaBackdrop();
@@ -80,8 +81,6 @@ public sealed partial class MainWindow : Window
         Tag = page.Key,
         Icon = new FontIcon { Glyph = page.Glyph },
     };
-
-    private void OnPaneToggleRequested(TitleBar sender, object args) => Nav.IsPaneOpen = !Nav.IsPaneOpen;
 
     private void OnSelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
     {
