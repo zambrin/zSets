@@ -144,6 +144,21 @@ untested: `HeteroSchedulerOptions` / `HeteroSchedulerOptionsMask`, `CacheAwareSc
 `ForceParkingRequested`, `PerfIsoEnabled` / `CacheIsoBitmap`, and the `HgsPlus*` thresholds; under `Power`:
 `HeteroMultiCoreClassesEnabled`, `HeteroMultiClassParkingEnabled`, `BootHeteroPolicyOverride`.
 
+### MSI-X messages and steering
+
+The GPU exposes 9 MSI-X messages, but its `MessageNumberLimit` is 1 by default. With the limit raised to 9 (registry
+`MessageSignaledInterruptProperties`, device restart) on `0x14` / `HETEROPOLICY` 0 with CS2 running, a 5 s kernel ISR
+trace ([`isr-capture.ps1`](../../tools/lab/isr-capture.ps1), [`isr-summary.py`](../../tools/lab/isr-summary.py)) showed:
+
+- The driver really uses several messages: message 0 (11.6k ISRs, LP 1), message 2 (7.7k, LP 2), message 4 (48, LP 4),
+  all through `dxgkrnl`'s ISR. `nvlddmkm` DPCs split evenly between LP 1 and LP 2 (with one message they all ran on
+  one LP).
+- Steering retargets each message on its own (vectors of messages 2 and 4 were moved separately). Message 0 stayed on
+  LP 1 together with the ASMedia xHCI and a KMDF interrupt, the group that moves together all day.
+- NVMe (policy 5, `SpreadMessagesAcrossAllProcessors`, from the inbox INF) keeps queue message N on LP N, not steered.
+
+The limit of 1 is NVIDIA's default; whether raising it is stable long-term is not known yet.
+
 ### Per-device steering exists only for drivers
 
 `IoSteerInterrupt` (exported, undocumented) is the only caller of `KeIntSteerAssignCpuSet`: it gives one interrupt a
@@ -179,7 +194,8 @@ changes routing until reboot or `-Gsiv 0xFFFFFFFF -Mask 0x0`),
 [`intsteer-capture.ps1`](../../tools/lab/intsteer-capture.ps1) (elevated, 30 s ETW capture plus conditions),
 [`intsteer-summary.py`](../../tools/lab/intsteer-summary.py) and
 [`hv-interrupt-probe.ps1`](../../tools/lab/hv-interrupt-probe.ps1) and
-[`apic-topology.ps1`](../../tools/lab/apic-topology.ps1) (read-only). Raw data on the lab machine:
+[`apic-topology.ps1`](../../tools/lab/apic-topology.ps1) (read-only), [`isr-capture.ps1`](../../tools/lab/isr-capture.ps1) (elevated) with
+[`isr-summary.py`](../../tools/lab/isr-summary.py). Raw data on the lab machine:
 `C:\zsets-lab\outputs\intcpuset-*-20261215-*`, `intsteer.etl` / `.xml`, `intsteer-*-20261215-*` and
 `irq-inventory-*-2026-12-15_*`; kernel and symbols in `C:\zsets-lab\re`.
 
