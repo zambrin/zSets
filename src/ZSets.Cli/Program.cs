@@ -32,6 +32,7 @@ internal static class Program
           zsets power [<profile>]                  Show the active power plan and the settings zSets knows;
                                                    with a profile, what its session plan would change
           zsets display                            Show each display's overlay (MPO) planes and the MPO registry values
+          zsets check                              Show the Windows and hardware settings that matter for games (read only)
           zsets present <game> [options]           Record a few seconds of the running game with PresentMon and show
                                                    how its frames reach the screen (present mode)
           zsets mpo default|lowfps|off|undo        Switch MPO (elevated; applies after a restart)
@@ -143,6 +144,7 @@ internal static class Program
                 ["power", "import", var file, .. var rest] => PowerCommand.Import(file, rest),
                 ["power", .. var rest] => PowerCommand.Run(rest),
                 ["display", .. var rest] => DisplayCommand.Display(rest),
+                ["check", .. var rest] => PcCheck(rest),
                 ["present", .. var rest] => DisplayCommand.Present(rest),
                 ["mpo", .. var rest] => DisplayCommand.Mpo(rest),
                 _ => Fail($"Unknown command: {string.Join(' ', args)}"),
@@ -153,6 +155,19 @@ internal static class Program
             Console.Error.WriteLine($"error: {ex.Message}");
             return 1;
         }
+    }
+
+    /// <summary><c>zsets check</c>: the app's PC check page as text (read only, no elevation).</summary>
+    private static int PcCheck(string[] options)
+    {
+        if (options.Length > 0)
+        {
+            return Fail($"Unknown option for check: {string.Join(' ', options)}");
+        }
+
+        var checks = ZSets.Core.SystemChecks.SystemCheckList.Create(Win32SystemReaders.Create());
+        Console.Write(ZSets.Core.SystemChecks.SystemCheckReport.Format(ZSets.Core.SystemChecks.SystemCheckList.RunAll(checks)));
+        return 0;
     }
 
     private static int Topology(string[] options)

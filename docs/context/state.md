@@ -13,7 +13,7 @@ Snapshot of 2026-12-15. The milestones and issues on GitHub are the live source;
 | Power | Session power plan that follows the game; zSets power plans (shipped `boost`), install as real Windows plans, `.pow` import | [power.md](../power.md), ADR-0015, 0020 |
 | Process Sets | Per-app rules (`zsets sets ...`), always applied by the service, a rule beats a game session | [process-sets.md](../process-sets.md), ADR-0019 |
 | Display | `zsets display / present / mpo default\|lowfps\|off\|undo` | [display.md](../display.md), ADR-0018 |
-| App | WinUI 3 app in progress (#17): protocol v2 + client, shell (Home, Settings, first run), Games + Game settings (Steam art, add game, Auto) built; Activity, PC check, tray, Apps and Power plans pages next | [ui-design.md](../ui-design.md), ADR-0017 |
+| App | WinUI 3 app in progress (#17): protocol v2 + client, shell (Home, Settings, first run), Games + Game settings (Steam art, add game, Auto), Activity and PC check (`zsets check` too) built; tray, Apps and Power plans pages next | [ui-design.md](../ui-design.md), ADR-0017 |
 
 ## Open
 

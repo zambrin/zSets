@@ -113,17 +113,22 @@ at the bottom of Home. zSets never changes these (MPO is the one exception, in E
 | Check | How the app reads it (no elevation) | Worth a look when |
 | --- | --- | --- |
 | Windows Game Mode | `HKCU\Software\Microsoft\GameBar\AutoGameModeEnabled` (missing = on) | Off |
-| Hardware-accelerated GPU scheduling | `D3DKMTQueryAdapterInfo` WDDM 2.7 caps (supported / enabled) | Supported but off |
-| Resizable BAR | D3D12 `OPTIONS16.GPUUploadHeapSupported`, which needs ReBAR; cross-check the CPU-visible VRAM segment size | GPU supports it but it is off (BIOS) |
+| Hardware-accelerated GPU scheduling | `D3DKMTEnumAdapters2` + `D3DKMTQueryAdapterInfo` `KMTQAITYPE_WDDM_2_7_CAPS` (supported / enabled bits) | Supported but off |
+| Resizable BAR | D3D12 `OPTIONS16.GPUUploadHeapSupported` of the default adapter, which needs ReBAR | Never: "Off or not supported" is Info, because an older driver or Windows also says no |
 | Multiplane overlays | `D3DKMTGetMultiPlaneOverlayCaps` per display (ADR-0018) | Never: information only |
-| Refresh rate | `EnumDisplaySettings` current mode vs the highest mode at the current resolution | Below the maximum |
-| Variable refresh rate | Windows graphics setting (`DirectXUserGlobalSettings` `VRROptimizeEnable`) | Display supports VRR, setting off |
-| Graphics driver | Adapter driver version and date (SetupAPI) | Information only |
-| Background recording | `HKCU\System\GameConfigStore\GameDVR_Enabled` and the capture settings | On |
-| Memory Integrity / VBS | `Win32_DeviceGuard` (WMI) | Information only, never a recommendation to turn security off |
-| Windows version | `RtlGetVersion` and `UBR` | Information only |
-| Memory speed | `Win32_PhysicalMemory` `ConfiguredClockSpeed` vs `Speed` | Configured speed below the module's rating (XMP or EXPO off) |
-| Power plan | The service's status (normal plan or Boost while playing) | Information only |
+| Refresh rate | `EnumDisplaySettingsW` current mode vs the highest mode at the current resolution (1 Hz tolerance: 59 vs 60) | Below the maximum |
+| Variable refresh rate | `HKCU\Software\Microsoft\DirectX\UserGpuPreferences\DirectXUserGlobalSettings` `VRROptimizeEnable` | Never: Windows shows the switch only for VRR displays, so Off is Info |
+| Graphics driver | `DriverDesc`, `DriverVersion`, `DriverDate` of the display class key `{4d36e968-...}\000N` | Information only |
+| Background recording | `HKCU\Software\Microsoft\Windows\CurrentVersion\GameDVR` `AppCaptureEnabled` and `HistoricalCaptureEnabled` | "Record what happened" on |
+| Memory integrity | `HKLM\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity\Enabled` | Information only, never a recommendation to turn security off |
+| Windows version | `HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion` `CurrentBuildNumber`, `UBR`, `DisplayVersion` | Information only |
+| Memory speed | SMBIOS type 17 from `GetSystemFirmwareTable('RSMB')` (the source of `Win32_PhysicalMemory`): speed vs configured speed | Configured speed below the module's rating (XMP or EXPO off) |
+| Power plan | `PowerGetActiveScheme` and its name | Information only |
+
+As built (part 4 of #17, [ADR-0021](adr/0021-pc-check-reads-without-wmi-or-elevation.md)): every check is a class in `ZSets.Core.SystemChecks` behind `ISystemCheck`, with the readers
+(`IRegistryReader`, `IGraphicsReader`, `IFirmwareReader`, `IPowerReader`) in `ZSets.Win32`; a check whose reader fails
+shows Info "Could not read". WMI is not used: SMBIOS and the registry give the same values without a COM dependency in
+the trimmed CLI. `zsets check` prints the same rows, so the sources can be checked on a PC without the app.
 
 Each source is to be confirmed on the lab PC in the first spike; a check whose source a normal user cannot read moves
 to the service (`getSystemChecks` in protocol v2) rather than elevating the app. Values refresh when the page opens and

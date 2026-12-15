@@ -15,7 +15,8 @@ safety rules it follows are in [ADR-0005](adr/0005-non-invasive-by-design.md).
 | `zsets restore` | Stops a holding `zsets apply` (it restores on its way out), then undoes whatever is left in the journal | Puts values back |
 | `zsets status` | Shows whether `zsets apply` is running and what the journal would undo | No |
 | `zsets power [<profile>]` | Shows the active power plan and the processor settings zSets knows; with a profile, what its session plan would change ([power.md](power.md)) | No |
-| `zsets diag [--out file.zip]` | Writes a zip with version, topology, journal, recent logs, process names and the plan of each shipped profile | No |
+| `zsets diag [--out file.zip]` | Writes a zip with version, topology, PC check, journal, recent logs, process names and the plan of each shipped profile | No |
+| `zsets check` | The app's PC check as text: Windows and hardware settings that matter for games, each Good, Worth a look or Info ([ui-design.md](ui-design.md#pc-check)) | No |
 
 `<profile>` is a shipped profile name (`zsets profiles`) or a path to a profile `.json`. `--profile <name>` also works.
 `--interval <s>` sets how often a holding `zsets apply` looks for new processes (default 2 s).

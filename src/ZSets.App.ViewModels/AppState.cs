@@ -144,6 +144,12 @@ public sealed class AppState : ObservableObject
     /// <summary>Average load of all processors, one value a sample, oldest first, at most <see cref="HistoryLength"/>.</summary>
     public IReadOnlyList<double> TotalHistory => _history;
 
+    /// <summary>
+    /// Raised on the UI thread for every event, after the store took its status: logged ones (sequence above 0) and
+    /// the client's own <c>connected</c> one (sequence 0) after each (re)connect.
+    /// </summary>
+    public event EventHandler<ServiceEvent>? EventArrived;
+
     /// <summary>Listens to the client and starts its event loop.</summary>
     public void Start()
     {
@@ -356,6 +362,7 @@ public sealed class AppState : ObservableObject
         }
 
         SetStatus(n.Status, refreshGame: kind is ServiceEventKinds.Applied or "connected");
+        EventArrived?.Invoke(this, n.Event);
     }
 
     private void SetStatus(ServiceStatus status, bool refreshGame)
