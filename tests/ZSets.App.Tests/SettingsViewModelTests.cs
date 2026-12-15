@@ -8,6 +8,7 @@ public sealed class SettingsViewModelTests : IDisposable
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "zsets-app-" + Guid.NewGuid().ToString("N"));
     private readonly FakeClient _client = new();
     private readonly FakeInstaller _installer = new();
+    private readonly FakeStartupEntry _startup = new();
     private readonly AppState _state;
     private readonly AppSettingsStore _store;
     private readonly SettingsViewModel _settings;
@@ -16,7 +17,7 @@ public sealed class SettingsViewModelTests : IDisposable
     {
         _state = new AppState(_client, new InlineDispatcher());
         _store = new AppSettingsStore(_folder);
-        _settings = new SettingsViewModel(_state, _store, _installer, "0.7.0");
+        _settings = new SettingsViewModel(_state, _store, _installer, Startup(), "0.7.0");
         _state.Start();
     }
 
@@ -57,7 +58,7 @@ public sealed class SettingsViewModelTests : IDisposable
         _settings.Theme = AppTheme.Dark;
 
         Assert.Equal("Dark", applied);
-        Assert.Equal(AppTheme.Dark, new SettingsViewModel(_state, new AppSettingsStore(_folder), _installer, "0.7.0").Theme);
+        Assert.Equal(AppTheme.Dark, new SettingsViewModel(_state, new AppSettingsStore(_folder), _installer, Startup(), "0.7.0").Theme);
         Assert.Equal(2, _settings.ThemeIndex);
     }
 
@@ -87,7 +88,7 @@ public sealed class SettingsViewModelTests : IDisposable
         File.WriteAllText(_folder, "");
         try
         {
-            var settings = new SettingsViewModel(_state, new AppSettingsStore(_folder), _installer, "0.7.0");
+            var settings = new SettingsViewModel(_state, new AppSettingsStore(_folder), _installer, Startup(), "0.7.0");
 
             settings.Theme = AppTheme.Light;
 
@@ -97,5 +98,78 @@ public sealed class SettingsViewModelTests : IDisposable
         {
             File.Delete(_folder);
         }
+    }
+
+    private StartWithWindows Startup() => new(_startup, @"C:\zSets\ZSets.App.exe");
+
+    [Fact]
+    public void Start_with_Windows_writes_the_run_value()
+    {
+        Assert.False(_settings.StartWithWindows);
+
+        _settings.StartWithWindows = true;
+
+        Assert.True(_settings.StartWithWindows);
+        Assert.Equal("\"C:\\zSets\\ZSets.App.exe\" --tray", _startup.Value);
+        _settings.StartWithWindows = false;
+        Assert.Null(_startup.Value);
+    }
+
+    [Fact]
+    public void Start_with_Windows_that_fails_says_so_and_stays_off()
+    {
+        _startup.Fail = true;
+
+        _settings.StartWithWindows = true;
+
+        Assert.False(_settings.StartWithWindows);
+        Assert.Equal("Windows did not let zSets change its start-up setting.", _settings.StartupError);
+    }
+
+    [Fact]
+    public void Notifications_and_badge_switches_are_saved()
+    {
+        Assert.True(_settings.Notifications);
+        Assert.True(_settings.TaskbarBadge);
+
+        _settings.Notifications = false;
+        _settings.TaskbarBadge = false;
+
+        Assert.False(_store.Current.Notifications);
+        Assert.False(_store.Current.TaskbarBadge);
+        Assert.False(new AppSettingsStore(_folder).Current.Notifications);
+    }
+
+    [Fact]
+    public void Start_up_is_asked_once_on_the_first_run()
+    {
+        Assert.True(_settings.ShouldAskStartup);
+
+        _settings.AnswerStartup(true);
+
+        Assert.False(_settings.ShouldAskStartup);
+        Assert.True(_settings.StartWithWindows);
+        Assert.False(new SettingsViewModel(_state, new AppSettingsStore(_folder), _installer, Startup(), "0.7.0").ShouldAskStartup);
+    }
+
+    [Fact]
+    public void Saying_no_to_start_up_leaves_it_off_and_is_not_asked_again()
+    {
+        _settings.AnswerStartup(false);
+
+        Assert.False(_settings.ShouldAskStartup);
+        Assert.False(_settings.StartWithWindows);
+        Assert.Null(_startup.Value);
+    }
+
+    [Fact]
+    public void A_start_up_value_that_exists_already_counts_as_asked()
+    {
+        _startup.Value = "\"D:\\old\\ZSets.App.exe\" --tray";
+
+        var settings = new SettingsViewModel(_state, new AppSettingsStore(_folder), _installer, Startup(), "0.7.0");
+
+        Assert.False(settings.ShouldAskStartup);
+        Assert.True(settings.StartWithWindows);
     }
 }

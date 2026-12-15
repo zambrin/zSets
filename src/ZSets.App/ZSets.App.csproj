@@ -24,11 +24,19 @@
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <!-- XAML types must be public for the generated type info; this is an exe, so nothing else sees them. -->
     <NoWarn>$(NoWarn);CA1515</NoWarn>
+    <!-- Program.Main keeps one app per user session (AppInstance redirect) before XAML starts. -->
+    <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
+    <ApplicationIcon>Assets\zsets.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.WindowsAppSDK" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" />
     <PackageReference Include="CommunityToolkit.WinUI.Controls.SettingsControls" />
+    <PackageReference Include="H.NotifyIcon.WinUI" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The tray, window and jump list icon, read from disk (unpackaged). -->
+    <Content Include="Assets\zsets.ico" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\ZSets.App.ViewModels\ZSets.App.ViewModels.csproj" />

@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Windows.Graphics;
 using ZSets.App.ViewModels;
+using ZSets.Client;
 using ZSets.App.Views;
 
 namespace ZSets.App;
@@ -18,25 +19,32 @@ public sealed partial class MainWindow : Window
     private readonly OnboardingViewModel _onboarding;
     private readonly ActivityViewModel _activity;
     private readonly PcCheckViewModel _pcCheck;
+    private readonly GamesViewModel _games;
+    private readonly SettingsViewModel _settings;
+    private readonly TaskbarViewModel _taskbar;
     private readonly Dictionary<string, UIElement> _pages = [];
     private readonly DispatcherQueueTimer _timer;
     private PdhLoadSampler? _sampler;
-    private bool _visible = true;
     private bool _sampling;
     private bool _closed;
+    private bool _exiting;
     private ContentDialog? _dialog;
 
-    internal MainWindow(AppState state, ShellViewModel shell, HomeViewModel home, GamesViewModel games, ActivityViewModel activity, PcCheckViewModel pcCheck, SettingsViewModel settings, OnboardingViewModel onboarding)
+    internal MainWindow(AppState state, ShellViewModel shell, HomeViewModel home, GamesViewModel games, ActivityViewModel activity, PcCheckViewModel pcCheck, SettingsViewModel settings, OnboardingViewModel onboarding, TaskbarViewModel taskbar)
     {
         _state = state;
         _shell = shell;
         _onboarding = onboarding;
+        _games = games;
+        _settings = settings;
+        _taskbar = taskbar;
         InitializeComponent();
 
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
         SystemBackdrop = new MicaBackdrop();
         AppWindow.Resize(new SizeInt32(1180, 800));
+        AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "zsets.ico"));
 
         _activity = activity;
         _pcCheck = pcCheck;
@@ -61,18 +69,38 @@ public sealed partial class MainWindow : Window
         ApplyTheme(settings.Theme);
         settings.ThemeChanged += (_, theme) => ApplyTheme(theme);
         shell.PropertyChanged += OnShellChanged;
+        state.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(AppState.Connection))
+            {
+                ShowFirstRunDialogs();
+            }
+        };
         onboarding.CloseRequested += (_, _) => _dialog?.Hide();
         RootGrid.Loaded += (_, _) =>
         {
-            ShowOnboardingIfNeeded();
+            ShowFirstRunDialogs();
             _ = _pcCheck.EnsureCheckedAsync();
+        };
+        taskbar.ShowRequested += (_, command) => Show(command);
+
+        // Closing the window keeps zSets in the tray; Exit is in the tray menu (docs/plans/0017-app.md, part 5).
+        AppWindow.Closing += (_, e) =>
+        {
+            if (_exiting || !HasTray)
+            {
+                return;
+            }
+
+            e.Cancel = true;
+            AppWindow.Hide();
+            _taskbar.WindowHidden();
         };
 
         _timer = DispatcherQueue.CreateTimer();
         _timer.Interval = TimeSpan.FromSeconds(1);
         _timer.Tick += (_, _) => SampleLoad();
         _timer.Start();
-        VisibilityChanged += (_, e) => _visible = e.Visible;
         Closed += (_, _) =>
         {
             _closed = true;
@@ -85,6 +113,43 @@ public sealed partial class MainWindow : Window
 
             _ = _state.Client.DisposeAsync().AsTask();
         };
+    }
+
+    /// <summary>False when the tray icon could not be created: closing the window then ends the app.</summary>
+    internal bool HasTray { get; set; } = true;
+
+    /// <summary>Shows the window and brings it to the front.</summary>
+    internal void ShowWindow()
+    {
+        AppWindow.Show();
+        if (AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } presenter)
+        {
+            presenter.Restore();
+        }
+
+        Activate();
+    }
+
+    /// <summary>Closes the window for good (Exit in the tray menu).</summary>
+    internal void CloseForExit()
+    {
+        _exiting = true;
+        Close();
+    }
+
+    private void Show(AppCommand command)
+    {
+        ShowWindow();
+        switch (command.Kind)
+        {
+            case AppCommandKind.OpenPage when command.Argument is { } key:
+                Select(key);
+                break;
+            case AppCommandKind.OpenGame when command.Argument is { } profile:
+                Select("games");
+                _games.Open(profile);
+                break;
+        }
     }
 
     private static NavigationViewItem Item(NavPage page) => new()
@@ -145,7 +210,7 @@ public sealed partial class MainWindow : Window
     /// <summary>Samples per-core load once a second while the window is visible and not minimized.</summary>
     private void SampleLoad()
     {
-        if (_closed || !_visible || _sampling || AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized })
+        if (_closed || !AppWindow.IsVisible || _sampling || AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized })
         {
             return;
         }
@@ -191,29 +256,57 @@ public sealed partial class MainWindow : Window
     {
         if (e.PropertyName == nameof(ShellViewModel.ShowOnboarding))
         {
-            ShowOnboardingIfNeeded();
+            ShowFirstRunDialogs();
         }
     }
 
-    private async void ShowOnboardingIfNeeded()
+    /// <summary>The first-run dialogs, one at a time: install the service, then start with Windows (asked once).</summary>
+    private async void ShowFirstRunDialogs()
     {
-        if (!_shell.ShowOnboarding || _dialog is not null || RootGrid.XamlRoot is null)
+        if (_dialog is not null || RootGrid.XamlRoot is null)
         {
             return;
         }
 
-        _dialog = new OnboardingDialog(_onboarding) { XamlRoot = RootGrid.XamlRoot, RequestedTheme = RootGrid.RequestedTheme };
-        try
+        if (_shell.ShowOnboarding)
         {
-            var result = await _dialog.ShowAsync();
-            if (result != ContentDialogResult.Primary && !_onboarding.Installed)
+            _dialog = new OnboardingDialog(_onboarding) { XamlRoot = RootGrid.XamlRoot, RequestedTheme = RootGrid.RequestedTheme };
+            try
             {
-                _shell.DismissOnboarding();
+                var result = await _dialog.ShowAsync();
+                if (result != ContentDialogResult.Primary && !_onboarding.Installed)
+                {
+                    _shell.DismissOnboarding();
+                }
+            }
+            finally
+            {
+                _dialog = null;
             }
         }
-        finally
+
+        // Asked once the service's state is known, so it never stands in front of the install dialog.
+        var known = _state.Connection is ConnectionState.Connected || (_state.Connection is ConnectionState.Unreachable && !_shell.ShowOnboarding);
+        if (_settings.ShouldAskStartup && known && !_shell.ShowOnboarding && _dialog is null && RootGrid.XamlRoot is not null)
         {
-            _dialog = null;
+            _dialog = new ContentDialog
+            {
+                XamlRoot = RootGrid.XamlRoot,
+                RequestedTheme = RootGrid.RequestedTheme,
+                Title = "Start zSets with Windows?",
+                Content = "zSets then waits in the tray from sign-in, so it is ready when a game starts. You can change this in Settings.",
+                PrimaryButtonText = "Start with Windows",
+                CloseButtonText = "Not now",
+                DefaultButton = ContentDialogButton.Primary,
+            };
+            try
+            {
+                _settings.AnswerStartup(await _dialog.ShowAsync() == ContentDialogResult.Primary);
+            }
+            finally
+            {
+                _dialog = null;
+            }
         }
     }
 }
