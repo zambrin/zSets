@@ -185,4 +185,38 @@ public sealed class SteamLibraryTests : IDisposable
 
         Assert.Equal(["ApexLegends.exe", "r5apex.exe"], exes.Select(Path.GetFileName));
     }
+
+    [Fact]
+    public void Old_libraryfolders_with_plain_paths_are_read()
+    {
+        var other = _steam.Library("e");
+        File.WriteAllText(
+            Path.Combine(_steam.Root, "steamapps", "libraryfolders.vdf"),
+            $"\"LibraryFolders\"\n{{\n\t\"TimeNextStatsReport\"\t\"123\"\n\t\"1\"\t\"{other.Replace("\\", "\\\\", StringComparison.Ordinal)}\"\n}}\n");
+        FakeSteam.Game(other, "570", "Dota 2", "dota 2 beta");
+
+        Assert.Equal(["Dota 2"], new SteamLibrary(_steam.Root).InstalledGames().Select(g => g.Name));
+    }
+
+    [Fact]
+    public void A_wildcard_exe_finds_its_game()
+    {
+        FakeSteam.Game(_steam.Root, "1172470", "Apex Legends", "Apex Legends", "r5apex_dx12.exe");
+
+        Assert.Equal("1172470", new SteamLibrary(_steam.Root).Find(["r5apex*"])?.AppId);
+    }
+
+    [Fact]
+    public void Refresh_sees_games_installed_since()
+    {
+        var library = new SteamLibrary(_steam.Root);
+        Assert.Null(library.Find(["cs2.exe"]));
+        FakeSteam.Game(_steam.Root, "730", "Counter-Strike 2", "cs2", "cs2.exe");
+
+        library.Refresh();
+
+        Assert.Single(library.InstalledGames());
+        Assert.Equal("730", library.Find(["cs2.exe"])?.AppId);
+    }
 }
+

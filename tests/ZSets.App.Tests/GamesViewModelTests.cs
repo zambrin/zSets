@@ -203,4 +203,23 @@ public sealed class GamesViewModelTests
 
         Assert.Null(_games.Settings);
     }
+
+    [Fact]
+    public async Task An_exe_covered_by_a_wildcard_opens_that_profile()
+    {
+        _client.Profiles.Add(TestData.Summary("mygame", enabled: false, source: "saved", exe: "MyGame*"));
+        _client.Raise(ServiceEventKinds.ProfileSaved, TestData.Status(profiles: ["cs2-game-power"]));
+
+        Assert.Equal("mygame", await _games.AddExecutableAsync(@"D:\MyGame\MyGame-Win64-Shipping.exe"));
+        Assert.Empty(_client.Saved);
+    }
+
+    [Fact]
+    public void The_steam_list_is_read_again_for_the_dialog()
+    {
+        _games.SteamGames();
+
+        Assert.Equal(1, _library.Refreshes);
+    }
 }
+

@@ -1,4 +1,5 @@
 using System.Text;
+using ZSets.Core.Policies;
 
 namespace ZSets.App.ViewModels;
 
@@ -7,6 +8,9 @@ public sealed class VdfNode
 {
     private readonly Dictionary<string, string> _values = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, VdfNode> _children = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>String values by key.</summary>
+    public IReadOnlyDictionary<string, string> Values => _values;
 
     /// <summary>Child nodes in file order.</summary>
     public IReadOnlyCollection<VdfNode> Children => _children.Values;
@@ -183,6 +187,9 @@ public interface IGameLibrary
     /// <param name="game">The game.</param>
     /// <returns>Full paths.</returns>
     IReadOnlyList<string> Executables(SteamGame game);
+
+    /// <summary>Forgets what was read, so games installed since show up.</summary>
+    void Refresh();
 }
 
 /// <summary>
@@ -202,48 +209,43 @@ public sealed class SteamLibrary(string? steamFolder) : IGameLibrary
     ];
 
     private readonly object _gate = new();
-    private readonly Dictionary<string, GameInfo?> _found = new(StringComparer.OrdinalIgnoreCase);
     private IReadOnlyList<SteamGame>? _games;
+    private List<(string Exe, SteamGame Game)>? _exes;
 
     /// <inheritdoc />
     public IReadOnlyList<SteamGame> InstalledGames()
     {
         lock (_gate)
         {
-            return _games ??= ReadGames();
+            return InstalledGamesLocked();
         }
     }
+
+    private IReadOnlyList<SteamGame> InstalledGamesLocked() => _games ??= ReadGames();
 
     /// <inheritdoc />
     public GameInfo? Find(IReadOnlyList<string> executables)
     {
         ArgumentNullException.ThrowIfNull(executables);
-        var names = executables.Select(e => e.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? e : e + ".exe").ToList();
-        var key = string.Join('|', names.Order(StringComparer.OrdinalIgnoreCase));
+        List<(string Exe, SteamGame Game)> index;
         lock (_gate)
         {
-            if (_found.TryGetValue(key, out var cached))
-            {
-                return cached;
-            }
+            // One scan of every game's folder, shared by all lookups, instead of one scan per profile.
+            index = _exes ??= [.. InstalledGamesLocked().SelectMany(g => Exes(g.InstallFolder).Select(p => (Path.GetFileName(p), g)))];
         }
 
-        GameInfo? info = null;
-        foreach (var game in InstalledGames())
-        {
-            if (Exes(game.InstallFolder).Any(p => names.Contains(Path.GetFileName(p), StringComparer.OrdinalIgnoreCase)))
-            {
-                info = new GameInfo(game.AppId, game.Name, Art(game.AppId));
-                break;
-            }
-        }
+        var match = index.FirstOrDefault(e => executables.Any(pattern => ProcessNamePattern.Matches(pattern, e.Exe)));
+        return match.Game is { } game ? new GameInfo(game.AppId, game.Name, Art(game.AppId)) : null;
+    }
 
+    /// <inheritdoc />
+    public void Refresh()
+    {
         lock (_gate)
         {
-            _found[key] = info;
+            _games = null;
+            _exes = null;
         }
-
-        return info;
     }
 
     /// <inheritdoc />
@@ -346,6 +348,9 @@ public sealed class SteamLibrary(string? steamFolder) : IGameLibrary
         if (listed is not null)
         {
             libraries.AddRange(listed.Children.Select(c => c.Value("path")).OfType<string>());
+
+            // Older Steam writes each extra library as a plain value under a number: "1" "D:\\SteamLibrary".
+            libraries.AddRange(listed.Values.Where(v => v.Key.All(char.IsAsciiDigit)).Select(v => v.Value));
         }
 
         var games = new Dictionary<string, SteamGame>(StringComparer.Ordinal);

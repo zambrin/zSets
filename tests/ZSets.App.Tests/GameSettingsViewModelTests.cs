@@ -259,4 +259,40 @@ public sealed class GameSettingsViewModelTests
         Assert.False(vm.IsLoaded);
         Assert.Equal("no such profile", vm.ErrorText);
     }
+
+    [Fact]
+    public async Task A_failed_remove_turns_auto_back_on()
+    {
+        _client.Raise(ServiceEventKinds.ProfilesChanged, TestData.Status(profiles: ["mine", "cs2-game-power"]));
+        var vm = Open("mine");
+        _client.OnCall = c => _client.Fail = c == "setProfiles" ? null : new ServiceRpcException("file is locked");
+
+        await vm.DeleteCommand.ExecuteAsync(null);
+
+        Assert.Equal(["mine", "cs2-game-power"], _client.SetProfilesCalls[^1]);
+        Assert.Equal("file is locked", vm.ErrorText);
+        Assert.Equal(0, _closed);
+    }
+
+    [Fact]
+    public async Task An_unexpected_failure_while_removing_does_not_hang()
+    {
+        _client.Raise(ServiceEventKinds.ProfilesChanged, TestData.Status(profiles: ["mine"]));
+        var vm = Open("mine");
+        _client.Fail = new InvalidOperationException("bad reply");
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => vm.DeleteCommand.ExecuteAsync(null).WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public void A_messy_list_of_apps_does_not_count_as_an_edit()
+    {
+        _client.Stored["mine"] = _client.Stored["mine"] with { NeverTouch = ["obs64.exe", " OBS64.exe", ""] };
+
+        var vm = Open("mine");
+
+        Assert.False(vm.IsDirty);
+        Assert.Equal("obs64.exe", vm.AppsToLeaveAlone);
+    }
 }
+

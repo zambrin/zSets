@@ -61,6 +61,12 @@ public sealed partial class GamesPage : Page
             && card.IsAuto != toggle.IsOn)
         {
             await ViewModel.SetAutoAsync(name, toggle.IsOn);
+
+            // A refused change leaves the cards as they were, so the list does not rebind: put the switch back.
+            if (ViewModel.Games.FirstOrDefault(g => g.Name == name) is { } now && toggle.IsOn != now.IsAuto)
+            {
+                toggle.IsOn = now.IsAuto;
+            }
         }
     }
 

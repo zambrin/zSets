@@ -97,9 +97,13 @@ public sealed class GamesViewModel : ObservableObject
         });
     }
 
-    /// <summary>Installed Steam games for the Add game dialog (reads files: call off the UI thread).</summary>
+    /// <summary>Installed Steam games for the Add game dialog, read again so new installs show (reads files: call off the UI thread).</summary>
     /// <returns>The games.</returns>
-    public IReadOnlyList<SteamGame> SteamGames() => _library.InstalledGames();
+    public IReadOnlyList<SteamGame> SteamGames()
+    {
+        _library.Refresh();
+        return _library.InstalledGames();
+    }
 
     /// <summary>Executables of a Steam game, most likely first (reads files: call off the UI thread).</summary>
     /// <param name="game">The game.</param>
@@ -146,14 +150,12 @@ public sealed class GamesViewModel : ObservableObject
         }
 
         var name = profile.Name;
-        var auto = new TaskCompletionSource<string?>();
-        _state.Post(() =>
+        var autoError = await _state.OnUiAsync(() =>
         {
             _info[name] = info;
             _asked.Add(name);
-            _ = _state.SetAutoAsync(name, true).ContinueWith(t => auto.SetResult(t.Result), TaskScheduler.Default);
-        });
-        var autoError = await auto.Task.ConfigureAwait(false);
+            return _state.SetAutoAsync(name, true);
+        }).ConfigureAwait(false);
         _state.Post(() =>
         {
             ErrorText = autoError;
@@ -180,11 +182,8 @@ public sealed class GamesViewModel : ObservableObject
     /// <summary>Back to the list.</summary>
     public void Back() => Settings = null;
 
-    private static bool SameExe(string a, string b)
-    {
-        static string Norm(string e) => e.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? e : e + ".exe";
-        return string.Equals(Norm(a), Norm(b), StringComparison.OrdinalIgnoreCase);
-    }
+    /// <summary>A profile's executable (a name or a <c>*</c> pattern, as the service matches them) covers this exe.</summary>
+    private static bool SameExe(string pattern, string exe) => ProcessNamePattern.Matches(pattern, exe);
 
     private static string? TitleFrom(string? description) =>
         description is not null && description.EndsWith(MadeInApp, StringComparison.Ordinal) ? description[..^MadeInApp.Length] : null;

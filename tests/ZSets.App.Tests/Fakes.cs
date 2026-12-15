@@ -112,11 +112,19 @@ internal sealed class FakeClient : IZSetsClient
 
     public List<IReadOnlyList<string>> SetProfilesCalls { get; } = [];
 
-    public Task<ServiceStatus> SetProfilesAsync(IReadOnlyList<string> profiles, CancellationToken ct = default)
+    /// <summary>When set, setProfiles waits for it: lets a test start a second call while the first is in flight.</summary>
+    public TaskCompletionSource? SetProfilesGate { get; set; }
+
+    public async Task<ServiceStatus> SetProfilesAsync(IReadOnlyList<string> profiles, CancellationToken ct = default)
     {
         SetProfilesCalls.Add(profiles);
         var before = Status ?? TestData.Status();
-        return Call("setProfiles", () => before with { Profiles = profiles });
+        if (SetProfilesGate is { } gate)
+        {
+            await gate.Task;
+        }
+
+        return await Call("setProfiles", () => before with { Profiles = profiles });
     }
 
     public Task<ServiceStatus> PauseAsync(CancellationToken ct = default) => StatusCall("pause", WatchState.Paused);
@@ -220,6 +228,10 @@ internal sealed class FakeLibrary : IGameLibrary
     public Dictionary<string, IReadOnlyList<string>> Exes { get; } = [];
 
     public int Finds { get; private set; }
+
+    public int Refreshes { get; private set; }
+
+    public void Refresh() => Refreshes++;
 
     public IReadOnlyList<SteamGame> InstalledGames() => Games;
 

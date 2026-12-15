@@ -230,7 +230,10 @@ public sealed class GameSettingsViewModel : ObservableObject
         _efficiencyGroups = profile.GameCores.EfficiencyClusters;
         _includeLauncher = profile.Chain.Enabled;
         _boost = profile.Power.Mode == PowerMode.Session;
-        _appsToLeaveAlone = string.Join("\n", profile.NeverTouch);
+        _appsToLeaveAlone = string.Join("\n", ParseNames(string.Join("\n", profile.NeverTouch)));
+
+        // Compare edits with the cleaned-up form, so a messy list in the file does not look like an edit.
+        _originalJson = ProfileJson.Serialize(Edited());
         OnPropertyChanged(string.Empty);
         Refresh();
     }
@@ -317,10 +320,18 @@ public sealed class GameSettingsViewModel : ObservableObject
 
     private async Task DeleteAsync()
     {
-        var auto = new TaskCompletionSource<string?>();
-        _state.Post(() => _ = _state.SetAutoAsync(Name, false).ContinueWith(t => auto.SetResult(t.Result), TaskScheduler.Default));
-        var error = await auto.Task.ConfigureAwait(false)
-            ?? await _state.TryAsync(async c => _state.UseProfiles(await c.DeleteProfileAsync(Name).ConfigureAwait(false))).ConfigureAwait(false);
+        var wasAuto = await _state.OnUiAsync(() => Task.FromResult(IsAuto)).ConfigureAwait(false);
+        var error = await _state.OnUiAsync(() => _state.SetAutoAsync(Name, false)).ConfigureAwait(false);
+        if (error is null)
+        {
+            error = await _state.TryAsync(async c => _state.UseProfiles(await c.DeleteProfileAsync(Name).ConfigureAwait(false))).ConfigureAwait(false);
+            if (error is not null && wasAuto)
+            {
+                // The profile stays: so does Optimize automatically.
+                _ = await _state.OnUiAsync(() => _state.SetAutoAsync(Name, true)).ConfigureAwait(false);
+            }
+        }
+
         _state.Post(() =>
         {
             ErrorText = error;

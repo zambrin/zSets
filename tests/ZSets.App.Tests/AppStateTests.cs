@@ -240,4 +240,62 @@ public sealed class AppStateTests
 
         Assert.Null(state.LastError);
     }
+
+    [Fact]
+    public async Task Auto_is_refused_until_the_status_is_known()
+    {
+        var state = Started();
+
+        var error = await state.SetAutoAsync("mine", true);
+
+        Assert.NotNull(error);
+        Assert.Empty(_client.SetProfilesCalls);
+    }
+
+    [Fact]
+    public async Task Quick_auto_changes_build_on_each_other()
+    {
+        var state = Started();
+        _client.Connect(TestData.Status(profiles: []));
+        _client.SetProfilesGate = new TaskCompletionSource();
+
+        var first = state.SetAutoAsync("a", true);
+        var second = state.SetAutoAsync("b", true);
+        _client.SetProfilesGate.SetResult();
+        await Task.WhenAll(first, second);
+
+        Assert.Equal(["a"], _client.SetProfilesCalls[0]);
+        Assert.Equal(["b", "a"], _client.SetProfilesCalls[1]);
+        Assert.True(state.IsAuto("a"));
+        Assert.True(state.IsAuto("b"));
+    }
+
+    [Fact]
+    public async Task A_failed_auto_change_is_forgotten()
+    {
+        var state = Started();
+        _client.Connect(TestData.Status(profiles: []));
+        _client.Fail = new ServiceRpcException("down");
+
+        Assert.Equal("down", await state.SetAutoAsync("a", true));
+        _client.Fail = null;
+        await state.SetAutoAsync("b", true);
+
+        Assert.Equal(["b"], _client.SetProfilesCalls[^1]);
+    }
+
+    [Fact]
+    public async Task Work_run_on_the_ui_thread_passes_on_its_result_and_its_failure()
+    {
+        var ui = new QueueDispatcher();
+        var state = Started(ui);
+
+        var ok = state.OnUiAsync(() => Task.FromResult(7));
+        var bad = state.OnUiAsync<int>(() => Task.FromException<int>(new InvalidOperationException("boom")));
+        ui.Drain();
+
+        Assert.Equal(7, await ok);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => bad);
+    }
 }
+
