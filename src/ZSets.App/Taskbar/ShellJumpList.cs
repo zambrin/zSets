@@ -13,41 +13,47 @@ internal sealed class ShellJumpList(string appPath) : IJumpList
 {
     private const int EAccessDenied = unchecked((int)0x80070005);
 
-    public void Update(JumpListContent content)
+    public IReadOnlyList<AppCommand> Update(JumpListContent content)
     {
         try
         {
-            try
-            {
-                Write(content, withGames: true);
-            }
-            catch (COMException ex) when (ex.HResult == EAccessDenied)
-            {
-                // The user removed a game from the list: the shell refuses the category until it changes. Keep the tasks.
-                Write(content, withGames: false);
-            }
+            return Write(content);
         }
         catch (Exception ex) when (ex is COMException or InvalidCastException or UnauthorizedAccessException)
         {
             App.WriteLog("The jump list was not updated", ex);
+            return [];
         }
     }
 
-    private void Write(JumpListContent content, bool withGames)
+    /// <summary>Writes the list, leaving out what the user removed (the shell refuses those), and returns them.</summary>
+    private IReadOnlyList<AppCommand> Write(JumpListContent content)
     {
+        var created = new List<object>();
         var list = (ICustomDestinationList)new DestinationList();
+        created.Add(list);
         try
         {
             var arrayId = typeof(IObjectArray).GUID;
-            list.BeginList(out _, ref arrayId, out _);
+            list.BeginList(out _, ref arrayId, out var removedObjects);
+            created.Add(removedObjects);
+            var removed = RemovedCommands((IObjectArray)removedObjects, created);
             try
             {
-                if (withGames && content.RecentGames.Count > 0)
+                var games = content.RecentGames.Where(g => !removed.Contains(g.Command)).ToList();
+                if (games.Count > 0)
                 {
-                    list.AppendCategory("Recent games", Collect(content.RecentGames));
+                    try
+                    {
+                        list.AppendCategory("Recent games", Collect(games, created));
+                    }
+                    catch (COMException ex) when (ex.HResult == EAccessDenied)
+                    {
+                        // Removed before this app version tracked it: keep the tasks, drop the category this time.
+                    }
                 }
 
-                list.AddUserTasks(Collect(content.Tasks));
+                list.AddUserTasks(Collect(content.Tasks, created));
                 list.CommitList();
             }
             catch
@@ -55,27 +61,62 @@ internal sealed class ShellJumpList(string appPath) : IJumpList
                 list.AbortList();
                 throw;
             }
+
+            return [.. removed];
         }
         finally
         {
-            Marshal.ReleaseComObject(list);
+            foreach (var com in created)
+            {
+                if (Marshal.IsComObject(com))
+                {
+                    Marshal.ReleaseComObject(com);
+                }
+            }
         }
     }
 
-    private IObjectArray Collect(IReadOnlyList<JumpEntry> entries)
+    private static HashSet<AppCommand> RemovedCommands(IObjectArray removed, List<object> created)
+    {
+        var result = new HashSet<AppCommand>();
+        removed.GetCount(out var count);
+        var linkId = typeof(IShellLinkW).GUID;
+        var buffer = Marshal.AllocCoTaskMem(1024 * sizeof(char));
+        try
+        {
+            for (uint i = 0; i < count; i++)
+            {
+                removed.GetAt(i, ref linkId, out var item);
+                created.Add(item);
+                ((IShellLinkW)item).GetArguments(buffer, 1024);
+                var command = AppCommand.Parse(AppCommand.SplitCommandLine(Marshal.PtrToStringUni(buffer) ?? "")).Command;
+                result.Add(command);
+            }
+        }
+        finally
+        {
+            Marshal.FreeCoTaskMem(buffer);
+        }
+
+        return result;
+    }
+
+    private IObjectArray Collect(IReadOnlyList<JumpEntry> entries, List<object> created)
     {
         var collection = (IObjectCollection)new EnumerableObjectCollection();
+        created.Add(collection);
         foreach (var entry in entries)
         {
-            collection.AddObject(Link(entry));
+            collection.AddObject(Link(entry, created));
         }
 
         return (IObjectArray)collection;
     }
 
-    private IShellLinkW Link(JumpEntry entry)
+    private IShellLinkW Link(JumpEntry entry, List<object> created)
     {
         var link = (IShellLinkW)new ShellLink();
+        created.Add(link);
         link.SetPath(appPath);
         link.SetArguments(entry.Command.ToCommandLine());
         link.SetDescription(entry.Description);

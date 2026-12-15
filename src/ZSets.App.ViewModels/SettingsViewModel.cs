@@ -140,7 +140,11 @@ public sealed class SettingsViewModel : ObservableObject
     public void AnswerStartup(bool on)
     {
         StartWithWindows = on;
-        _ = _store.Update(s => s with { StartupAsked = true });
+        if (StartWithWindows == on)
+        {
+            // A yes that Windows refused is asked again next time rather than silently lost.
+            _ = _store.Update(s => s with { StartupAsked = true });
+        }
     }
 
     /// <summary><see cref="Theme"/> as an index for a combo box (System, Light, Dark).</summary>

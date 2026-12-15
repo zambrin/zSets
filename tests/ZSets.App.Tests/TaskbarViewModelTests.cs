@@ -16,7 +16,15 @@ internal sealed class FakeTaskbar : INotifier, ITaskbarBadge, IJumpList
 
     public void SetPlaying(bool playing) => Badges.Add(playing);
 
-    public void Update(JumpListContent content) => JumpLists.Add(content);
+    public IReadOnlyList<AppCommand> Removed { get; set; } = [];
+
+    public IReadOnlyList<AppCommand> Update(JumpListContent content)
+    {
+        JumpLists.Add(content);
+        var removed = Removed;
+        Removed = [];
+        return removed;
+    }
 }
 
 public sealed class TaskbarViewModelTests : IDisposable
@@ -138,6 +146,43 @@ public sealed class TaskbarViewModelTests : IDisposable
         Stop();
 
         Assert.Equal([false, true, false], _taskbar.Badges);
+    }
+
+    [Fact]
+    public void Losing_the_service_clears_the_badge()
+    {
+        _client.Connect();
+        Play();
+
+        _client.SetState(ConnectionState.Unreachable);
+
+        Assert.Equal([false, true, false], _taskbar.Badges);
+    }
+
+    [Fact]
+    public void Games_the_user_removed_from_the_jump_list_are_forgotten()
+    {
+        _client.Connect();
+        Play("a");
+        Stop("a");
+        Play("b");
+        Stop("b");
+        _taskbar.Removed = [AppCommand.OpenGame("a")];
+
+        Play("c");
+
+        Assert.Equal(["c", "b"], _store.Current.RecentGames);
+        Assert.Equal(["c", "b"], _taskbar.JumpLists[^1].RecentGames.Select(g => g.Command.Argument));
+    }
+
+    [Fact]
+    public void The_tray_hint_follows_the_notifications_switch()
+    {
+        _store.Update(s => s with { Notifications = false });
+
+        _vm.WindowHidden();
+
+        Assert.Empty(_taskbar.Notices);
     }
 
     [Fact]

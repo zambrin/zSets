@@ -24,6 +24,9 @@ public static class Program
             return 0;
         }
 
+        // Listen from the start: a launch redirected here while the app is still starting waits in the inbox.
+        AppInstance.GetCurrent().Activated += (_, activation) => ActivationInbox.Post(activation);
+
         Application.Start(callback =>
         {
             SynchronizationContext.SetSynchronizationContext(new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread()));
@@ -57,5 +60,49 @@ public static class Program
         });
         done.WaitOne();
         return true;
+    }
+}
+
+/// <summary>Redirected launches, kept until the app is ready to run them.</summary>
+internal static class ActivationInbox
+{
+    private static readonly Lock Gate = new();
+    private static readonly List<AppActivationArguments> Waiting = [];
+    private static Action<AppActivationArguments>? _handler;
+
+    /// <summary>Takes a launch (on any thread).</summary>
+    /// <param name="activation">The launch.</param>
+    public static void Post(AppActivationArguments activation)
+    {
+        Action<AppActivationArguments>? handler;
+        lock (Gate)
+        {
+            handler = _handler;
+            if (handler is null)
+            {
+                Waiting.Add(activation);
+                return;
+            }
+        }
+
+        handler(activation);
+    }
+
+    /// <summary>Starts handing launches to the app, the waiting ones first.</summary>
+    /// <param name="handler">Runs a launch (called on any thread).</param>
+    public static void Attach(Action<AppActivationArguments> handler)
+    {
+        AppActivationArguments[] waiting;
+        lock (Gate)
+        {
+            _handler = handler;
+            waiting = [.. Waiting];
+            Waiting.Clear();
+        }
+
+        foreach (var activation in waiting)
+        {
+            handler(activation);
+        }
     }
 }

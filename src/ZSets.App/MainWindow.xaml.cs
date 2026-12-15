@@ -147,7 +147,7 @@ public sealed partial class MainWindow : Window
                 break;
             case AppCommandKind.OpenGame when command.Argument is { } profile:
                 Select("games");
-                _games.Open(profile);
+                _games.OpenWhenLoaded(profile);
                 break;
         }
     }

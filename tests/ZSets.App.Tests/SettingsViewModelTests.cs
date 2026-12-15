@@ -153,6 +153,17 @@ public sealed class SettingsViewModelTests : IDisposable
     }
 
     [Fact]
+    public void A_yes_that_Windows_refused_is_asked_again()
+    {
+        _startup.Fail = true;
+
+        _settings.AnswerStartup(true);
+
+        Assert.True(_settings.ShouldAskStartup);
+        Assert.False(_settings.StartWithWindows);
+    }
+
+    [Fact]
     public void Saying_no_to_start_up_leaves_it_off_and_is_not_asked_again()
     {
         _settings.AnswerStartup(false);

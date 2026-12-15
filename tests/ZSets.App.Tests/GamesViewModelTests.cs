@@ -221,5 +221,26 @@ public sealed class GamesViewModelTests
 
         Assert.Equal(1, _library.Refreshes);
     }
-}
 
+    [Fact]
+    public void A_game_asked_for_before_the_list_loads_opens_once_it_does()
+    {
+        var state = new AppState(_client, new InlineDispatcher());
+        var games = new GamesViewModel(state, _library, Inline);
+
+        games.OpenWhenLoaded("r5apex-zsets");
+        Assert.Null(games.Settings);
+        state.Start();
+        _client.Connect(TestData.Status(profiles: ["cs2-game-power"]));
+
+        Assert.Equal("r5apex-zsets", games.Settings?.Name);
+    }
+
+    [Fact]
+    public void A_game_that_is_there_opens_at_once()
+    {
+        _games.OpenWhenLoaded("cs2-game-power");
+
+        Assert.Equal("cs2-game-power", _games.Settings?.Name);
+    }
+}

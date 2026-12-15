@@ -48,7 +48,8 @@ public interface IJumpList
 {
     /// <summary>Replaces the jump list.</summary>
     /// <param name="content">What it shows.</param>
-    void Update(JumpListContent content);
+    /// <returns>Commands of entries the user removed from the list since the last update (the shell refuses them).</returns>
+    IReadOnlyList<AppCommand> Update(JumpListContent content);
 }
 
 /// <summary>One tray menu line. <c>-</c> is a separator; a line without a command is a disabled status line.</summary>
@@ -117,6 +118,11 @@ public sealed class TaskbarViewModel : ObservableObject
             {
                 UpdateJumpList();
             }
+            else if (e.PropertyName == nameof(AppState.Connection))
+            {
+                // A lost service sends no event: the badge must not keep saying a game is optimized.
+                UpdateBadge();
+            }
         };
         UpdateTray();
     }
@@ -165,7 +171,7 @@ public sealed class TaskbarViewModel : ObservableObject
         }
 
         _ = _store.Update(s => s with { TrayHintShown = true });
-        _notifier.Show(new AppNotice(
+        Notify(new AppNotice(
             "zSets is still running",
             "It keeps looking after your games from the tray. Exit is in the tray icon's menu.",
             "Open zSets",
@@ -263,10 +269,21 @@ public sealed class TaskbarViewModel : ObservableObject
                     : new JumpEntry("Pause optimization", "Undo everything and change nothing until you resume", AppCommand.Pause),
                 new JumpEntry("Activity", "What zSets did and when", AppCommand.OpenPage("activity")),
             ]);
-        if (content.Key != _jumpKey)
+        if (content.Key == _jumpKey)
         {
-            _jumpKey = content.Key;
-            _jumpList.Update(content);
+            return;
+        }
+
+        _jumpKey = content.Key;
+        var removed = _jumpList.Update(content)
+            .Where(c => c.Kind == AppCommandKind.OpenGame && c.Argument is not null)
+            .Select(c => c.Argument!)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (removed.Count > 0 && _store.Current.RecentGames.Any(removed.Contains))
+        {
+            // Removed by the user: never offered again until it is played again; rewrite without it.
+            _ = _store.Update(s => s with { RecentGames = [.. s.RecentGames.Where(p => !removed.Contains(p))] });
+            UpdateJumpList();
         }
     }
 

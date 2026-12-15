@@ -35,6 +35,7 @@ public sealed class GamesViewModel : ObservableObject
     private readonly HashSet<string> _asked = new(StringComparer.OrdinalIgnoreCase);
     private IReadOnlyList<GameCard> _games = [];
     private GameCard? _featured;
+    private string? _pendingOpen;
     private GameSettingsViewModel? _settings;
     private string? _errorText;
 
@@ -179,6 +180,26 @@ public sealed class GamesViewModel : ObservableObject
         _ = settings.LoadAsync();
     }
 
+    /// <summary>
+    /// Opens Game settings for a profile, now or as soon as the list has it (a jump list entry can start the app
+    /// before the profiles load). A later call replaces a pending one.
+    /// </summary>
+    /// <param name="name">Profile name.</param>
+    public void OpenWhenLoaded(string name)
+    {
+        _pendingOpen = name;
+        OpenPending();
+    }
+
+    private void OpenPending()
+    {
+        if (_pendingOpen is { } name && Games.Any(g => string.Equals(g.Name, name, StringComparison.OrdinalIgnoreCase)))
+        {
+            _pendingOpen = null;
+            Open(name);
+        }
+    }
+
     /// <summary>Back to the list.</summary>
     public void Back() => Settings = null;
 
@@ -242,6 +263,7 @@ public sealed class GamesViewModel : ObservableObject
         if (!games.SequenceEqual(Games))
         {
             Games = games;
+            OpenPending();
             OnPropertyChanged(nameof(IsEmpty));
         }
 

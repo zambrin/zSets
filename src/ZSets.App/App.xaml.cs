@@ -13,6 +13,7 @@ using ExtendedKind = Microsoft.Windows.AppLifecycle.ExtendedActivationKind;
 namespace ZSets.App;
 
 /// <summary>Composition root: one client, one store, the view models, the window and the tray icon.</summary>
+[System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1001:Types that own disposable fields should be disposable", Justification = "The Application lives as long as the process; ExitApp disposes the tray icon.")]
 public partial class App : Application
 {
     /// <summary>The Windows service's name (ServicePaths.ServiceName in the service project).</summary>
@@ -132,7 +133,7 @@ public partial class App : Application
         }
 
         // A second launch (jump list task, Start menu) or a notification arrives here while the app runs.
-        AppInstance.GetCurrent().Activated += (_, activation) =>
+        ActivationInbox.Attach(activation =>
         {
             var request = Read(activation);
             if (request.Tray && request.Command == AppCommand.Show)
@@ -142,7 +143,7 @@ public partial class App : Application
             }
 
             queue.TryEnqueue(() => _ = _taskbar.RunAsync(request.Command));
-        };
+        });
 
         var first = Read(AppInstance.GetCurrent().GetActivatedEventArgs());
         state.Start();

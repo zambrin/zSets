@@ -33,10 +33,19 @@ internal sealed partial class TrayIcon : IDisposable
             LeftClickCommand = new RelayCommand(() => Run(AppCommand.Show)),
             ContextFlyout = Menu(taskbar.TrayItems),
         };
-        taskbar.PropertyChanged += OnChanged;
+        try
+        {
+            // No efficiency mode: the app should not lower its own priority behind the user's back.
+            _icon.ForceCreate(enablesEfficiencyMode: false);
+        }
+        catch
+        {
+            _icon.Dispose();
+            _image.Dispose();
+            throw;
+        }
 
-        // No efficiency mode: the app should not lower its own priority behind the user's back.
-        _icon.ForceCreate(enablesEfficiencyMode: false);
+        taskbar.PropertyChanged += OnChanged;
     }
 
     public void Dispose()
