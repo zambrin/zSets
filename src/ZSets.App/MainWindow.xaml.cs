@@ -18,7 +18,7 @@ public sealed partial class MainWindow : Window
     private readonly OnboardingViewModel _onboarding;
     private readonly Dictionary<string, UIElement> _pages = [];
     private readonly DispatcherQueueTimer _timer;
-    private ILoadSampler? _sampler;
+    private PdhLoadSampler? _sampler;
     private bool _visible = true;
     private bool _sampling;
     private bool _closed;
@@ -70,7 +70,7 @@ public sealed partial class MainWindow : Window
                 _sampler?.Dispose();
             }
 
-            _ = _state.Client.DisposeAsync();
+            _ = _state.Client.DisposeAsync().AsTask();
         };
     }
 
