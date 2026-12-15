@@ -73,17 +73,19 @@ public sealed class PipeServer(IServiceApi api) : BackgroundService
     {
         await using (pipe.ConfigureAwait(false))
         {
-            string caller;
-            try
-            {
-                caller = pipe.GetImpersonationUserName();
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
-            {
-                caller = "unknown";
-            }
+            await ServiceRpcSession.ServeAsync(pipe, api, () => CallerOf(pipe), stoppingToken).ConfigureAwait(false);
+        }
+    }
 
-            await ServiceRpcSession.ServeAsync(pipe, api, caller, stoppingToken).ConfigureAwait(false);
+    private static string CallerOf(NamedPipeServerStream pipe)
+    {
+        try
+        {
+            return pipe.GetImpersonationUserName();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            return "unknown";
         }
     }
 }

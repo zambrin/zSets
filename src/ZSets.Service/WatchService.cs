@@ -238,9 +238,9 @@ public sealed partial class WatchService : BackgroundService, IServiceApi
         {
             var installed = Installed(name) ?? throw new PolicyException($"No zSets power plan named {name} is installed in Windows.");
             ServiceLog.Write(_installer.Uninstall(installed));
-            Emit(ServiceEventKinds.PowerPlansChanged, $"Removed power plan {name} from Windows", name);
             _config = _config with { InstalledPowerPlans = [.. _config.InstalledPowerPlans.Where(i => i != installed)] };
             SaveConfig();
+            Emit(ServiceEventKinds.PowerPlansChanged, $"Removed power plan {name} from Windows", name);
             return StatusLocked();
         }
     }

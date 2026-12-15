@@ -348,6 +348,10 @@ public static class ServiceRpc
         {
             return Error(request.Id, Refused, ex.Message);
         }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return Error(request.Id, Refused, $"{request.Method} failed: {ex.Message}");
+        }
     }
 
     /// <summary>Reads a response line on the client side.</summary>

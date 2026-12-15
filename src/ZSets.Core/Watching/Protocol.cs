@@ -127,7 +127,10 @@ public interface IServiceApiV2 : IServiceApi
     /// <exception cref="PolicyException">Shipped, enabled or missing.</exception>
     IReadOnlyList<ProfileSummary> DeleteProfile(string name, string caller);
 
-    /// <summary>Undoes the running game session and Process Sets now, without the sticky pause.</summary>
+    /// <summary>
+    /// Undoes the running game session now, without the sticky pause; the same game processes are left alone until they
+    /// exit. Process Sets rules are always-on and stay applied.
+    /// </summary>
     /// <returns>The status.</returns>
     ServiceStatus RestoreNow();
 

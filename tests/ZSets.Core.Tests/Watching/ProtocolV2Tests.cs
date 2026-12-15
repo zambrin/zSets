@@ -68,6 +68,39 @@ public sealed class ProtocolV2Tests
     }
 
     [Fact]
+    public void File_errors_become_error_answers()
+    {
+        _api.Fail = new IOException("The process cannot access the file.");
+
+        var ex = Assert.Throws<ServiceRpcException>(() => Call<IReadOnlyList<ProfileSummary>>("saveProfile", profile: Mine()));
+
+        Assert.Equal(ServiceRpc.Refused, ex.Code);
+        Assert.Contains("cannot access", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task The_caller_is_asked_for_only_after_a_request_was_read()
+    {
+        var asked = 0;
+        var input = new MemoryStream(Encoding.UTF8.GetBytes(ServiceRpc.RequestV2(1, "saveProfile", profile: Mine()) + "\n"));
+        var duplex = new DuplexStream(input, new MemoryStream());
+
+        await ServiceRpcSession.ServeAsync(
+            duplex,
+            _api,
+            () =>
+            {
+                asked++;
+                Assert.True(input.Position > 0);
+                return "PC\\late";
+            },
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(1, asked);
+        Assert.Equal("PC\\late", _api.LastCaller);
+    }
+
+    [Fact]
     public void Missing_parameters_are_invalid_params()
     {
         var ex = Assert.Throws<ServiceRpcException>(() => Call<Profile>("getProfile"));
@@ -123,7 +156,7 @@ public sealed class ProtocolV2Tests
             async () =>
             {
                 await server.WaitForConnectionAsync(cts.Token);
-                await ServiceRpcSession.ServeAsync(server, _api, "me", cts.Token);
+                await ServiceRpcSession.ServeAsync(server, _api, () => "me", cts.Token);
                 await server.DisposeAsync();
             },
             cts.Token);
@@ -166,6 +199,22 @@ public sealed class ActivityLogTests : IDisposable
         Assert.Equal(2, second.Seq);
         Assert.Equal(["one", "two"], log.Since(0).Select(e => e.Message));
         Assert.Equal("cs2-game", log.Since(0)[0].Profile);
+    }
+
+    [Fact]
+    public void The_file_is_trimmed_while_running()
+    {
+        var file = Path.Combine(_dir, "activity.jsonl");
+        var log = new ActivityLog(file, TimeProvider.System);
+        for (var i = 0; i < (ActivityLog.Keep * 2) + 5; i++)
+        {
+            log.Add(ServiceEventKinds.Applied, "e");
+        }
+
+        Assert.True(File.ReadLines(file).Count() <= ActivityLog.Keep * 2);
+        var reopened = new ActivityLog(file, TimeProvider.System);
+        Assert.Equal(log.LastSeq, reopened.LastSeq);
+        Assert.Equal(log.LastSeq + 1, reopened.Add(ServiceEventKinds.Applied, "next").Seq);
     }
 
     [Fact]
@@ -221,11 +270,35 @@ public sealed class ProfileStoreTests : IDisposable
         Assert.Throws<PolicyException>(() => Store.Delete(name));
     }
 
-    [Fact]
-    public void Refuses_shipped_names()
+    [Theory]
+    [InlineData("cs2-game")]
+    [InlineData("CS2-GAME")]
+    [InlineData("Cs2-Game")]
+    public void Refuses_shipped_names_in_any_case(string name)
     {
-        Assert.Throws<PolicyException>(() => Store.Save(Mine("cs2-game"), new PowerPlanCatalog()));
-        Assert.Throws<PolicyException>(() => Store.Delete("cs2-game"));
+        Assert.Throws<PolicyException>(() => Store.Save(Mine(name), new PowerPlanCatalog()));
+        Assert.Throws<PolicyException>(() => Store.Delete(name));
+    }
+
+    [Theory]
+    [InlineData("CON")]
+    [InlineData("nul")]
+    [InlineData("com1")]
+    [InlineData("LPT9")]
+    [InlineData("aux")]
+    public void Refuses_windows_device_names(string name)
+    {
+        Assert.Throws<PolicyException>(() => ProfileStore.CheckName(name));
+    }
+
+    [Fact]
+    public void Refuses_a_profile_that_does_not_fit_the_cpu_before_writing()
+    {
+        var p = Mine();
+        p.GameCores = new GameCores { EfficiencyClusters = 9 };
+
+        Assert.Throws<PolicyException>(() => Store.Save(p, new PowerPlanCatalog(), PolicyFixtures.I7));
+        Assert.Empty(Store.Names());
     }
 
     [Fact]
@@ -263,4 +336,28 @@ public sealed class ProfileStoreTests : IDisposable
 
         Assert.Equal("boost", Store.Find("mine")!.Power.Plan);
     }
+}
+
+/// <summary>Reads from one stream and writes to another.</summary>
+internal sealed class DuplexStream(Stream input, Stream output) : Stream
+{
+    public override bool CanRead => true;
+
+    public override bool CanSeek => false;
+
+    public override bool CanWrite => true;
+
+    public override long Length => throw new NotSupportedException();
+
+    public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+
+    public override void Flush() => output.Flush();
+
+    public override int Read(byte[] buffer, int offset, int count) => input.Read(buffer, offset, count);
+
+    public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+    public override void SetLength(long value) => throw new NotSupportedException();
+
+    public override void Write(byte[] buffer, int offset, int count) => output.Write(buffer, offset, count);
 }

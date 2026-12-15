@@ -1,4 +1,5 @@
 using ZSets.Core.Power;
+using ZSets.Core.Topology;
 
 namespace ZSets.Core.Policies;
 
@@ -23,7 +24,21 @@ public sealed class ProfileStore(string folder)
         {
             throw new PolicyException($"'{name}' is not a profile name: use letters, digits, '-' and '_' (such as cs2-game).");
         }
+
+        if (IsDeviceName(name))
+        {
+            throw new PolicyException($"'{name}' is a Windows device name; pick another profile name.");
+        }
     }
+
+    private static bool IsDeviceName(string name)
+    {
+        var upper = name.ToUpperInvariant();
+        return upper is "CON" or "PRN" or "AUX" or "NUL" or "CONIN$" or "CONOUT$"
+            || (upper.Length == 4 && (upper.StartsWith("COM", StringComparison.Ordinal) || upper.StartsWith("LPT", StringComparison.Ordinal)) && upper[3] is >= '0' and <= '9');
+    }
+
+    private static bool IsShipped(string name) => BuiltInProfiles.Names.Contains(name, StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Names of the saved profiles, sorted.</summary>
     /// <returns>The names.</returns>
@@ -46,18 +61,23 @@ public sealed class ProfileStore(string folder)
     /// <summary>Validates and writes a profile (atomically).</summary>
     /// <param name="profile">The profile.</param>
     /// <param name="plans">Power plans the profile may name.</param>
+    /// <param name="topology">The CPU; when given, a profile whose game cores do not exist on it is refused.</param>
     /// <exception cref="PolicyException">The profile is refused; the message says why.</exception>
-    public void Save(Profile profile, PowerPlanCatalog plans)
+    public void Save(Profile profile, PowerPlanCatalog plans, CpuTopology? topology = null)
     {
         ArgumentNullException.ThrowIfNull(profile);
         ArgumentNullException.ThrowIfNull(plans);
         CheckName(profile.Name);
-        if (BuiltInProfiles.Find(profile.Name) is not null)
+        if (IsShipped(profile.Name))
         {
             throw new PolicyException($"{profile.Name} is a shipped profile and cannot be changed; save it under another name.");
         }
 
         ProfileValidator.Validate(profile);
+        if (topology is not null)
+        {
+            CoreSelector.SelectGame(topology, profile.GameCores);
+        }
         foreach (var key in profile.Power.Settings.Keys)
         {
             if (!PowerSettings.TryResolve(key, out var id, out _) || !PowerSettings.Recognized.Contains(id))
@@ -95,7 +115,7 @@ public sealed class ProfileStore(string folder)
     public void Delete(string name)
     {
         CheckName(name);
-        if (BuiltInProfiles.Find(name) is not null)
+        if (IsShipped(name))
         {
             throw new PolicyException($"{name} is a shipped profile and cannot be deleted.");
         }

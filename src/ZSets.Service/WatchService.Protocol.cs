@@ -57,14 +57,17 @@ public sealed partial class WatchService : IServiceApiV2
     public IReadOnlyList<ProfileSummary> SaveProfile(Profile profile, string caller)
     {
         ArgumentNullException.ThrowIfNull(profile);
+        bool enabled;
         lock (_gate)
         {
-            _store.Save(profile, _plans);
+            // The topology check refuses a profile that does not fit before anything is written.
+            _store.Save(profile, _plans, _topology ?? throw new PolicyException("The service is still starting; try again in a moment."));
             ServiceLog.Write($"profile saved by {caller}: {profile.Name} ({profile.Policy}, {string.Join(", ", profile.Executables)})");
             Emit(ServiceEventKinds.ProfileSaved, $"Saved {profile.Name}", profile.Name);
+            enabled = _config.Profiles.Contains(profile.Name, StringComparer.OrdinalIgnoreCase);
         }
 
-        if (_config.Profiles.Contains(profile.Name, StringComparer.OrdinalIgnoreCase))
+        if (enabled)
         {
             // Reload the enabled profiles so the new version is used from the next pass.
             SetProfiles(_config.Profiles);
@@ -96,10 +99,10 @@ public sealed partial class WatchService : IServiceApiV2
         lock (_gate)
         {
             var controller = _controller ?? throw new PolicyException("The service is still starting; try again in a moment.");
+            // Only the game session: Process Sets rules are "always" rules and keep their cores and power plans.
             Log(controller.RestoreNow());
-            LogPower(_power!.Update([]));
+            LogPower(_power!.Update(PowerRequests(_sets!.LastPlan)));
             ServiceLog.Write("restored on request");
-            Emit(ServiceEventKinds.Restored, "Restored on request; applies again the next time the game starts");
             return StatusLocked();
         }
     }

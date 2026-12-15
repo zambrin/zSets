@@ -13,8 +13,9 @@ public sealed class ZSetsClientTests : IAsyncDisposable
     private readonly CancellationTokenSource _cts = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
     private Task? _server;
 
-    private void Serve()
+    private void Serve(bool v1Only = false)
     {
+        IServiceApi api = v1Only ? new V1Only(_api) : _api;
         _cts.CancelAfter(TimeSpan.FromSeconds(30));
         _server = Task.Run(
             async () =>
@@ -35,7 +36,7 @@ public sealed class ZSetsClientTests : IAsyncDisposable
                     _ = Task.Run(
                         async () =>
                         {
-                            await ServiceRpcSession.ServeAsync(pipe, _api, "tester", _cts.Token);
+                            await ServiceRpcSession.ServeAsync(pipe, api, () => "tester", _cts.Token);
                             await pipe.DisposeAsync();
                         },
                         _cts.Token);
@@ -122,6 +123,45 @@ public sealed class ZSetsClientTests : IAsyncDisposable
         Assert.Equal(WatchState.Paused, client.Status!.State);
     }
 
+    [Fact]
+    public async Task The_event_loop_survives_odd_connect_failures_and_throwing_handlers()
+    {
+        Serve();
+        var real = ZSetsClient.Pipe(_pipe, TimeSpan.FromSeconds(5));
+        var calls = 0;
+        await using var client = new ZSetsClient(ct => ++calls == 2 ? throw new TimeoutException("all pipe instances busy") : real(ct));
+        var connected = new TaskCompletionSource();
+        client.ConnectionChanged += (_, _) => throw new InvalidOperationException("handler bug");
+        client.EventReceived += (_, n) =>
+        {
+            if (n.Event.Kind == "connected")
+            {
+                connected.TrySetResult();
+            }
+        };
+
+        client.Start();
+        await connected.Task.WaitAsync(_cts.Token);
+
+        Assert.Equal(ConnectionState.Connected, client.State);
+    }
+
+    [Fact]
+    public async Task A_v1_service_is_reported_as_v1_and_polled_instead_of_unreachable()
+    {
+        Serve(v1Only: true);
+        await using var client = Client();
+        var connected = new TaskCompletionSource<EventNotification>();
+        client.EventReceived += (_, n) => connected.TrySetResult(n);
+
+        client.Start();
+        var first = await connected.Task.WaitAsync(_cts.Token);
+
+        Assert.Equal(1, client.Hello!.Protocol);
+        Assert.Equal(ConnectionState.Connected, client.State);
+        Assert.Equal("9.9", first.Status.Version);
+    }
+
     [Theory]
     [InlineData(0, 1)]
     [InlineData(1, 2)]
@@ -132,4 +172,34 @@ public sealed class ZSetsClientTests : IAsyncDisposable
     {
         Assert.Equal(TimeSpan.FromSeconds(seconds), ZSetsClient.Backoff(attempt));
     }
+}
+
+/// <summary>A service that speaks only protocol v1.</summary>
+internal sealed class V1Only(IServiceApi api) : IServiceApi
+{
+    public ServiceStatus GetStatus() => api.GetStatus();
+
+    public ServiceStatus SetProfiles(IReadOnlyList<string> profiles) => api.SetProfiles(profiles);
+
+    public ServiceStatus PauseApplying() => api.PauseApplying();
+
+    public ServiceStatus ResumeApplying() => api.ResumeApplying();
+
+    public ServiceStatus SetProcessSet(Core.ProcessSets.ProcessSetRule rule) => api.SetProcessSet(rule);
+
+    public ServiceStatus RemoveProcessSet(string app) => api.RemoveProcessSet(app);
+
+    public ServiceStatus EnableProcessSet(string app, bool enabled) => api.EnableProcessSet(app, enabled);
+
+    public ServiceStatus PlanProcessSet(Core.ProcessSets.ProcessSetRule rule) => api.PlanProcessSet(rule);
+
+    public ServiceStatus SavePowerPlan(Core.Power.PowerPlan plan) => api.SavePowerPlan(plan);
+
+    public ServiceStatus DeletePowerPlan(string name) => api.DeletePowerPlan(name);
+
+    public ServiceStatus InstallPowerPlan(string name, bool force) => api.InstallPowerPlan(name, force);
+
+    public ServiceStatus UninstallPowerPlan(string name) => api.UninstallPowerPlan(name);
+
+    public ServiceStatus ImportPowerPlan(byte[] data, string? name, bool installWhole) => api.ImportPowerPlan(data, name, installWhole);
 }

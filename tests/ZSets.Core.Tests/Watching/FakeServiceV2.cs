@@ -21,6 +21,12 @@ internal sealed class FakeServiceV2 : IServiceApiV2
 
     public string? LastCaller { get; private set; }
 
+    /// <summary>Thrown by <see cref="SaveProfile"/> when set.</summary>
+    public Exception? Fail { get; set; }
+
+    /// <summary>Makes the event handlers' exceptions visible to tests.</summary>
+    public int Subscribers => Changed?.GetInvocationList().Length ?? 0;
+
     public ServiceStatus GetStatus() => new("9.9", State, Enabled, null, [], null, 0, "etw");
 
     public ServiceStatus SetProfiles(IReadOnlyList<string> profiles)
@@ -78,6 +84,11 @@ internal sealed class FakeServiceV2 : IServiceApiV2
 
     public IReadOnlyList<ProfileSummary> SaveProfile(Profile profile, string caller)
     {
+        if (Fail is { } fail)
+        {
+            throw fail;
+        }
+
         ProfileValidator.Validate(profile);
         LastCaller = caller;
         Saved[profile.Name] = profile;

@@ -20,11 +20,16 @@ public static class ServiceRpcSession
     /// <summary>Serves the connection until the client leaves or <paramref name="cancellationToken"/> fires.</summary>
     /// <param name="stream">The connection.</param>
     /// <param name="api">The service.</param>
-    /// <param name="caller">Account of the client, for the log.</param>
+    /// <param name="caller">
+    /// Gives the client's account, for the log. Asked once, after the first request was read: Windows lets a pipe server
+    /// see who the client is only after reading from it.
+    /// </param>
     /// <param name="cancellationToken">Stops serving.</param>
     /// <returns>A task.</returns>
-    public static async Task ServeAsync(Stream stream, IServiceApi api, string caller, CancellationToken cancellationToken)
+    public static async Task ServeAsync(Stream stream, IServiceApi api, Func<string> caller, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(caller);
+        string? who = null;
         ArgumentNullException.ThrowIfNull(stream);
         ArgumentNullException.ThrowIfNull(api);
         using var reader = new StreamReader(stream, new UTF8Encoding(false), false, 4096, leaveOpen: true);
@@ -39,14 +44,15 @@ public static class ServiceRpcSession
                     return;
                 }
 
+                who ??= caller();
                 var subscribe = api is IServiceApiV2 && line.Length <= MaxLineChars && ServiceRpc.MethodOf(line) == "subscribe";
                 if (subscribe)
                 {
-                    await StreamEventsAsync(reader, writer, line, (IServiceApiV2)api, caller, cancellationToken).ConfigureAwait(false);
+                    await StreamEventsAsync(reader, writer, line, (IServiceApiV2)api, who, cancellationToken).ConfigureAwait(false);
                     return;
                 }
 
-                var response = line.Length > MaxLineChars ? ServiceRpc.Handle("{}", api, caller) : ServiceRpc.Handle(line, api, caller);
+                var response = line.Length > MaxLineChars ? ServiceRpc.Handle("{}", api, who) : ServiceRpc.Handle(line, api, who);
                 await writer.WriteLineAsync(response.AsMemory(), cancellationToken).ConfigureAwait(false);
             }
         }

@@ -50,7 +50,10 @@ public sealed class ZSetsClient : IAsyncDisposable
     /// <summary>Raised when <see cref="State"/> changes.</summary>
     public event EventHandler<ConnectionState>? ConnectionChanged;
 
-    /// <summary>Raised for every event the service pushes, and with a synthetic one after each (re)connect.</summary>
+    /// <summary>
+    /// Raised for every event the service pushes, and with a synthetic one (kind <c>connected</c>) after each
+    /// (re)connect. A service older than protocol v2 gives a synthetic <c>status</c> event every 5 s instead.
+    /// </summary>
     public event EventHandler<EventNotification>? EventReceived;
 
     /// <summary>Whether the service is reachable now.</summary>
@@ -314,15 +317,33 @@ public sealed class ZSetsClient : IAsyncDisposable
             SetState(failures == 0 ? ConnectionState.Connecting : ConnectionState.Unreachable);
             try
             {
-                Hello = await V2Async<HelloResult>(id => ServiceRpc.RequestV2(id, "hello", client: "zSets app"), ct).ConfigureAwait(false);
-                await SubscribeAsync(() => failures = 0, ct).ConfigureAwait(false);
+                HelloResult? hello;
+                try
+                {
+                    hello = await V2Async<HelloResult>(id => ServiceRpc.RequestV2(id, "hello", client: "zSets app"), ct).ConfigureAwait(false);
+                }
+                catch (ServiceRpcException ex) when (ex.Code == ServiceRpc.MethodNotFound)
+                {
+                    hello = null;
+                }
+
+                if (hello is null)
+                {
+                    await PollV1Async(() => failures = 0, ct).ConfigureAwait(false);
+                }
+                else
+                {
+                    Hello = hello;
+                    await SubscribeAsync(() => failures = 0, ct).ConfigureAwait(false);
+                }
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
                 return;
             }
-            catch (Exception ex) when (ex is ServiceRpcException or IOException or ObjectDisposedException)
+            catch (Exception ex) when (ex is not OperationCanceledException)
             {
+                // Any failure (pipe busy, access denied, a bad line) means: try again after the backoff.
             }
 
             SetState(ConnectionState.Unreachable);
@@ -337,9 +358,33 @@ public sealed class ZSetsClient : IAsyncDisposable
         }
     }
 
+    /// <summary>A service older than protocol v2 has no events: read its status every few seconds instead.</summary>
+    private async Task PollV1Async(Action connected, CancellationToken ct)
+    {
+        var status = await GetStatusAsync(ct).ConfigureAwait(false);
+        Hello = new HelloResult(status.Version, 1, []);
+        connected();
+        SetState(ConnectionState.Connected);
+        while (true)
+        {
+            Raise(new EventNotification(new ServiceEvent(0, "status", _time.GetUtcNow(), null, "The zSets service is older than the app; update it"), status));
+            await Task.Delay(TimeSpan.FromSeconds(5), _time, ct).ConfigureAwait(false);
+            status = await GetStatusAsync(ct).ConfigureAwait(false);
+        }
+    }
+
     private async Task SubscribeAsync(Action connected, CancellationToken ct)
     {
-        var stream = await _connect(ct).ConfigureAwait(false);
+        Stream stream;
+        try
+        {
+            stream = await _connect(ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            throw new ServiceRpcException("The zSets service is not reachable.", ex);
+        }
+
         await using (stream.ConfigureAwait(false))
         {
             using var reader = new StreamReader(stream, new UTF8Encoding(false), false, 4096, leaveOpen: true);
@@ -349,14 +394,29 @@ public sealed class ZSetsClient : IAsyncDisposable
             Status = status;
             connected();
             SetState(ConnectionState.Connected);
-            EventReceived?.Invoke(this, new EventNotification(new ServiceEvent(0, "connected", _time.GetUtcNow(), null, "Connected to the zSets service"), status));
+            Raise(new EventNotification(new ServiceEvent(0, "connected", _time.GetUtcNow(), null, "Connected to the zSets service"), status));
             while (await reader.ReadLineAsync(ct).ConfigureAwait(false) is { } line)
             {
                 if (ServiceRpc.ReadNotification(line) is { } n)
                 {
                     Status = n.Status;
-                    EventReceived?.Invoke(this, n);
+                    Raise(n);
                 }
+            }
+        }
+    }
+
+    /// <summary>Calls each handler; one that throws does not stop the others or the loop.</summary>
+    private void Raise(EventNotification notification)
+    {
+        foreach (var handler in EventReceived?.GetInvocationList() ?? [])
+        {
+            try
+            {
+                ((EventHandler<EventNotification>)handler)(this, notification);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
             }
         }
     }
@@ -369,6 +429,15 @@ public sealed class ZSetsClient : IAsyncDisposable
         }
 
         State = state;
-        ConnectionChanged?.Invoke(this, state);
+        foreach (var handler in ConnectionChanged?.GetInvocationList() ?? [])
+        {
+            try
+            {
+                ((EventHandler<ConnectionState>)handler)(this, state);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+            }
+        }
     }
 }

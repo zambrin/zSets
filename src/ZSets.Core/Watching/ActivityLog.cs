@@ -20,6 +20,7 @@ public sealed class ActivityLog
     private readonly Lock _gate = new();
     private readonly List<ServiceEvent> _events = [];
     private long _seq;
+    private int _fileLines;
 
     /// <summary>Opens the log and loads what the file holds.</summary>
     /// <param name="file">JSON lines file, or null for memory only.</param>
@@ -60,7 +61,15 @@ public sealed class ActivityLog
                 _events.RemoveRange(0, _events.Count - Keep);
             }
 
-            TryWrite(() => File.AppendAllText(_file!, JsonSerializer.Serialize(e, ServiceJsonContext.Default.ServiceEvent) + "\n"));
+            if (++_fileLines > Keep * 2)
+            {
+                TryWrite(Rewrite);
+            }
+            else
+            {
+                TryWrite(() => File.AppendAllText(_file!, JsonSerializer.Serialize(e, ServiceJsonContext.Default.ServiceEvent) + "\n"));
+            }
+
             return e;
         }
     }
@@ -83,23 +92,29 @@ public sealed class ActivityLog
             return;
         }
 
-        TryWrite(() =>
+        try
         {
-            foreach (var line in File.ReadLines(_file))
+            TryWrite(() =>
             {
-                try
+                foreach (var line in File.ReadLines(_file))
                 {
-                    if (JsonSerializer.Deserialize(line, ServiceJsonContext.Default.ServiceEvent) is { } e)
+                    try
                     {
-                        _events.Add(e);
+                        if (JsonSerializer.Deserialize(line, ServiceJsonContext.Default.ServiceEvent) is { } e)
+                        {
+                            _events.Add(e);
+                        }
+                    }
+                    catch (JsonException)
+                    {
+                        // A torn last line after a crash; skip it.
                     }
                 }
-                catch (JsonException)
-                {
-                    // A torn last line after a crash; skip it.
-                }
-            }
-
+            });
+        }
+        finally
+        {
+            // Even after a failed read, number new events after the newest one seen so none is reused.
             _events.Sort((a, b) => a.Seq.CompareTo(b.Seq));
             if (_events.Count > Keep)
             {
@@ -107,10 +122,17 @@ public sealed class ActivityLog
             }
 
             _seq = _events.Count == 0 ? 0 : _events[^1].Seq;
-            var temp = _file + ".tmp";
-            File.WriteAllLines(temp, _events.Select(e => JsonSerializer.Serialize(e, ServiceJsonContext.Default.ServiceEvent)));
-            File.Move(temp, _file, overwrite: true);
-        });
+        }
+
+        TryWrite(Rewrite);
+    }
+
+    private void Rewrite()
+    {
+        var temp = _file + ".tmp";
+        File.WriteAllLines(temp, _events.Select(e => JsonSerializer.Serialize(e, ServiceJsonContext.Default.ServiceEvent)));
+        File.Move(temp, _file!, overwrite: true);
+        _fileLines = _events.Count;
     }
 
     private void TryWrite(Action action)
