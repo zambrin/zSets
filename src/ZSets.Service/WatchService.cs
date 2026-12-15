@@ -85,6 +85,7 @@ public sealed partial class WatchService : BackgroundService, IServiceApi
             _config = _config with { Profiles = [.. loaded.Select(p => p.Name)] };
             SaveConfig();
             ServiceLog.Write($"profiles set: {string.Join(", ", _config.Profiles)}");
+            Emit(ServiceEventKinds.ProfilesChanged, _config.Profiles.Count == 0 ? "No games looked after" : "Looking after " + string.Join(", ", _config.Profiles));
         }
 
         Wake();
@@ -177,6 +178,7 @@ public sealed partial class WatchService : BackgroundService, IServiceApi
         {
             _plans.Save(plan);
             ServiceLog.Write($"power plan saved: {plan.Name} ({PowerPlanText(plan)})");
+            Emit(ServiceEventKinds.PowerPlansChanged, $"Saved power plan {plan.Name}", plan.Name);
         }
 
         // A plan in use takes its new settings on this pass.
@@ -206,6 +208,7 @@ public sealed partial class WatchService : BackgroundService, IServiceApi
             }
 
             ServiceLog.Write($"power plan deleted: {name}");
+            Emit(ServiceEventKinds.PowerPlansChanged, $"Deleted power plan {name}", name);
             return StatusLocked();
         }
     }
@@ -222,6 +225,7 @@ public sealed partial class WatchService : BackgroundService, IServiceApi
             Remember(outcome.Plan);
             ServiceLog.Write($"power plan {(outcome.Updated ? "rewritten" : "installed")} in Windows: {PowerPlanInstaller.WindowsName(plan.Name)} {outcome.Plan.Scheme}" +
                 (outcome.Skipped.Count > 0 ? $" · not on this PC: {string.Join(", ", outcome.Skipped)}" : string.Empty));
+            Emit(ServiceEventKinds.PowerPlansChanged, $"Installed power plan {plan.Name} in Windows", plan.Name);
             return StatusLocked();
         }
     }
@@ -234,6 +238,7 @@ public sealed partial class WatchService : BackgroundService, IServiceApi
         {
             var installed = Installed(name) ?? throw new PolicyException($"No zSets power plan named {name} is installed in Windows.");
             ServiceLog.Write(_installer.Uninstall(installed));
+            Emit(ServiceEventKinds.PowerPlansChanged, $"Removed power plan {name} from Windows", name);
             _config = _config with { InstalledPowerPlans = [.. _config.InstalledPowerPlans.Where(i => i != installed)] };
             SaveConfig();
             return StatusLocked();
@@ -322,6 +327,7 @@ public sealed partial class WatchService : BackgroundService, IServiceApi
             _config = _config with { Paused = true };
             SaveConfig();
             ServiceLog.Write("paused");
+            Emit(ServiceEventKinds.Paused, "Paused: everything undone until resumed");
             return StatusLocked();
         }
     }
@@ -337,6 +343,7 @@ public sealed partial class WatchService : BackgroundService, IServiceApi
             _config = _config with { Paused = false };
             SaveConfig();
             ServiceLog.Write("resumed");
+            Emit(ServiceEventKinds.Resumed, "Resumed");
         }
 
         Wake();
@@ -398,7 +405,9 @@ public sealed partial class WatchService : BackgroundService, IServiceApi
         ServicePaths.EnsureHome();
         ServiceLog.Write($"service {Version} starting · journal {ServicePaths.Journal}");
 
-        var topology = TopologyBuilder.Build(TopologyReader.Capture());
+        var snapshot = TopologyReader.Capture();
+        var topology = TopologyBuilder.Build(snapshot);
+        _snapshot = snapshot;
         _topology = topology;
         var store = new FileJournalStore(ServicePaths.Journal);
         var processControl = new Win32ProcessControl();
@@ -566,6 +575,7 @@ public sealed partial class WatchService : BackgroundService, IServiceApi
         _config = _config with { ProcessSets = rules };
         SaveConfig();
         ServiceLog.Write($"Process Sets {message}");
+        Emit(ServiceEventKinds.ProcessSetsChanged, message);
     }
 
     /// <summary>Applies a rule change right away (the caller waits for the result) and returns the status.</summary>
@@ -757,12 +767,14 @@ public sealed partial class WatchService : BackgroundService, IServiceApi
         if (update.Ended is { } ended)
         {
             ServiceLog.Write($"session ended: {ended}" + Environment.NewLine + ApplyReport.FormatRestore(update.Restored));
+            Emit(ServiceEventKinds.Restored, $"{ended}: {update.Restored.Count} change(s) undone", ended.Split(':')[0]);
             LogEnded(_logger, ended, update.Restored.Count);
         }
 
         if (update.Started is { } started)
         {
             ServiceLog.Write($"session started: {started}" + Environment.NewLine + ApplyReport.FormatApply(update.Applied) + "Result: " + ApplyReport.Summary(update.Applied));
+            Emit(ServiceEventKinds.Applied, ApplyReport.Summary(update.Applied), started);
             LogStarted(_logger, started, ApplyReport.Summary(update.Applied));
         }
         else if (update.Applied.Count > 0)

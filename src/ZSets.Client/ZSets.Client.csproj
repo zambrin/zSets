@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>ZSets.Client</RootNamespace>
+    <Description>Client of the zSets service pipe (protocol v2, ADR-0017): typed calls, pushed events, reconnect. No UI types.</Description>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\ZSets.Core\ZSets.Core.csproj" />
+  </ItemGroup>
+</Project>

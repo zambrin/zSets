@@ -256,6 +256,33 @@ public sealed class AutoApplyControllerTests
 
         Assert.Throws<PolicyException>(() => controller.SetProfiles([Game(), Game()]));
     }
+
+    [Fact]
+    public void Restore_now_undoes_and_leaves_the_running_game_alone_until_it_starts_again()
+    {
+        var controller = Controller(Game());
+        controller.Evaluate(ChainFixtures.Desktop());
+
+        var restored = controller.RestoreNow();
+
+        Assert.Equal("cs2-test", restored.Ended);
+        Assert.Equal(WatchState.Idle, controller.State);
+        Assert.Null(_store.Current);
+        Assert.True(controller.Evaluate(ChainFixtures.Desktop()).IsEmpty);
+        Assert.Equal(WatchState.Idle, controller.State);
+
+        // The game exits and starts again with a new process ID: applied again, no sticky pause.
+        controller.Evaluate(ChainFixtures.Desktop(withGame: false));
+        var again = ChainFixtures.Desktop().Select(p => p.Id == Cs2.Id ? p with { Id = 9_999 } : p).ToList();
+        _control.Add(9_999, created: 99_999);
+        Assert.Equal("cs2-test", controller.Evaluate(again).Started);
+    }
+
+    [Fact]
+    public void Restore_now_without_a_session_does_nothing()
+    {
+        Assert.True(Controller(Game()).RestoreNow().IsEmpty);
+    }
 }
 
 public sealed class AutoApplyControllerPowerTests
@@ -338,4 +365,5 @@ public sealed class AutoApplyControllerPowerTests
         Assert.Equal(ZSets.Core.Tests.Power.FakePowerControl.UserPlan, _power.Active);
         Assert.DoesNotContain(_store.Current!.Entries, e => e is PowerPlanEntry);
     }
+
 }

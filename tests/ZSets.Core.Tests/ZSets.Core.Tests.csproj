@@ -11,6 +11,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\ZSets.Core\ZSets.Core.csproj" />
+    <ProjectReference Include="..\..\src\ZSets.Client\ZSets.Client.csproj" />
     <Using Include="Xunit" />
   </ItemGroup>
   <ItemGroup>
