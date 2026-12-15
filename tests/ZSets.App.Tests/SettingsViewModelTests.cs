@@ -1,0 +1,82 @@
+using ZSets.App.ViewModels;
+using ZSets.Client;
+
+namespace ZSets.App.Tests;
+
+public sealed class SettingsViewModelTests : IDisposable
+{
+    private readonly string _folder = Path.Combine(Path.GetTempPath(), "zsets-app-" + Guid.NewGuid().ToString("N"));
+    private readonly FakeClient _client = new();
+    private readonly FakeInstaller _installer = new();
+    private readonly AppState _state;
+    private readonly AppSettingsStore _store;
+    private readonly SettingsViewModel _settings;
+
+    public SettingsViewModelTests()
+    {
+        _state = new AppState(_client, new InlineDispatcher());
+        _store = new AppSettingsStore(_folder);
+        _settings = new SettingsViewModel(_state, _store, _installer, "0.7.0");
+        _state.Start();
+    }
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_folder))
+        {
+            Directory.Delete(_folder, true);
+        }
+    }
+
+    [Fact]
+    public void Service_and_processor_are_described_in_plain_words()
+    {
+        _client.Connect();
+
+        Assert.Equal("Running", _settings.ServiceState);
+        Assert.Equal("Version 1.2.3, protocol 2, detection etw", _settings.ServiceDetail);
+        Assert.Equal("Intel(R) Core(TM) i7-14700K", _settings.ProcessorName);
+        Assert.Equal("8 performance cores, 12 efficiency cores, 28 threads", _settings.ProcessorDetail);
+        Assert.Equal("0.7.0", _settings.AppVersion);
+    }
+
+    [Fact]
+    public void An_unreachable_service_says_so()
+    {
+        _client.SetState(ConnectionState.Unreachable);
+
+        Assert.Equal("Not installed", _settings.ServiceState);
+    }
+
+    [Fact]
+    public void The_theme_is_saved_and_read_back()
+    {
+        string? applied = null;
+        _settings.ThemeChanged += (_, theme) => applied = theme.ToString();
+
+        _settings.Theme = AppTheme.Dark;
+
+        Assert.Equal("Dark", applied);
+        Assert.Equal(AppTheme.Dark, new SettingsViewModel(_state, new AppSettingsStore(_folder), _installer, "0.7.0").Theme);
+        Assert.Equal(2, _settings.ThemeIndex);
+    }
+
+    [Fact]
+    public async Task Repair_reinstalls_the_service_keeping_its_profiles()
+    {
+        await _settings.RepairCommand.ExecuteAsync(null);
+
+        Assert.Empty(Assert.Single(_installer.Runs));
+        Assert.Equal("The service was repaired.", _settings.RepairText);
+    }
+
+    [Fact]
+    public async Task A_cancelled_repair_says_so()
+    {
+        _installer.Outcome = ServiceInstallOutcome.Cancelled;
+
+        await _settings.RepairCommand.ExecuteAsync(null);
+
+        Assert.Equal("Repair was cancelled.", _settings.RepairText);
+    }
+}

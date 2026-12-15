@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>ZSets.App.ViewModels</RootNamespace>
+    <Description>View models of the zSets app (ADR-0017): plain .NET with CommunityToolkit.Mvvm, no WinUI types, tested on Linux.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\ZSets.Client\ZSets.Client.csproj" />
+    <ProjectReference Include="..\ZSets.Core\ZSets.Core.csproj" />
+  </ItemGroup>
+</Project>

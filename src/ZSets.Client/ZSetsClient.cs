@@ -29,7 +29,7 @@ public enum ConnectionState
 /// loop keeps one <c>subscribe</c> connection open and raises <see cref="EventReceived"/> for every pushed event. When
 /// the pipe closes it retries after 1 s, 2 s, 5 s, then every 10 s, and reads the status again once back.
 /// </summary>
-public sealed class ZSetsClient : IAsyncDisposable
+public sealed class ZSetsClient : IZSetsClient, IAsyncDisposable
 {
     private readonly Func<CancellationToken, Task<Stream>> _connect;
     private readonly TimeProvider _time;
