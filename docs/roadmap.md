@@ -27,13 +27,13 @@ flowchart LR
 | # | Milestone | Done when | Status (2026-12-15) |
 | --- | --- | --- | --- |
 | 1 | Foundation | `zsets topology` matches Coreinfo on the i7-14700K and CI is green | Done |
-| 2 | Lab | Baseline and every manual configuration have numbers, including the test power plan | Open: H2, H3, H4, H6, H7, Battlefield 6 scene, PresentMon analysis script |
+| 2 | Lab | Baseline and every manual configuration have numbers, including the test power plan | Open: H4 EcoQoS (#9); Battlefield 6 work (#4, #12) moved to milestone 8 |
 | 3 | Policy engine | Unit tests cover the three policies on the i7-14700K fixture | Done |
 | 4 | Power | No test scenario (close, kill, reboot) leaves the power plan changed | Done (session plan, zSets power plans ADR-0020); app page goes with #17 |
 | 5 | Applier and CLI | Inverse applied and undone with no residue; Game policy validated on the lab game (CS2) | Done |
 | 6 | Service and detection | Opening the game applies by itself and closing undoes it, even if the service dies in between | Done |
 | 7 | Tray app | A profile created in the UI is applied | In progress: WinUI 3 app #17; then Apps #42, PC check #43, MPO wiring #35 |
-| 8 | Distribution | Signed installer; Game policy tested on Battlefield 6 | Not started (#18) |
+| 8 | Distribution | Signed installer; Game policy tested on Battlefield 6 | Not started (#18; then Battlefield 6 #4, #12) |
 | 9 | Experimental | Opt-in options (Disable idle, interrupts, MPO) in the app's Experimental area, each with a warning | Not started (#44, #45); after milestone 7 |
 
 The GitHub [project board](https://github.com/users/zambrin/projects/2) and milestones are the live source; this table
