@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="ZSets.App.Views.SettingsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:ZSets.App.Views"
+    xmlns:toolkit="using:CommunityToolkit.WinUI.Controls">
+    <ScrollViewer>
+        <StackPanel Padding="36,24,36,36" Spacing="4" MaxWidth="1000" HorizontalAlignment="Stretch">
+            <TextBlock Text="Settings" Style="{StaticResource TitleTextBlockStyle}" Margin="0,0,0,16" />
+
+            <TextBlock Text="Service" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,8,0,4" />
+            <toolkit:SettingsCard
+                Header="{x:Bind ViewModel.ServiceState, Mode=OneWay}"
+                Description="{x:Bind ViewModel.ServiceDetail, Mode=OneWay}">
+                <toolkit:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE912;" />
+                </toolkit:SettingsCard.HeaderIcon>
+                <Button Command="{x:Bind ViewModel.RepairCommand}">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon Glyph="&#xEA18;" FontSize="14" />
+                        <TextBlock Text="Repair" />
+                    </StackPanel>
+                </Button>
+            </toolkit:SettingsCard>
+            <TextBlock
+                Text="{x:Bind ViewModel.RepairText, Mode=OneWay}"
+                Visibility="{x:Bind local:Ui.ShowText(ViewModel.RepairText), Mode=OneWay}"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Margin="16,4,0,0" />
+
+            <TextBlock Text="Appearance" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,16,0,4" />
+            <toolkit:SettingsCard Header="Theme" Description="Follow Windows, or always light or dark.">
+                <toolkit:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE790;" />
+                </toolkit:SettingsCard.HeaderIcon>
+                <ComboBox SelectedIndex="{x:Bind ViewModel.ThemeIndex, Mode=TwoWay}" MinWidth="160">
+                    <x:String>Use the Windows setting</x:String>
+                    <x:String>Light</x:String>
+                    <x:String>Dark</x:String>
+                </ComboBox>
+            </toolkit:SettingsCard>
+
+            <TextBlock Text="About" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,16,0,4" />
+            <toolkit:SettingsCard
+                Header="{x:Bind ViewModel.ProcessorName, Mode=OneWay}"
+                Description="{x:Bind ViewModel.ProcessorDetail, Mode=OneWay}">
+                <toolkit:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE950;" />
+                </toolkit:SettingsCard.HeaderIcon>
+            </toolkit:SettingsCard>
+            <toolkit:SettingsCard Header="zSets" Description="Keeps games on the right CPU cores with the documented Windows CPU Sets API.">
+                <toolkit:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE946;" />
+                </toolkit:SettingsCard.HeaderIcon>
+                <TextBlock Text="{x:Bind ViewModel.AppVersion}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            </toolkit:SettingsCard>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

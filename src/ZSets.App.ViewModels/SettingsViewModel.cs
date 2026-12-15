@@ -1,0 +1,167 @@
+using System.ComponentModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using ZSets.Client;
+using ZSets.Core.Topology;
+using ZSets.Core.Watching;
+
+namespace ZSets.App.ViewModels;
+
+/// <summary>Settings: the app and the service (ui-design.md "Screens"). Tray, notifications and start-up come in part 5.</summary>
+public sealed class SettingsViewModel : ObservableObject
+{
+    private readonly AppState _state;
+    private readonly AppSettingsStore _store;
+    private readonly IServiceInstaller _installer;
+    private AppSettings _settings;
+    private string _serviceState = "";
+    private string _serviceDetail = "";
+    private string _processorName = "";
+    private string _processorDetail = "";
+    private string? _repairText;
+
+    /// <summary>Creates the view model.</summary>
+    /// <param name="state">The app's store.</param>
+    /// <param name="store">Where the app's own settings live.</param>
+    /// <param name="installer">Runs the elevated service install.</param>
+    /// <param name="appVersion">The app's version.</param>
+    public SettingsViewModel(AppState state, AppSettingsStore store, IServiceInstaller installer, string appVersion)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        ArgumentNullException.ThrowIfNull(store);
+        ArgumentNullException.ThrowIfNull(installer);
+        _state = state;
+        _store = store;
+        _installer = installer;
+        _settings = store.Load();
+        AppVersion = appVersion;
+        RepairCommand = new AsyncRelayCommand(RepairAsync);
+        _state.PropertyChanged += OnStateChanged;
+        Update();
+    }
+
+    /// <summary>Raised when the theme changes, so the window can apply it.</summary>
+    public event EventHandler<AppTheme>? ThemeChanged;
+
+    /// <summary>The app's version.</summary>
+    public string AppVersion { get; }
+
+    /// <summary>Running, paused, not reachable, not installed.</summary>
+    public string ServiceState { get => _serviceState; private set => SetProperty(ref _serviceState, value); }
+
+    /// <summary>Version, protocol and process detection.</summary>
+    public string ServiceDetail { get => _serviceDetail; private set => SetProperty(ref _serviceDetail, value); }
+
+    /// <summary>The CPU's name.</summary>
+    public string ProcessorName { get => _processorName; private set => SetProperty(ref _processorName, value); }
+
+    /// <summary>Cores and threads in plain words.</summary>
+    public string ProcessorDetail { get => _processorDetail; private set => SetProperty(ref _processorDetail, value); }
+
+    /// <summary>The result of the last repair, or null.</summary>
+    public string? RepairText { get => _repairText; private set => SetProperty(ref _repairText, value); }
+
+    /// <summary>The colour theme; saved on change.</summary>
+    public AppTheme Theme
+    {
+        get => _settings.Theme;
+        set
+        {
+            if (_settings.Theme == value)
+            {
+                return;
+            }
+
+            _settings = _settings with { Theme = value };
+            _ = _store.Save(_settings);
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(ThemeIndex));
+            ThemeChanged?.Invoke(this, value);
+        }
+    }
+
+    /// <summary><see cref="Theme"/> as an index for a combo box (System, Light, Dark).</summary>
+    public int ThemeIndex
+    {
+        get => (int)Theme;
+        set
+        {
+            if (Enum.IsDefined((AppTheme)value))
+            {
+                Theme = (AppTheme)value;
+            }
+        }
+    }
+
+    /// <summary>Reinstalls the service with this app's zsets.exe, keeping its profiles (one UAC prompt).</summary>
+    public IAsyncRelayCommand RepairCommand { get; }
+
+    private async Task RepairAsync()
+    {
+        var result = await _installer.InstallAsync([]).ConfigureAwait(false);
+        _state.Post(() => RepairText = result.Outcome switch
+        {
+            ServiceInstallOutcome.Done => "The service was repaired.",
+            ServiceInstallOutcome.Cancelled => "Repair was cancelled.",
+            ServiceInstallOutcome.NotFound => "zsets.exe was not found next to the app. Reinstall zSets.",
+            _ => $"Repair failed: {result.Message}",
+        });
+    }
+
+    private void OnStateChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is not (nameof(AppState.Loads) or nameof(AppState.TotalHistory)))
+        {
+            Update();
+        }
+    }
+
+    private void Update()
+    {
+        ServiceState = _state.Connection switch
+        {
+            ConnectionState.Connected => _state.Status?.State == WatchState.Paused ? "Running, paused" : "Running",
+            _ when _state.ServiceMissing => "Not installed",
+            ConnectionState.Unreachable when !_state.HasConnected => "Not answering",
+            ConnectionState.Unreachable => "Not reachable",
+            _ => "Connecting",
+        };
+        ServiceDetail = _state.Connection == ConnectionState.Connected && _state.Hello is { } hello
+            ? $"Version {hello.ServiceVersion}, protocol {hello.Protocol}, detection {_state.Status?.Detection}"
+            : "";
+        if (_state.Topology is { } topology)
+        {
+            ProcessorName = topology.ProcessorName;
+            ProcessorDetail = Describe(TopologyBuilder.Build(topology));
+        }
+    }
+
+    private static string Describe(CpuTopology cpu)
+    {
+        var threads = cpu.Cores.Sum(c => c.LogicalProcessors.Count);
+        int Count(CoreKind kind) => cpu.Cores.Count(c => c.Kind == kind);
+        if (Count(CoreKind.Uniform) == cpu.Cores.Count)
+        {
+            return $"{cpu.Cores.Count} cores, {threads} threads";
+        }
+
+        var parts = new List<string>();
+        if (Count(CoreKind.Performance) is > 0 and var p)
+        {
+            parts.Add($"{p} performance cores");
+        }
+
+        if (Count(CoreKind.Intermediate) is > 0 and var m)
+        {
+            parts.Add($"{m} middle cores");
+        }
+
+        if (Count(CoreKind.Efficiency) is > 0 and var e)
+        {
+            parts.Add($"{e} efficiency cores");
+        }
+
+        parts.Add($"{threads} threads");
+        return string.Join(", ", parts);
+    }
+}
