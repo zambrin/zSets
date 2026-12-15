@@ -26,16 +26,21 @@ public sealed class AppState : ObservableObject
     private IReadOnlySet<uint> _gameCpuSetIds = new HashSet<uint>();
     private string? _lastError;
     private int _gameCoresRequest;
+    private long _events;
+    private bool _installed;
+    private readonly Func<bool>? _serviceInstalled;
 
     /// <summary>Creates the store.</summary>
     /// <param name="client">The service client.</param>
     /// <param name="ui">Runs work on the UI thread.</param>
-    public AppState(IZSetsClient client, IUiDispatcher ui)
+    /// <param name="serviceInstalled">Asks Windows whether the service is registered; null when unknown.</param>
+    public AppState(IZSetsClient client, IUiDispatcher ui, Func<bool>? serviceInstalled = null)
     {
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(ui);
         Client = client;
         _ui = ui;
+        _serviceInstalled = serviceInstalled;
     }
 
     /// <summary>The service client, for view model commands.</summary>
@@ -67,8 +72,24 @@ public sealed class AppState : ObservableObject
         }
     }
 
-    /// <summary>The service was never reached: most likely not installed (first run).</summary>
-    public bool ServiceMissing => !HasConnected && Connection == ConnectionState.Unreachable;
+    /// <summary>
+    /// The service was never reached and Windows does not know it: not installed (first run). An installed service
+    /// that does not answer yet (still starting at sign-in) is not missing.
+    /// </summary>
+    public bool ServiceMissing => !HasConnected && Connection == ConnectionState.Unreachable && !ServiceInstalled;
+
+    /// <summary>Windows has the service registered (asked when the pipe does not answer).</summary>
+    public bool ServiceInstalled
+    {
+        get => _installed;
+        private set
+        {
+            if (SetProperty(ref _installed, value))
+            {
+                OnPropertyChanged(nameof(ServiceMissing));
+            }
+        }
+    }
 
     /// <summary>The service speaks a protocol older than v2: Home asks for an update.</summary>
     public bool ServiceIsOld => Hello is { Protocol: < 2 };
@@ -126,11 +147,17 @@ public sealed class AppState : ObservableObject
     {
         Client.ConnectionChanged += (_, state) => _ui.Post(() =>
         {
-            Connection = state;
             if (state == ConnectionState.Connected)
             {
+                Hello = Client.Hello;
                 HasConnected = true;
             }
+            else if (state == ConnectionState.Unreachable && !HasConnected)
+            {
+                ServiceInstalled = AskInstalled();
+            }
+
+            Connection = state;
         });
         Client.EventReceived += (_, n) => _ui.Post(() => OnEvent(n));
         Client.Start();
@@ -140,9 +167,23 @@ public sealed class AppState : ObservableObject
     /// <param name="action">The work.</param>
     public void Post(Action action) => _ui.Post(action);
 
-    /// <summary>Takes a status a command returned.</summary>
+    /// <summary>Call on the UI thread before sending a command; pass the ticket to <see cref="ApplyStatus"/>.</summary>
+    /// <returns>The ticket.</returns>
+    public long BeginCommand() => _events;
+
+    /// <summary>
+    /// Takes the status a command returned, unless the service pushed an event since the command started: that
+    /// status is newer than the reply.
+    /// </summary>
     /// <param name="status">The status.</param>
-    public void ApplyStatus(ServiceStatus status) => _ui.Post(() => SetStatus(status, refreshGame: false));
+    /// <param name="ticket">From <see cref="BeginCommand"/>.</param>
+    public void ApplyStatus(ServiceStatus status, long ticket) => _ui.Post(() =>
+    {
+        if (_events == ticket)
+        {
+            SetStatus(status, refreshGame: false);
+        }
+    });
 
     /// <summary>Adds a load sample (from the sampler's thread).</summary>
     /// <param name="sample">Load per logical processor.</param>
@@ -174,10 +215,12 @@ public sealed class AppState : ObservableObject
 
     private void OnEvent(EventNotification n)
     {
+        _events++;
         var kind = n.Event.Kind;
-        if (kind == "connected")
+        var helloChanged = !Equals(Hello, Client.Hello);
+        Hello = Client.Hello;
+        if (kind == "connected" || helloChanged)
         {
-            Hello = Client.Hello;
             _ = LoadAsync();
         }
         else if (kind is ServiceEventKinds.ProfilesChanged or ServiceEventKinds.ProfileSaved or ServiceEventKinds.ProfileDeleted)
@@ -253,11 +296,24 @@ public sealed class AppState : ObservableObject
         });
     }
 
+    private bool AskInstalled()
+    {
+        try
+        {
+            return _serviceInstalled?.Invoke() ?? false;
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
     private async Task Guard(Func<Task> call)
     {
         try
         {
             await call().ConfigureAwait(false);
+            _ui.Post(() => LastError = null);
         }
         catch (Exception ex) when (ex is ServiceRpcException or IOException or TimeoutException)
         {

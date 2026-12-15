@@ -1,6 +1,5 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Media;
 using ZSets.App.ViewModels;
 
 namespace ZSets.App.Views;
@@ -34,15 +33,20 @@ public static class Ui
     /// <returns>The visibility.</returns>
     public static Visibility ShowText(string? text) => string.IsNullOrEmpty(text) ? Visibility.Collapsed : Visibility.Visible;
 
-    /// <summary>The fill of a core tile by owner (ui-design.md "Core map").</summary>
+    /// <summary>Visible for the game's cores. Tiles pick their colour with ThemeResource, so it follows the theme.</summary>
     /// <param name="owner">Who owns the core.</param>
-    /// <returns>The brush.</returns>
-    public static Brush TileBrush(CoreOwner owner) => Resource(owner switch
-    {
-        CoreOwner.Game => "AccentFillColorDefaultBrush",
-        CoreOwner.Apps => "SystemFillColorSuccessBrush",
-        _ => "ControlStrongFillColorDefaultBrush",
-    });
+    /// <returns>The visibility.</returns>
+    public static Visibility IsGame(CoreOwner owner) => Show(owner == CoreOwner.Game);
+
+    /// <summary>Visible for cores of a Process Sets rule.</summary>
+    /// <param name="owner">Who owns the core.</param>
+    /// <returns>The visibility.</returns>
+    public static Visibility IsApps(CoreOwner owner) => Show(owner == CoreOwner.Apps);
+
+    /// <summary>Visible for every other core.</summary>
+    /// <param name="owner">Who owns the core.</param>
+    /// <returns>The visibility.</returns>
+    public static Visibility IsOther(CoreOwner owner) => Show(owner == CoreOwner.Other);
 
     /// <summary>Height of a tile's load bar.</summary>
     /// <param name="load">Load, 0 to 100.</param>
@@ -53,6 +57,4 @@ public static class Ui
     /// <param name="load">Load, 0 to 100.</param>
     /// <returns>Such as "42%".</returns>
     public static string Percent(double load) => $"{Math.Round(load):0}%";
-
-    private static Brush Resource(string key) => (Brush)Application.Current.Resources[key];
 }

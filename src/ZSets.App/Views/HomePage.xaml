@@ -94,7 +94,7 @@
                                                     Height="64"
                                                     CornerRadius="4"
                                                     BorderThickness="1"
-                                                    BorderBrush="{x:Bind local:Ui.TileBrush(Owner)}"
+                                                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                                                     Background="{ThemeResource ControlFillColorDefaultBrush}">
                                                     <ToolTipService.ToolTip>
                                                         <TextBlock Text="{x:Bind local:Ui.Percent(Load)}" />
@@ -102,10 +102,30 @@
                                                     <Rectangle
                                                         VerticalAlignment="Bottom"
                                                         Height="{x:Bind local:Ui.LoadHeight(Load)}"
-                                                        Fill="{x:Bind local:Ui.TileBrush(Owner)}"
-                                                        Opacity="0.85" />
+                                                        Visibility="{x:Bind local:Ui.IsGame(Owner)}"
+                                                        Fill="{ThemeResource AccentFillColorDefaultBrush}" />
+                                                    <Rectangle
+                                                        VerticalAlignment="Bottom"
+                                                        Height="{x:Bind local:Ui.LoadHeight(Load)}"
+                                                        Visibility="{x:Bind local:Ui.IsApps(Owner)}"
+                                                        Fill="{ThemeResource SystemFillColorSuccessBrush}" />
+                                                    <Rectangle
+                                                        VerticalAlignment="Bottom"
+                                                        Height="{x:Bind local:Ui.LoadHeight(Load)}"
+                                                        Visibility="{x:Bind local:Ui.IsOther(Owner)}"
+                                                        Fill="{ThemeResource ControlStrongFillColorDefaultBrush}" />
+                                                    <Border
+                                                        Height="3"
+                                                        VerticalAlignment="Top"
+                                                        Visibility="{x:Bind local:Ui.IsGame(Owner)}"
+                                                        Background="{ThemeResource AccentFillColorDefaultBrush}" />
+                                                    <Border
+                                                        Height="3"
+                                                        VerticalAlignment="Top"
+                                                        Visibility="{x:Bind local:Ui.IsApps(Owner)}"
+                                                        Background="{ThemeResource SystemFillColorSuccessBrush}" />
                                                     <TextBlock
-                                                        Margin="0,4,0,0"
+                                                        Margin="0,6,0,0"
                                                         HorizontalAlignment="Center"
                                                         VerticalAlignment="Top"
                                                         Style="{StaticResource CaptionTextBlockStyle}"
@@ -140,7 +160,13 @@
                         <SelectorBarItem Text="10 min" Tag="TenMinutes" />
                         <SelectorBarItem Text="Session" Tag="Session" />
                     </SelectorBar>
-                    <local:LoadChart x:Name="Chart" Height="140" />
+                    <Grid x:Name="ChartArea" Height="140" SizeChanged="OnChartSizeChanged">
+                        <Polyline
+                            x:Name="ChartLine"
+                            Stroke="{ThemeResource AccentFillColorDefaultBrush}"
+                            StrokeThickness="2"
+                            StrokeLineJoin="Round" />
+                    </Grid>
                 </StackPanel>
             </Border>
         </StackPanel>

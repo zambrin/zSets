@@ -83,4 +83,13 @@ public sealed class ServiceInstallerTests : IDisposable
         await Assert.ThrowsAsync<ArgumentException>(() => Installer(Exe()).InstallAsync([name], TestContext.Current.CancellationToken));
         Assert.Empty(_started);
     }
+
+    [Fact]
+    public async Task Any_other_start_failure_is_failed_not_thrown()
+    {
+        var result = await Installer(Exe(), () => throw new InvalidOperationException("no shell")).InstallAsync([], TestContext.Current.CancellationToken);
+
+        Assert.Equal(ServiceInstallOutcome.Failed, result.Outcome);
+        Assert.Equal("no shell", result.Message);
+    }
 }

@@ -21,6 +21,7 @@ public sealed partial class MainWindow : Window
     private ILoadSampler? _sampler;
     private bool _visible = true;
     private bool _sampling;
+    private bool _closed;
     private ContentDialog? _dialog;
 
     internal MainWindow(AppState state, ShellViewModel shell, HomeViewModel home, SettingsViewModel settings, OnboardingViewModel onboarding)
@@ -61,8 +62,14 @@ public sealed partial class MainWindow : Window
         VisibilityChanged += (_, e) => _visible = e.Visible;
         Closed += (_, _) =>
         {
+            _closed = true;
             _timer.Stop();
-            _sampler?.Dispose();
+            if (!_sampling)
+            {
+                // A sample in flight disposes the sampler itself when it ends, never under its feet.
+                _sampler?.Dispose();
+            }
+
             _ = _state.Client.DisposeAsync();
         };
     }
@@ -108,7 +115,7 @@ public sealed partial class MainWindow : Window
     /// <summary>Samples per-core load once a second while the window is visible and not minimized.</summary>
     private void SampleLoad()
     {
-        if (!_visible || _sampling || AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized })
+        if (_closed || !_visible || _sampling || AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized })
         {
             return;
         }
@@ -132,12 +139,20 @@ public sealed partial class MainWindow : Window
             {
                 _state.AddLoad(sampler.Sample());
             }
-            catch (System.ComponentModel.Win32Exception)
+            catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or ObjectDisposedException)
             {
+                // A missed sample: the next tick tries again.
             }
             finally
             {
-                DispatcherQueue.TryEnqueue(() => _sampling = false);
+                DispatcherQueue.TryEnqueue(() =>
+                {
+                    _sampling = false;
+                    if (_closed)
+                    {
+                        sampler.Dispose();
+                    }
+                });
             }
         });
     }

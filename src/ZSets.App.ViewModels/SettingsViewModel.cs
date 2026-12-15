@@ -73,7 +73,7 @@ public sealed class SettingsViewModel : ObservableObject
             }
 
             _settings = _settings with { Theme = value };
-            _store.Save(_settings);
+            _ = _store.Save(_settings);
             OnPropertyChanged();
             OnPropertyChanged(nameof(ThemeIndex));
             ThemeChanged?.Invoke(this, value);
@@ -122,6 +122,7 @@ public sealed class SettingsViewModel : ObservableObject
         {
             ConnectionState.Connected => _state.Status?.State == WatchState.Paused ? "Running, paused" : "Running",
             _ when _state.ServiceMissing => "Not installed",
+            ConnectionState.Unreachable when !_state.HasConnected => "Not answering",
             ConnectionState.Unreachable => "Not reachable",
             _ => "Connecting",
         };

@@ -156,4 +156,43 @@ public sealed class HomeViewModelTests
         Assert.Equal(100, _home.ChartPoints.Count);
         Assert.Equal(99, _home.CpuNow);
     }
+
+    [Fact]
+    public async Task A_pushed_event_during_a_command_wins_over_its_reply()
+    {
+        _client.Connect();
+        _client.OnCall = name =>
+        {
+            if (name == "resume")
+            {
+                _client.Raise(ServiceEventKinds.Applied, TestData.Status(WatchState.Active, "cs2-game-power"), "cs2-game-power");
+            }
+        };
+
+        await _home.ResumeCommand.ExecuteAsync(null);
+
+        Assert.True(_home.IsGameActive);
+    }
+
+    [Fact]
+    public void A_failed_background_load_shows_as_the_error()
+    {
+        _client.Fail = new ServiceRpcException("cannot read topology");
+
+        _client.Connect();
+
+        Assert.Equal("cannot read topology", _home.ErrorText);
+    }
+
+    [Fact]
+    public void An_installed_service_that_does_not_answer_says_it_is_starting()
+    {
+        var state = new AppState(_client, new InlineDispatcher(), () => true);
+        var home = new HomeViewModel(state);
+        state.Start();
+
+        _client.SetState(ConnectionState.Unreachable);
+
+        Assert.Equal("The zSets service is not answering", home.BannerTitle);
+    }
 }

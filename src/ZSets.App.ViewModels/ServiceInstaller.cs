@@ -92,7 +92,7 @@ public sealed partial class ElevatedServiceInstaller : IServiceInstaller
         {
             return new InstallResult(ServiceInstallOutcome.Cancelled);
         }
-        catch (Win32Exception ex)
+        catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or IOException or PlatformNotSupportedException)
         {
             return new InstallResult(ServiceInstallOutcome.Failed, ex.Message);
         }

@@ -79,4 +79,23 @@ public sealed class SettingsViewModelTests : IDisposable
 
         Assert.Equal("Repair was cancelled.", _settings.RepairText);
     }
+
+    [Fact]
+    public void A_theme_that_cannot_be_saved_still_applies()
+    {
+        // A file where the folder should be makes every save fail.
+        File.WriteAllText(_folder, "");
+        try
+        {
+            var settings = new SettingsViewModel(_state, new AppSettingsStore(_folder), _installer, "0.7.0");
+
+            settings.Theme = AppTheme.Light;
+
+            Assert.Equal(AppTheme.Light, settings.Theme);
+        }
+        finally
+        {
+            File.Delete(_folder);
+        }
+    }
 }

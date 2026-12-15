@@ -92,14 +92,21 @@ internal sealed class FakeClient : IZSetsClient
         EventReceived?.Invoke(this, new EventNotification(new ServiceEvent(1, kind, DateTimeOffset.UnixEpoch, profile, kind), status));
     }
 
+    /// <summary>Runs inside a call, before it returns: lets a test push an event while a command is in flight.</summary>
+    public Action<string>? OnCall { get; set; }
+
     private Task<T> Call<T>(string name, Func<T> result)
     {
         Calls.Add(name);
+        OnCall?.Invoke(name);
         return Fail is { } ex ? Task.FromException<T>(ex) : Task.FromResult(result());
     }
 
-    private Task<ServiceStatus> StatusCall(string name, WatchState? state = null) =>
-        Call(name, () => Status = (Status ?? TestData.Status()) with { State = state ?? (Status?.State ?? WatchState.Idle) });
+    private Task<ServiceStatus> StatusCall(string name, WatchState? state = null)
+    {
+        var before = Status ?? TestData.Status();
+        return Call(name, () => before with { State = state ?? before.State });
+    }
 
     public Task<ServiceStatus> GetStatusAsync(CancellationToken ct = default) => StatusCall("getStatus");
 

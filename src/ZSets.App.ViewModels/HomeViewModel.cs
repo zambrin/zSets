@@ -48,6 +48,7 @@ public sealed class HomeViewModel : ObservableObject
     private string _nowPlayingTitle = "";
     private string _nowPlayingDetail = "";
     private string? _errorText;
+    private string? _commandError;
     private IReadOnlyList<CoreGroup> _coreGroups = [];
     private IReadOnlyList<double> _chartPoints = [];
     private ChartWindow _chartWindow = ChartWindow.Minute;
@@ -125,16 +126,22 @@ public sealed class HomeViewModel : ObservableObject
 
     private async Task RunAsync(Func<IZSetsClient, Task<ServiceStatus>> call)
     {
+        var ticket = _state.BeginCommand();
+        string? error = null;
         try
         {
-            var status = await call(_state.Client).ConfigureAwait(false);
-            _state.Post(() => ErrorText = null);
-            _state.ApplyStatus(status);
+            _state.ApplyStatus(await call(_state.Client).ConfigureAwait(false), ticket);
         }
         catch (Exception ex) when (ex is ServiceRpcException or IOException or TimeoutException)
         {
-            _state.Post(() => ErrorText = ex.Message);
+            error = ex.Message;
         }
+
+        _state.Post(() =>
+        {
+            _commandError = error;
+            ErrorText = _commandError ?? _state.LastError;
+        });
     }
 
     private void OnStateChanged(object? sender, PropertyChangedEventArgs e)
@@ -163,6 +170,7 @@ public sealed class HomeViewModel : ObservableObject
         IsGameActive = _state.Connection == ConnectionState.Connected && status is { State: WatchState.Active, ActiveProfile: not null };
         NowPlayingTitle = IsGameActive ? status!.ActiveProfile! : "";
         NowPlayingDetail = IsGameActive ? Detail(status!) : "";
+        ErrorText = _commandError ?? _state.LastError;
         (BannerSeverity, BannerTitle, BannerMessage) = Banner(status);
     }
 
@@ -171,6 +179,11 @@ public sealed class HomeViewModel : ObservableObject
         if (_state.ServiceMissing)
         {
             return (StatusSeverity.Error, "The zSets service is not installed", "Install it to let zSets look after your games.");
+        }
+
+        if (!_state.HasConnected && _state.Connection == ConnectionState.Unreachable)
+        {
+            return (StatusSeverity.Warning, "The zSets service is not answering", "It may still be starting. zSets keeps trying.");
         }
 
         if (_state.Connection != ConnectionState.Connected || status is null)

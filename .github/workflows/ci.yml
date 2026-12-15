@@ -121,7 +121,7 @@ jobs:
           for ($i = 0; $i -lt 20 -and (Get-Service zSets -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Milliseconds 500 }
           if (Get-Service zSets -ErrorAction SilentlyContinue) { Write-Error "service still registered"; exit 1 }
 
-      - name: Publish the app (win-x64, self-contained, untrimmed: WinUI is not trim-safe)
+      - name: Publish the app (win-x64, self-contained, untrimmed since WinUI is not trim-safe)
         run: >
           dotnet publish src/ZSets.App/ZSets.App.csproj
           --configuration Release
@@ -139,6 +139,7 @@ jobs:
           # The service was uninstalled above, so the app starts on its first-run dialog. A XAML or start-up
           # error ends the process; a healthy app is still running after a few seconds.
           $p = Start-Process -FilePath (Resolve-Path artifacts/app/ZSets.App.exe) -PassThru
+          $null = $p.Handle # without it ExitCode stays empty (CLAUDE.md gotcha)
           Start-Sleep -Seconds 10
           if ($p.HasExited) { Write-Error "ZSets.App.exe exited with code $($p.ExitCode)"; exit 1 }
           Stop-Process -Id $p.Id -Force

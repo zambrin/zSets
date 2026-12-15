@@ -1,5 +1,7 @@
 using System.ComponentModel;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Windows.Foundation;
 using ZSets.App.ViewModels;
 
 namespace ZSets.App.Views;
@@ -66,10 +68,18 @@ public sealed partial class HomePage : Page
         }
     }
 
-    private void DrawChart() => Chart.Show(ViewModel.ChartPoints, ViewModel.ChartWindow switch
+    private void OnChartSizeChanged(object sender, SizeChangedEventArgs e) => DrawChart();
+
+    /// <summary>
+    /// The CPU usage line: a <c>Polyline</c> until the WinUI <c>Chart</c> control reaches the stable channel
+    /// (ui-design.md "Preview controls").
+    /// </summary>
+    private void DrawChart()
     {
-        ChartWindow.Minute => 60,
-        ChartWindow.TenMinutes => 600,
-        _ => AppState.HistoryLength,
-    });
+        ChartLine.Points.Clear();
+        foreach (var (x, y) in ChartGeometry.Points(ViewModel.ChartPoints, ChartGeometry.Capacity(ViewModel.ChartWindow), ChartArea.ActualWidth, ChartArea.ActualHeight))
+        {
+            ChartLine.Points.Add(new Point(x, y));
+        }
+    }
 }

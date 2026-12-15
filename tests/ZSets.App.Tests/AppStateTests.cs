@@ -8,9 +8,9 @@ public sealed class AppStateTests
 {
     private readonly FakeClient _client = new();
 
-    private AppState Started(IUiDispatcher? ui = null)
+    private AppState Started(IUiDispatcher? ui = null, Func<bool>? installed = null)
     {
-        var state = new AppState(_client, ui ?? new InlineDispatcher());
+        var state = new AppState(_client, ui ?? new InlineDispatcher(), installed);
         state.Start();
         return state;
     }
@@ -160,5 +160,84 @@ public sealed class AppStateTests
         Assert.Equal(AppState.HistoryLength, state.TotalHistory.Count);
         Assert.Equal(20, state.TotalHistory[^1]);
         Assert.Equal(30, state.Loads[new(0, 1)]);
+    }
+
+    [Fact]
+    public void A_v1_service_that_only_sends_status_events_is_old_and_gets_no_v2_calls()
+    {
+        _client.Hello = new("0.9", 1, []);
+        var state = Started();
+
+        // ZSetsClient's v1 fallback polls and raises "status" events only, never "connected".
+        _client.SetState(ConnectionState.Connected);
+        _client.Raise("status", TestData.Status(WatchState.Active, "cs2-game-power"));
+
+        Assert.True(state.ServiceIsOld);
+        Assert.DoesNotContain("getProfile", _client.Calls);
+        Assert.Null(state.LastError);
+    }
+
+    [Fact]
+    public void A_reconnect_to_an_older_service_drops_the_v2_hello()
+    {
+        var state = Started();
+        _client.Connect();
+
+        _client.Hello = new("0.9", 1, []);
+        _client.SetState(ConnectionState.Unreachable);
+        _client.SetState(ConnectionState.Connected);
+        _client.Raise("status", TestData.Status());
+
+        Assert.True(state.ServiceIsOld);
+    }
+
+    [Fact]
+    public void An_installed_service_that_does_not_answer_yet_is_not_missing()
+    {
+        var state = Started(installed: () => true);
+
+        _client.SetState(ConnectionState.Unreachable);
+
+        Assert.False(state.ServiceMissing);
+        Assert.True(state.ServiceInstalled);
+    }
+
+    [Fact]
+    public void A_status_from_a_command_does_not_replace_a_newer_pushed_one()
+    {
+        var state = Started();
+        _client.Connect();
+        var stale = TestData.Status();
+        var ticket = state.BeginCommand();
+
+        _client.Raise(ServiceEventKinds.Applied, TestData.Status(WatchState.Active, "cs2-game-power"), "cs2-game-power");
+        state.ApplyStatus(stale, ticket);
+
+        Assert.Equal(WatchState.Active, state.Status?.State);
+    }
+
+    [Fact]
+    public void A_status_from_a_command_applies_when_nothing_newer_arrived()
+    {
+        var state = Started();
+        _client.Connect();
+        var ticket = state.BeginCommand();
+
+        state.ApplyStatus(TestData.Status(WatchState.Paused), ticket);
+
+        Assert.Equal(WatchState.Paused, state.Status?.State);
+    }
+
+    [Fact]
+    public void A_successful_reload_clears_the_last_error()
+    {
+        var state = Started();
+        _client.Fail = new ServiceRpcException("boom");
+        _client.Connect();
+        _client.Fail = null;
+
+        _client.Raise(ServiceEventKinds.ProfilesChanged, TestData.Status());
+
+        Assert.Null(state.LastError);
     }
 }

@@ -3,12 +3,16 @@ using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using ZSets.App.ViewModels;
 using ZSets.Client;
+using ZSets.Win32;
 
 namespace ZSets.App;
 
 /// <summary>Composition root: one client, one store, the view models and the window.</summary>
 public partial class App : Application
 {
+    /// <summary>The Windows service's name (ServicePaths.ServiceName in the service project).</summary>
+    private const string ServiceName = "zSets";
+
     private MainWindow? _window;
 
     /// <summary>Creates the app.</summary>
@@ -23,7 +27,7 @@ public partial class App : Application
     {
         var ui = new DispatcherQueueUiDispatcher(DispatcherQueue.GetForCurrentThread());
         var client = new ZSetsClient(ZSetsClient.Pipe());
-        var state = new AppState(client, ui);
+        var state = new AppState(client, ui, () => ServiceInstaller.Exists(ServiceName));
         var installer = new ElevatedServiceInstaller(Path.Combine(AppContext.BaseDirectory, "zsets.exe"));
         var settingsFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "zSets");
         _window = new MainWindow(

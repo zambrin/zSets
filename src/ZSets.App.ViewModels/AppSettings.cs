@@ -46,14 +46,23 @@ public sealed class AppSettingsStore(string folder)
         }
     }
 
-    /// <summary>Writes the settings atomically.</summary>
+    /// <summary>Writes the settings atomically. A failure (file locked, folder not writable) keeps the old file.</summary>
     /// <param name="settings">The settings.</param>
-    public void Save(AppSettings settings)
+    /// <returns>Whether the file was written.</returns>
+    public bool Save(AppSettings settings)
     {
-        Directory.CreateDirectory(folder);
-        var temp = Path + ".tmp";
-        File.WriteAllText(temp, JsonSerializer.Serialize(settings, AppSettingsJson.Default.AppSettings));
-        File.Move(temp, Path, overwrite: true);
+        try
+        {
+            Directory.CreateDirectory(folder);
+            var temp = Path + ".tmp";
+            File.WriteAllText(temp, JsonSerializer.Serialize(settings, AppSettingsJson.Default.AppSettings));
+            File.Move(temp, Path, overwrite: true);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 }
 
