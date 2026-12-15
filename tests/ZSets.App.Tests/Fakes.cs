@@ -42,8 +42,8 @@ internal static class TestData
             active is null ? [] : [new ServiceProcess(42, "cs2.exe", 1)],
             active is null ? null : DateTimeOffset.UnixEpoch, 0, "etw", sets);
 
-    public static ProfileSummary Summary(string name, bool enabled = true) =>
-        new(name, "shipped", $"{name} description", ["cs2.exe"], enabled, true, null);
+    public static ProfileSummary Summary(string name, bool enabled = true, string source = "shipped", string exe = "cs2.exe", string? description = null) =>
+        new(name, source, description ?? $"{name} description", [exe], enabled, true, null);
 }
 
 /// <summary>A scripted <see cref="IZSetsClient"/>: tests raise events and count calls.</summary>
@@ -110,7 +110,14 @@ internal sealed class FakeClient : IZSetsClient
 
     public Task<ServiceStatus> GetStatusAsync(CancellationToken ct = default) => StatusCall("getStatus");
 
-    public Task<ServiceStatus> SetProfilesAsync(IReadOnlyList<string> profiles, CancellationToken ct = default) => StatusCall("setProfiles");
+    public List<IReadOnlyList<string>> SetProfilesCalls { get; } = [];
+
+    public Task<ServiceStatus> SetProfilesAsync(IReadOnlyList<string> profiles, CancellationToken ct = default)
+    {
+        SetProfilesCalls.Add(profiles);
+        var before = Status ?? TestData.Status();
+        return Call("setProfiles", () => before with { Profiles = profiles });
+    }
 
     public Task<ServiceStatus> PauseAsync(CancellationToken ct = default) => StatusCall("pause", WatchState.Paused);
 
@@ -123,14 +130,45 @@ internal sealed class FakeClient : IZSetsClient
     public Task<IReadOnlyList<ProfileSummary>> ListProfilesAsync(CancellationToken ct = default) =>
         Call<IReadOnlyList<ProfileSummary>>("listProfiles", () => [.. Profiles]);
 
+    /// <summary>Profiles getProfile returns by name; others get a plain CS2 profile.</summary>
+    public Dictionary<string, Profile> Stored { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    public List<Profile> Planned { get; } = [];
+
+    public List<Profile> Saved { get; } = [];
+
+    public List<string> Deleted { get; } = [];
+
     public Task<Profile> GetProfileAsync(string name, CancellationToken ct = default) =>
-        Call("getProfile", () => new Profile { Name = name, Executables = ["cs2.exe"] });
+        Call("getProfile", () => Stored.TryGetValue(name, out var p) ? p : new Profile { Name = name, Executables = ["cs2.exe"] });
 
-    public Task<ProfilePreview> PlanProfileAsync(Profile profile, CancellationToken ct = default) => Call("planProfile", () => Preview);
+    public Task<ProfilePreview> PlanProfileAsync(Profile profile, CancellationToken ct = default)
+    {
+        Planned.Add(profile);
+        return Call("planProfile", () => Preview);
+    }
 
-    public Task<IReadOnlyList<ProfileSummary>> SaveProfileAsync(Profile profile, CancellationToken ct = default) => throw new NotSupportedException();
+    public Task<IReadOnlyList<ProfileSummary>> SaveProfileAsync(Profile profile, CancellationToken ct = default)
+    {
+        return Call<IReadOnlyList<ProfileSummary>>("saveProfile", () =>
+        {
+            Saved.Add(profile);
+            Stored[profile.Name] = profile;
+            Profiles.RemoveAll(p => p.Name == profile.Name);
+            Profiles.Add(new ProfileSummary(profile.Name, "saved", profile.Description, profile.Executables, false, true, null));
+            return [.. Profiles];
+        });
+    }
 
-    public Task<IReadOnlyList<ProfileSummary>> DeleteProfileAsync(string name, CancellationToken ct = default) => throw new NotSupportedException();
+    public Task<IReadOnlyList<ProfileSummary>> DeleteProfileAsync(string name, CancellationToken ct = default)
+    {
+        return Call<IReadOnlyList<ProfileSummary>>("deleteProfile", () =>
+        {
+            Deleted.Add(name);
+            Profiles.RemoveAll(p => p.Name == name);
+            return [.. Profiles];
+        });
+    }
 
     public Task<ActivityPage> GetActivityAsync(long since = 0, CancellationToken ct = default) => throw new NotSupportedException();
 
@@ -170,4 +208,26 @@ internal sealed class FakeInstaller : IServiceInstaller
         Runs.Add(profiles);
         return Task.FromResult(new InstallResult(Outcome, Message));
     }
+}
+
+/// <summary>A game library with games set up by the test.</summary>
+internal sealed class FakeLibrary : IGameLibrary
+{
+    public List<SteamGame> Games { get; } = [];
+
+    public Dictionary<string, GameInfo> ByExe { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    public Dictionary<string, IReadOnlyList<string>> Exes { get; } = [];
+
+    public int Finds { get; private set; }
+
+    public IReadOnlyList<SteamGame> InstalledGames() => Games;
+
+    public GameInfo? Find(IReadOnlyList<string> executables)
+    {
+        Finds++;
+        return executables.Select(e => ByExe.GetValueOrDefault(e)).FirstOrDefault(g => g is not null);
+    }
+
+    public IReadOnlyList<string> Executables(SteamGame game) => Exes.GetValueOrDefault(game.AppId) ?? [];
 }

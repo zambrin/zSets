@@ -185,6 +185,56 @@ public sealed class AppState : ObservableObject
         }
     });
 
+    /// <summary>Takes a profile list a call returned (<c>saveProfile</c>, <c>deleteProfile</c>) without waiting for the event.</summary>
+    /// <param name="profiles">The profiles.</param>
+    public void UseProfiles(IReadOnlyList<ProfileSummary> profiles)
+    {
+        ArgumentNullException.ThrowIfNull(profiles);
+        _ui.Post(() => Profiles = profiles);
+    }
+
+    /// <summary>Whether the service looks after this profile's game now (its name is in <c>setProfiles</c>).</summary>
+    /// <param name="name">Profile name.</param>
+    /// <returns>True when on.</returns>
+    public bool IsAuto(string name) => Status?.Profiles.Contains(name, StringComparer.OrdinalIgnoreCase) ?? false;
+
+    /// <summary>
+    /// Turns "Optimize automatically" on or off for a profile. A profile turned on goes first, so the user's latest
+    /// choice wins over another profile for the same exe. Call on the UI thread.
+    /// </summary>
+    /// <param name="name">Profile name.</param>
+    /// <param name="on">On or off.</param>
+    /// <returns>The service's words when it failed, else null.</returns>
+    public Task<string?> SetAutoAsync(string name, bool on)
+    {
+        var current = Status?.Profiles ?? [];
+        if (IsAuto(name) == on)
+        {
+            return Task.FromResult<string?>(null);
+        }
+
+        IReadOnlyList<string> next = on ? [name, .. current] : [.. current.Where(n => !string.Equals(n, name, StringComparison.OrdinalIgnoreCase))];
+        var ticket = BeginCommand();
+        return TryAsync(async c => ApplyStatus(await c.SetProfilesAsync(next).ConfigureAwait(false), ticket));
+    }
+
+    /// <summary>Runs a call and turns the errors a call can have into the service's words.</summary>
+    /// <param name="call">The call.</param>
+    /// <returns>The error message, or null when it worked.</returns>
+    public async Task<string?> TryAsync(Func<IZSetsClient, Task> call)
+    {
+        ArgumentNullException.ThrowIfNull(call);
+        try
+        {
+            await call(Client).ConfigureAwait(false);
+            return null;
+        }
+        catch (Exception ex) when (ex is ServiceRpcException or IOException or TimeoutException)
+        {
+            return ex.Message;
+        }
+    }
+
     /// <summary>Adds a load sample (from the sampler's thread).</summary>
     /// <param name="sample">Load per logical processor.</param>
     public void AddLoad(IReadOnlyList<ProcessorLoad> sample)
