@@ -38,6 +38,10 @@ internal sealed class FakeGraphics : IGraphicsReader
 {
     public IReadOnlyList<GpuScheduling> Scheduling { get; set; } = [];
 
+    public IReadOnlyList<string> Adapters { get; set; } = [];
+
+    public IReadOnlyList<string> AdapterNames() => Adapters;
+
     public bool? UploadHeap { get; set; }
 
     public IReadOnlyList<DisplayMode> Modes { get; set; } = [];
@@ -84,9 +88,11 @@ internal static class Smbios
     /// <summary>Any other structure, with no strings.</summary>
     public static byte[] Other(byte type) => [type, 4, 0, 0, 0, 0];
 
-    public static byte[] Table(params byte[][] structures)
+    public static byte[] Table(params byte[][] structures) => Table(3, 4, structures);
+
+    public static byte[] Table(byte major, byte minor, params byte[][] structures)
     {
         var data = structures.SelectMany(s => s).Concat(new byte[] { 127, 4, 0, 0, 0, 0 }).ToArray();
-        return [0, 3, 4, 0, .. BitConverter.GetBytes((uint)data.Length), .. data];
+        return [0, major, minor, 0, .. BitConverter.GetBytes((uint)data.Length), .. data];
     }
 }

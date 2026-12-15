@@ -103,7 +103,20 @@ public sealed unsafe partial class Win32GraphicsReader : IGraphicsReader
     private static readonly Guid IidId3D12Device = new("189819f1-1db6-4b57-be54-1821339b85f7");
 
     /// <inheritdoc />
-    public IReadOnlyList<GpuScheduling> HardwareScheduling()
+    public IReadOnlyList<GpuScheduling> HardwareScheduling() => ForEachAdapter(adapter =>
+    {
+        uint caps = 0;
+        return Query(adapter, KmtqaiTypeWddm27Caps, &caps, sizeof(uint))
+            ? new GpuScheduling(Description(adapter), (caps & 1) != 0, (caps & 2) != 0)
+            : null;
+    });
+
+    /// <inheritdoc />
+    public IReadOnlyList<string> AdapterNames() => ForEachAdapter(Description);
+
+    /// <summary>Runs a query on every adapter D3DKMT lists and closes each handle; null answers are left out.</summary>
+    private static List<T> ForEachAdapter<T>(Func<uint, T?> query)
+        where T : class
     {
         var enumerate = new D3dkmtEnumAdapters2();
         if (D3DKMTEnumAdapters2(&enumerate) != 0 || enumerate.NumAdapters == 0)
@@ -121,15 +134,14 @@ public sealed unsafe partial class Win32GraphicsReader : IGraphicsReader
             }
         }
 
-        var result = new List<GpuScheduling>();
+        var result = new List<T>();
         foreach (var adapter in adapters.AsSpan(0, (int)enumerate.NumAdapters))
         {
             try
             {
-                uint caps = 0;
-                if (Query(adapter.Adapter, KmtqaiTypeWddm27Caps, &caps, sizeof(uint)))
+                if (query(adapter.Adapter) is { } value)
                 {
-                    result.Add(new GpuScheduling(Description(adapter.Adapter), (caps & 1) != 0, (caps & 2) != 0));
+                    result.Add(value);
                 }
             }
             finally

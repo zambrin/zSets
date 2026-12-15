@@ -29,6 +29,8 @@ public static class SmbiosMemory
             return modules;
         }
 
+        // 3.1 tables may be 3.1.0 (clock in MHz) or 3.1.1 (MT/s); the header has no third number, so 3.1 counts as old.
+        var oldClock = raw[1] < 3 || (raw[1] == 3 && raw[2] <= 1);
         var length = (int)Math.Min(BinaryPrimitives.ReadUInt32LittleEndian(raw.AsSpan(4)), (uint)(raw.Length - HeaderSize));
         var table = raw.AsSpan(HeaderSize, length);
         var at = 0;
@@ -53,7 +55,7 @@ public static class SmbiosMemory
                 break;
             }
 
-            if (type == 17 && Module(formatted, strings) is { } module)
+            if (type == 17 && Module(formatted, strings, oldClock) is { } module)
             {
                 modules.Add(module);
             }
@@ -64,7 +66,7 @@ public static class SmbiosMemory
         return modules;
     }
 
-    private static MemoryModule? Module(ReadOnlySpan<byte> s, List<string> strings)
+    private static MemoryModule? Module(ReadOnlySpan<byte> s, List<string> strings, bool oldClock)
     {
         var sizeWord = Word(s, 0x0C);
         if (sizeWord == 0)
@@ -78,6 +80,12 @@ public static class SmbiosMemory
         var configured = Word(s, 0x20);
         var rated = speed == 0xFFFF ? (int)DWord(s, 0x54) : speed;
         var running = configured == 0xFFFF ? (int)DWord(s, 0x58) : configured;
+        if (oldClock && running > 0 && Math.Abs((running * 2) - rated) <= rated / 50)
+        {
+            // Before SMBIOS 3.1.1 0x20 was the memory clock in MHz, half the transfer rate the speed field gives.
+            running *= 2;
+        }
+
         return new MemoryModule(locator, rated, running);
     }
 

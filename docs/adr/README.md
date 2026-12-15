@@ -25,3 +25,4 @@ New ADRs start from [template.md](template.md) and land in the same pull request
 | [0018](0018-mpo-check-and-toggle.md) | Check the presentation path with bundled PresentMon and toggle MPO through both registry values | Accepted |
 | [0019](0019-process-sets-mode.md) | Add Process Sets: CPU Sets for any app and its children, without a profile | Accepted |
 | [0020](0020-zsets-power-plans-for-games-and-apps.md) | Manage zSets power plans on their own and attach them to games and apps | Accepted |
+| [0021](0021-pc-check-reads-without-wmi-or-elevation.md) | Read the PC check from the registry, SMBIOS and graphics APIs, without WMI or elevation | Accepted |

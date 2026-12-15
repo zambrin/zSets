@@ -113,7 +113,7 @@ public sealed partial class MainWindow : Window
             {
                 _ = _activity.ActivateAsync();
             }
-            else if (page.Key == "pcCheck" && !_pcCheck.IsChecking)
+            else if (page.Key == "pcCheck" && !_pcCheck.CheckCommand.IsRunning)
             {
                 // Values refresh when the page opens and on Check again, not in a loop (ui-design.md "PC check").
                 _pcCheck.CheckCommand.Execute(null);

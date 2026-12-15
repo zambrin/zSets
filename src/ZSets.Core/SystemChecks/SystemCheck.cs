@@ -106,6 +106,10 @@ public interface IGraphicsReader
     /// <returns>One entry per adapter; empty when none could be read.</returns>
     IReadOnlyList<GpuScheduling> HardwareScheduling();
 
+    /// <summary>Names of the graphics adapters present now (D3DKMT driver descriptions).</summary>
+    /// <returns>The names; empty when they cannot be read.</returns>
+    IReadOnlyList<string> AdapterNames();
+
     /// <summary>D3D12 <c>OPTIONS16.GPUUploadHeapSupported</c> of the default adapter, which needs Resizable BAR.</summary>
     /// <returns>The flag, or null when D3D12 cannot say (old Windows or driver).</returns>
     bool? GpuUploadHeapSupported();

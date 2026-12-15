@@ -24,7 +24,14 @@ public sealed partial class PcCheckPage : Page
         if (sender is FrameworkElement { Tag: string uri } && Uri.TryCreate(uri, UriKind.Absolute, out var target)
             && target.Scheme is "ms-settings" or "windowsdefender")
         {
-            await Windows.System.Launcher.LaunchUriAsync(target);
+            try
+            {
+                await Windows.System.Launcher.LaunchUriAsync(target);
+            }
+            catch (System.Runtime.InteropServices.COMException)
+            {
+                // The page does not exist on this edition of Windows: nothing to open.
+            }
         }
     }
 }

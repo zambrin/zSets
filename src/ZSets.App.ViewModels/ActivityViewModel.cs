@@ -36,14 +36,18 @@ public sealed record ActivityRow(long Seq, DateTimeOffset At, string Kind, strin
     public string When => At.ToLocalTime().ToString("g", System.Globalization.CultureInfo.CurrentCulture);
 }
 
-/// <summary>A game session: from the first "applied" of a profile to its "restored" (or a pause).</summary>
+/// <summary>A game session: from its "applied" to its "restored" (or a pause).</summary>
 /// <param name="Profile">The profile.</param>
-/// <param name="Started">When it was first applied.</param>
-/// <param name="Ended">When it was undone; null while it runs.</param>
-public sealed record GameSession(string Profile, DateTimeOffset Started, DateTimeOffset? Ended)
+/// <param name="Started">When it was applied.</param>
+/// <param name="Ended">When it was undone; null while it runs or when the log does not say.</param>
+/// <param name="Unfinished">
+/// The log has no end for it (the service stopped without a record, for example on a power loss) and it is not the
+/// session running now. The service undoes such changes from its journal at its next start.
+/// </param>
+public sealed record GameSession(string Profile, DateTimeOffset Started, DateTimeOffset? Ended, bool Unfinished = false)
 {
-    /// <summary>Still running (as far as the log says).</summary>
-    public bool IsRunning => Ended is null;
+    /// <summary>Running now.</summary>
+    public bool IsRunning => Ended is null && !Unfinished;
 
     /// <summary>How long it lasted; null while it runs.</summary>
     public TimeSpan? Duration => Ended - Started;
@@ -55,6 +59,11 @@ public sealed record GameSession(string Profile, DateTimeOffset Started, DateTim
         {
             var culture = System.Globalization.CultureInfo.CurrentCulture;
             var start = Started.ToLocalTime().ToString("g", culture);
+            if (Unfinished)
+            {
+                return $"{start}, the end was not recorded; zSets undoes what is left when the service starts";
+            }
+
             return Duration is { } d
                 ? $"{start}, {(d.TotalHours >= 1 ? $"{(int)d.TotalHours} h {d.Minutes} min" : $"{Math.Max(1, (int)Math.Round(d.TotalMinutes))} min")}, everything undone"
                 : $"{start}, running now";
@@ -83,6 +92,8 @@ public sealed class ActivityViewModel : ObservableObject
     private readonly AppState _state;
     private readonly IFileSavePicker _picker;
     private readonly HashSet<long> _seqs = [];
+    private readonly List<ServiceEvent> _queued = [];
+    private int _loads;
     private IReadOnlyList<GameSession> _sessions = [];
     private bool _activated;
     private bool _loaded;
@@ -164,6 +175,13 @@ public sealed class ActivityViewModel : ObservableObject
             return;
         }
 
+        if (_loads > 0)
+        {
+            // A load is on its way: what it misses arrives here, so merge after it instead of starting another.
+            _queued.Add(e);
+            return;
+        }
+
         var newest = Changes.Count == 0 ? 0 : Changes[0].Seq;
         if (_loaded && e.Seq > newest + 1)
         {
@@ -179,6 +197,7 @@ public sealed class ActivityViewModel : ObservableObject
         var request = ++_loadRequest;
         var since = full || Changes.Count == 0 ? 0 : Changes[0].Seq;
         var shown = full ? _seqs.ToHashSet() : [];
+        _loads++;
         IsLoading = true;
         var events = new List<ServiceEvent>();
         var error = await _state.TryAsync(async c =>
@@ -225,6 +244,13 @@ public sealed class ActivityViewModel : ObservableObject
                 Merge(events);
             }
 
+            if (--_loads == 0 && _queued.Count > 0)
+            {
+                var queued = _queued.ToList();
+                _queued.Clear();
+                Merge(queued);
+            }
+
             done.SetResult();
         });
         await done.Task.ConfigureAwait(false);
@@ -255,7 +281,7 @@ public sealed class ActivityViewModel : ObservableObject
             Changes.RemoveAt(Changes.Count - 1);
         }
 
-        Sessions = BuildSessions(Changes);
+        Sessions = BuildSessions(Changes, _state.Status is { State: WatchState.Active, ActiveProfile: { } active } ? active : null);
         OnPropertyChanged(nameof(IsEmpty));
     }
 
@@ -278,31 +304,38 @@ public sealed class ActivityViewModel : ObservableObject
         return new ActivityRow(e.Seq, e.At, e.Kind, e.Profile, title.Trim(), e.Message, tone);
     }
 
-    private static List<GameSession> BuildSessions(IEnumerable<ActivityRow> newestFirst)
+    /// <summary>
+    /// The service runs one game session at a time, so a new "applied" while one is open means the open one ended
+    /// without a record. The last open one runs only if the status says so.
+    /// </summary>
+    private static List<GameSession> BuildSessions(IEnumerable<ActivityRow> newestFirst, string? activeProfile)
     {
         var sessions = new List<GameSession>();
-        var open = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        int? open = null;
         foreach (var row in newestFirst.Reverse())
         {
-            var profile = row.Profile;
-            switch (row.Kind)
+            if (row.Kind == ServiceEventKinds.Applied && row.Profile is not null)
             {
-                case ServiceEventKinds.Applied when profile is not null && !open.ContainsKey(profile):
-                    open[profile] = sessions.Count;
-                    sessions.Add(new GameSession(profile, row.At, null));
-                    break;
-                case ServiceEventKinds.Restored when profile is not null && open.Remove(profile, out var index):
-                    sessions[index] = sessions[index] with { Ended = row.At };
-                    break;
-                case ServiceEventKinds.Paused:
-                    foreach (var i in open.Values)
-                    {
-                        sessions[i] = sessions[i] with { Ended = row.At };
-                    }
+                if (open is { } previous)
+                {
+                    sessions[previous] = sessions[previous] with { Unfinished = true };
+                }
 
-                    open.Clear();
-                    break;
+                open = sessions.Count;
+                sessions.Add(new GameSession(row.Profile, row.At, null));
             }
+            else if (open is { } index
+                && (row.Kind == ServiceEventKinds.Paused
+                    || (row.Kind == ServiceEventKinds.Restored && string.Equals(sessions[index].Profile, row.Profile, StringComparison.OrdinalIgnoreCase))))
+            {
+                sessions[index] = sessions[index] with { Ended = row.At };
+                open = null;
+            }
+        }
+
+        if (open is { } last && !string.Equals(sessions[last].Profile, activeProfile, StringComparison.OrdinalIgnoreCase))
+        {
+            sessions[last] = sessions[last] with { Unfinished = true };
         }
 
         sessions.Reverse();
@@ -326,7 +359,9 @@ public sealed class ActivityViewModel : ObservableObject
                     text = $"Saved to {path}";
                 }
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+#pragma warning disable CA1031 // The picker (COM) and the file system fail in many ways; the page says why, never crashes.
+            catch (Exception ex)
+#pragma warning restore CA1031
             {
                 error = ex.Message;
             }

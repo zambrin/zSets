@@ -39,6 +39,23 @@ public sealed class SmbiosMemoryTests
         Assert.Equal(0, module.ConfiguredMts);
     }
 
+    [Fact]
+    public void Old_tables_with_configured_clock_in_megahertz_are_read_as_transfers()
+    {
+        // Before SMBIOS 3.1.1 offset 0x20 was the clock in MHz: DDR4-3200 running at 3200 MT/s says 1600.
+        var table = Smbios.Table(3, 0, Smbios.MemoryDevice(16384, 3200, 1600, "DIMM_A1"));
+
+        Assert.Equal(new MemoryModule("DIMM_A1", 3200, 3200), Assert.Single(SmbiosMemory.Parse(table)));
+    }
+
+    [Fact]
+    public void Old_tables_with_a_real_lower_speed_stay_as_they_are()
+    {
+        var table = Smbios.Table(3, 0, Smbios.MemoryDevice(16384, 3200, 2133, "DIMM_A1"));
+
+        Assert.Equal(new MemoryModule("DIMM_A1", 3200, 2133), Assert.Single(SmbiosMemory.Parse(table)));
+    }
+
     [Theory]
     [InlineData(new byte[0])]
     [InlineData(new byte[] { 0, 3, 4, 0, 255, 0, 0, 0, 17 })]

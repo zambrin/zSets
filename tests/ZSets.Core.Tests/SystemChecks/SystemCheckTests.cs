@@ -172,11 +172,28 @@ public sealed class SystemCheckTests
         _registry.Set(Machine, Class + @"\0001", "DriverVersion", "31.0.101.5186");
         _registry.Set(Machine, Class + @"\Properties", "Something", "x");
 
-        var result = new GraphicsDriverCheck(_registry).Run();
+        var result = new GraphicsDriverCheck(_registry, _graphics).Run();
 
         Assert.Equal(CheckStatus.Info, result.Status);
         Assert.Equal("NVIDIA GeForce RTX 4080: 32.0.15.6094 (9-12-2024)", result.Value);
         Assert.Equal("NVIDIA GeForce RTX 4080: 32.0.15.6094 (9-12-2024)\nIntel(R) UHD Graphics 770: 31.0.101.5186", result.Detail);
+    }
+
+    [Fact]
+    public void Driver_shows_only_adapters_present_now_and_the_basic_driver_last()
+    {
+        const string Class = @"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}";
+        _registry.Set(Machine, Class + @"\0000", "DriverDesc", "NVIDIA GeForce GTX 1060");
+        _registry.Set(Machine, Class + @"\0000", "DriverVersion", "27.21.14.5671");
+        _registry.Set(Machine, Class + @"\0001", "DriverDesc", "Microsoft Basic Display Adapter");
+        _registry.Set(Machine, Class + @"\0002", "DriverDesc", "NVIDIA GeForce RTX 4070");
+        _registry.Set(Machine, Class + @"\0002", "DriverVersion", "32.0.15.6094");
+        _graphics.Adapters = ["Microsoft Basic Render Driver", "Microsoft Basic Display Adapter", "NVIDIA GeForce RTX 4070"];
+
+        var result = new GraphicsDriverCheck(_registry, _graphics).Run();
+
+        Assert.Equal("NVIDIA GeForce RTX 4070: 32.0.15.6094", result.Value);
+        Assert.Equal("NVIDIA GeForce RTX 4070: 32.0.15.6094\nMicrosoft Basic Display Adapter", result.Detail);
     }
 
     [Theory]

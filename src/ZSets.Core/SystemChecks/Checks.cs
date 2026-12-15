@@ -16,7 +16,7 @@ public static class SystemCheckList
         [
             new HardwareSchedulingCheck(readers.Graphics),
             new ResizableBarCheck(readers.Graphics),
-            new GraphicsDriverCheck(readers.Registry),
+            new GraphicsDriverCheck(readers.Registry, readers.Graphics),
             new RefreshRateCheck(readers.Graphics),
             new VariableRefreshCheck(readers.Registry),
             new OverlayCheck(readers.Graphics),
@@ -131,9 +131,13 @@ public sealed class ResizableBarCheck(IGraphicsReader graphics) : SystemCheck
     };
 }
 
-/// <summary>Graphics driver version and date from the display adapter class key (information only).</summary>
+/// <summary>
+/// Graphics driver version and date from the display adapter class key (information only). The key keeps an entry for
+/// every adapter ever installed, so only adapters present now are shown, and Microsoft's basic driver comes last.
+/// </summary>
 /// <param name="registry">Registry.</param>
-public sealed class GraphicsDriverCheck(IRegistryReader registry) : SystemCheck
+/// <param name="graphics">Graphics reader, for the adapters present now.</param>
+public sealed class GraphicsDriverCheck(IRegistryReader registry, IGraphicsReader graphics) : SystemCheck
 {
     private const string ClassKey = @"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}";
 
@@ -149,21 +153,25 @@ public sealed class GraphicsDriverCheck(IRegistryReader registry) : SystemCheck
     /// <inheritdoc />
     protected override SystemCheckResult? Read()
     {
-        var lines = new List<string>();
+        var present = graphics.AdapterNames().ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var lines = new List<(bool Basic, string Text)>();
         foreach (var sub in registry.GetSubKeyNames(RegistryRoot.LocalMachine, ClassKey).Where(n => n.Length == 4 && n.All(char.IsAsciiDigit)).Order(StringComparer.Ordinal))
         {
             var key = ClassKey + "\\" + sub;
-            if (registry.GetValue(RegistryRoot.LocalMachine, key, "DriverDesc") is not string { Length: > 0 } name)
+            if (registry.GetValue(RegistryRoot.LocalMachine, key, "DriverDesc") is not string { Length: > 0 } name
+                || (present.Count > 0 && !present.Contains(name)))
             {
                 continue;
             }
 
             var version = registry.GetValue(RegistryRoot.LocalMachine, key, "DriverVersion") as string;
             var date = registry.GetValue(RegistryRoot.LocalMachine, key, "DriverDate") as string;
-            lines.Add(name + (version is null ? "" : ": " + version) + (date is null ? "" : $" ({date})"));
+            var basic = name.StartsWith("Microsoft Basic", StringComparison.OrdinalIgnoreCase);
+            lines.Add((basic, name + (version is null ? "" : ": " + version) + (date is null ? "" : $" ({date})")));
         }
 
-        return lines.Count == 0 ? null : Result(CheckStatus.Info, lines[0], string.Join('\n', lines));
+        var ordered = lines.OrderBy(l => l.Basic).Select(l => l.Text).ToList();
+        return ordered.Count == 0 ? null : Result(CheckStatus.Info, ordered[0], string.Join('\n', ordered));
     }
 }
 

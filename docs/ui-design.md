@@ -125,7 +125,7 @@ at the bottom of Home. zSets never changes these (MPO is the one exception, in E
 | Memory speed | SMBIOS type 17 from `GetSystemFirmwareTable('RSMB')` (the source of `Win32_PhysicalMemory`): speed vs configured speed | Configured speed below the module's rating (XMP or EXPO off) |
 | Power plan | `PowerGetActiveScheme` and its name | Information only |
 
-As built (part 4 of #17): every check is a class in `ZSets.Core.SystemChecks` behind `ISystemCheck`, with the readers
+As built (part 4 of #17, [ADR-0021](adr/0021-pc-check-reads-without-wmi-or-elevation.md)): every check is a class in `ZSets.Core.SystemChecks` behind `ISystemCheck`, with the readers
 (`IRegistryReader`, `IGraphicsReader`, `IFirmwareReader`, `IPowerReader`) in `ZSets.Win32`; a check whose reader fails
 shows Info "Could not read". WMI is not used: SMBIOS and the registry give the same values without a COM dependency in
 the trimmed CLI. `zsets check` prints the same rows, so the sources can be checked on a PC without the app.

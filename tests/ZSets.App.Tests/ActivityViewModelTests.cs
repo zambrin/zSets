@@ -132,12 +132,12 @@ public sealed class ActivityViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task Sessions_pair_applied_and_restored_per_game_newest_first()
+    public async Task Sessions_pair_applied_and_restored_newest_first()
     {
         _client.Log(ServiceEventKinds.Applied, "cs2-zsets", T0, push: false);
-        _client.Log(ServiceEventKinds.Applied, "cs2-zsets", T0.AddMinutes(1), push: false);
         _client.Log(ServiceEventKinds.Restored, "cs2-zsets", T0.AddMinutes(30), push: false);
         _client.Log(ServiceEventKinds.Applied, "valorant-zsets", T0.AddMinutes(40), push: false);
+        _client.Raise("applied", TestData.Status(WatchState.Active, "valorant-zsets"));
 
         await _activity.ActivateAsync();
 
@@ -146,6 +146,41 @@ public sealed class ActivityViewModelTests : IDisposable
             _activity.Sessions);
         Assert.True(_activity.Sessions[0].IsRunning);
         Assert.Equal(TimeSpan.FromMinutes(30), _activity.Sessions[1].Duration);
+    }
+
+    [Fact]
+    public async Task A_session_the_service_never_closed_is_unfinished_not_running()
+    {
+        // Power loss: no "restored" for the first run; the service recovered its journal at the next start.
+        _client.Log(ServiceEventKinds.Applied, "cs2-zsets", T0, push: false);
+        _client.Log(ServiceEventKinds.Applied, "cs2-zsets", T0.AddHours(5), push: false);
+        _client.Log(ServiceEventKinds.Restored, "cs2-zsets", T0.AddHours(6), push: false);
+        _client.Log(ServiceEventKinds.Applied, "valorant-zsets", T0.AddHours(7), push: false);
+
+        await _activity.ActivateAsync();
+
+        Assert.Equal(
+            [
+                new GameSession("valorant-zsets", T0.AddHours(7), null, Unfinished: true),
+                new GameSession("cs2-zsets", T0.AddHours(5), T0.AddHours(6)),
+                new GameSession("cs2-zsets", T0, null, Unfinished: true),
+            ],
+            _activity.Sessions);
+        Assert.All(_activity.Sessions, s => Assert.False(s.IsRunning));
+        Assert.Null(_activity.Sessions[0].Duration);
+    }
+
+    [Fact]
+    public async Task Sessions_follow_the_status_when_the_game_ends()
+    {
+        _client.Log(ServiceEventKinds.Applied, "cs2-zsets", T0, push: false);
+        _client.Raise("applied", TestData.Status(WatchState.Active, "cs2-zsets"));
+        await _activity.ActivateAsync();
+        Assert.True(Assert.Single(_activity.Sessions).IsRunning);
+
+        _client.Log(ServiceEventKinds.Restored, "cs2-zsets", T0.AddMinutes(9));
+
+        Assert.Equal(new GameSession("cs2-zsets", T0, T0.AddMinutes(9)), Assert.Single(_activity.Sessions));
     }
 
     [Fact]
@@ -195,6 +230,59 @@ public sealed class ActivityViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task A_picker_that_fails_says_why_instead_of_crashing()
+    {
+        _saver.Fail = new InvalidOperationException("no window");
+
+        await _activity.ExportCommand.ExecuteAsync(null);
+
+        Assert.Equal("Diagnostics were not saved: no window", _activity.ExportText);
+    }
+
+    [Fact]
+    public async Task Events_during_a_reload_after_a_reconnect_are_kept()
+    {
+        _client.Log(ServiceEventKinds.Paused, push: false);
+        _client.Log(ServiceEventKinds.Resumed, push: false);
+        await _activity.ActivateAsync();
+
+        // Reinstalled service: the log starts again at 1, and seq 2 arrives live while the reload is in flight.
+        _client.Activity.Clear();
+        _client.Log(ServiceEventKinds.ProfilesChanged, push: false);
+        _client.OnCall = name =>
+        {
+            if (name == "getActivity")
+            {
+                _client.OnCall = null;
+                _client.Log(ServiceEventKinds.Applied, "cs2-zsets");
+            }
+        };
+        _client.Connect();
+
+        Assert.Equal(["Optimized cs2-zsets", "Games on Auto changed"], _activity.Changes.Select(c => c.Title));
+    }
+
+    [Fact]
+    public async Task Events_during_a_load_do_not_start_more_loads()
+    {
+        await _activity.ActivateAsync();
+        _client.Log(ServiceEventKinds.Paused, push: false);
+        _client.OnCall = name =>
+        {
+            if (name == "getActivity")
+            {
+                _client.OnCall = null;
+                _client.Log(ServiceEventKinds.Resumed);
+                _client.Log(ServiceEventKinds.Paused);
+            }
+        };
+        _client.Log(ServiceEventKinds.Resumed);
+
+        Assert.Equal([0L, 0L], _client.ActivityCalls);
+        Assert.Equal([4L, 3L, 2L, 1L], _activity.Changes.Select(c => c.Seq));
+    }
+
+    [Fact]
     public async Task A_failed_export_says_why()
     {
         _client.Fail = new IOException("pipe closed");
@@ -221,10 +309,12 @@ public sealed class ActivityViewModelTests : IDisposable
 
         public string? Suggested { get; private set; }
 
+        public Exception? Fail { get; set; }
+
         public Task<string?> PickAsync(string suggestedName)
         {
             Suggested = suggestedName;
-            return Task.FromResult(Path);
+            return Fail is { } ex ? Task.FromException<string?>(ex) : Task.FromResult(Path);
         }
     }
 }
