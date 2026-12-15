@@ -15,8 +15,9 @@
                 Severity="{x:Bind local:Ui.Severity(ViewModel.BannerSeverity), Mode=OneWay}"
                 Title="{x:Bind ViewModel.BannerTitle, Mode=OneWay}"
                 Message="{x:Bind ViewModel.BannerMessage, Mode=OneWay}">
-                <InfoBar.ActionButton>
-                    <ToggleSplitButton x:Name="OptimizeButton" IsCheckedChanged="OnOptimizeToggled">
+                <!-- ActionButton takes a ButtonBase only, so the toggle sits in the content area. -->
+                <InfoBar.Content>
+                    <ToggleSplitButton x:Name="OptimizeButton" Margin="0,0,0,12" IsCheckedChanged="OnOptimizeToggled">
                         <TextBlock x:Name="OptimizeText" Text="Optimizing" />
                         <ToggleSplitButton.Flyout>
                             <MenuFlyout Placement="Bottom">
@@ -28,7 +29,7 @@
                             </MenuFlyout>
                         </ToggleSplitButton.Flyout>
                     </ToggleSplitButton>
-                </InfoBar.ActionButton>
+                </InfoBar.Content>
             </InfoBar>
 
             <InfoBar
