@@ -32,6 +32,9 @@ public static class ServicePaths
     /// <summary>Journal of the shared session power plan (ADR-0020).</summary>
     public static string PowerJournal => Path.Combine(Home, "power.journal.json");
 
+    /// <summary>The activity the app shows (ADR-0017), JSON lines.</summary>
+    public static string Activity => Path.Combine(Home, "activity.jsonl");
+
     /// <summary>Saved zSets power plans, written only by the service (ADR-0020).</summary>
     public static string PowerPlans => Path.Combine(Home, "power-plans");
 

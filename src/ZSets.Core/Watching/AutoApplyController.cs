@@ -59,6 +59,7 @@ public sealed class AutoApplyController
     private readonly Func<int, bool> _heldByOthers;
     private readonly IPowerControl? _power;
     private readonly HashSet<string> _deferredNoted = new(StringComparer.Ordinal);
+    private readonly HashSet<int> _skipped = [];
     private IReadOnlyList<Profile> _profiles = [];
     private JournalSession? _journal;
     private Applier? _applier;
@@ -204,6 +205,22 @@ public sealed class AutoApplyController
     public WatchUpdate Stop(string reason) => _active is null ? WatchUpdate.None : EndSession(reason);
 
     /// <summary>
+    /// Ends the running session now, restoring everything, and leaves those game processes alone until they exit; a new
+    /// start of the game is applied again. Unlike <see cref="Pause"/> it is not sticky (pipe <c>restoreNow</c>).
+    /// </summary>
+    /// <returns>What it did.</returns>
+    public WatchUpdate RestoreNow()
+    {
+        if (_active is null)
+        {
+            return WatchUpdate.None;
+        }
+
+        _skipped.UnionWith(_gameProcesses.Select(p => p.Id));
+        return EndSession($"{_active.Name}: restored on request");
+    }
+
+    /// <summary>
     /// Looks at a fresh process snapshot: starts, updates or ends the session. Cheap when nothing is going on, so the
     /// service calls it on every batch of process start/stop events.
     /// </summary>
@@ -216,6 +233,11 @@ public sealed class AutoApplyController
         if (_paused)
         {
             return WatchUpdate.None;
+        }
+
+        if (_skipped.Count > 0)
+        {
+            _skipped.IntersectWith(processes.Select(p => p.Id));
         }
 
         var notes = new List<string>();
@@ -250,6 +272,13 @@ public sealed class AutoApplyController
     {
         foreach (var profile in _profiles)
         {
+            if (_skipped.Count > 0
+                && processes.Where(p => ProcessNamePattern.FirstMatch(profile.Executables, p.Name) is not null).ToList() is { Count: > 0 } games
+                && games.All(p => _skipped.Contains(p.Id)))
+            {
+                continue;
+            }
+
             if (SessionOf(profile, processes) is not { } session)
             {
                 _deferredNoted.Remove(profile.Name);

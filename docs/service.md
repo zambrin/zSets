@@ -82,7 +82,8 @@ stateDiagram-v2
 | `%ProgramData%\zSets\power.journal.json` | Undo journal of the shared session power plan ([power.md](power.md#in-the-service)) |
 | `%ProgramData%\zSets\power-plans\` | zSets power plans saved with `zsets power save` |
 | `%ProgramData%\zSets\logs\service-<date>.log` | What the service applied and restored, line by line |
-| `%ProgramData%\zSets\profiles\` | Extra profiles an administrator allows the service to use |
+| `%ProgramData%\zSets\profiles\` | Profiles saved from the app (`saveProfile`) or by an administrator |
+| `%ProgramData%\zSets\activity.jsonl` | The app's Activity: one event per line, the newest 2 000 kept |
 
 The Windows event log (Application, source `zSets`) gets one line per session start and end.
 
@@ -112,5 +113,32 @@ The status also carries `power` (the copy's name, owners, merged settings, confl
 (every plan, shipped or not, and who uses it), `installedPowerPlans` (name, Windows name, GUID, state, imported,
 active) and, after `importPowerPlan` only, `import` (the file's plan name, known settings with Balanced's values, how
 many other settings differ, and the suggested plan). A request line may be up to 1 MiB.
+
+### Protocol v2 (the app, ADR-0017)
+
+v2 methods return their own result instead of the status. `ZSets.Client` wraps all of them for the app.
+
+| Method | Params | Result | Errors |
+| --- | --- | --- | --- |
+| `hello` | `{"client": "zSets app", "protocol": 2}` | `{serviceVersion, protocol, capabilities}` | |
+| `subscribe` | none | the status, then one `event` notification per change on the same connection | |
+| `getTopology` | none | the topology snapshot, as `zsets topology --json` | |
+| `listProfiles` | none | `[{name, source, description, executables, enabled, fits, problem}]`, saved first | |
+| `getProfile` | `{"name": "cs2-game"}` | the profile | `-32000` unknown |
+| `planProfile` | `{"profile": {...}}` | `{text, processes, gameCpuSetIds, backgroundCpuSetIds}` (dry run) | `-32000` invalid or does not fit |
+| `saveProfile` | `{"profile": {...}}` | the profile list | `-32000` see below |
+| `deleteProfile` | `{"name": "mine"}` | the profile list | `-32000` shipped, enabled or missing |
+| `restoreNow` | none | the status | |
+| `getActivity` | `{"since": 0}` | `{events: [{seq, kind, at, profile, message}]}`, at most 500 after `since` | |
+| `exportDiagnostics` | none | `{fileName, data}` (zip bytes, base64) | |
+
+A notification looks like `{"jsonrpc":"2.0","method":"event","params":{"event":{...},"status":{...}}}`. Event kinds:
+`applied`, `restored`, `paused`, `resumed`, `profilesChanged`, `profileSaved`, `profileDeleted`,
+`processSetsChanged`, `powerPlansChanged`, `problem`. A subscriber that falls 64 events behind is dropped and reconnects.
+
+`saveProfile` is the only way a signed-in user's profile reaches the LocalSystem service, so it refuses: names other
+than letters, digits, `-` and `_`; shipped names; anything `ProfileValidator` refuses (never-touch executables
+included); power settings outside the known list, and experimental ones (Disable idle lives only inside a power plan);
+power plans that do not exist; files over 64 KB. Each save and delete is logged with the caller's account.
 
 Only SYSTEM, Administrators and users signed in at the PC (INTERACTIVE) may connect; network clients are denied.

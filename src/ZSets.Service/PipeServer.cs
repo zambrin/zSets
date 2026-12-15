@@ -1,7 +1,6 @@
 using System.IO.Pipes;
 using System.Security.AccessControl;
 using System.Security.Principal;
-using System.Text;
 using Microsoft.Extensions.Hosting;
 using ZSets.Core.Watching;
 
@@ -14,8 +13,6 @@ namespace ZSets.Service;
 /// <param name="api">The service.</param>
 public sealed class PipeServer(IServiceApi api) : BackgroundService
 {
-    private const int MaxLineChars = 1024 * 1024;
-
     /// <summary>Pipe name; tests use their own.</summary>
     public string PipeName { get; init; } = ServiceRpc.PipeName;
 
@@ -76,31 +73,19 @@ public sealed class PipeServer(IServiceApi api) : BackgroundService
     {
         await using (pipe.ConfigureAwait(false))
         {
-            try
-            {
-                using var reader = new StreamReader(pipe, new UTF8Encoding(false), false, 4096, leaveOpen: true);
-                using var writer = new StreamWriter(pipe, new UTF8Encoding(false), 4096, leaveOpen: true) { AutoFlush = true, NewLine = "\n" };
-                while (!stoppingToken.IsCancellationRequested)
-                {
-                    var line = await reader.ReadLineAsync(stoppingToken).ConfigureAwait(false);
-                    if (line is null)
-                    {
-                        break;
-                    }
+            await ServiceRpcSession.ServeAsync(pipe, api, () => CallerOf(pipe), stoppingToken).ConfigureAwait(false);
+        }
+    }
 
-                    var response = line.Length > MaxLineChars
-                        ? ServiceRpc.Handle("{}", api)
-                        : ServiceRpc.Handle(line, api);
-                    await writer.WriteLineAsync(response.AsMemory(), stoppingToken).ConfigureAwait(false);
-                }
-            }
-            catch (IOException)
-            {
-                // Client went away.
-            }
-            catch (OperationCanceledException)
-            {
-            }
+    private static string CallerOf(NamedPipeServerStream pipe)
+    {
+        try
+        {
+            return pipe.GetImpersonationUserName();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            return "unknown";
         }
     }
 }

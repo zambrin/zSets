@@ -1,8 +1,10 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 using ZSets.Core.Policies;
 using ZSets.Core.Power;
 using ZSets.Core.ProcessSets;
+using ZSets.Core.Topology;
 
 namespace ZSets.Core.Watching;
 
@@ -183,6 +185,9 @@ public interface IServiceApi
 /// <summary>Thrown by the client side when the service answers with an error or something unreadable.</summary>
 public sealed class ServiceRpcException : Exception
 {
+    /// <summary>The JSON-RPC error code, or 0 when the failure was not an error answer.</summary>
+    public int Code { get; init; }
+
     /// <summary>Creates the exception.</summary>
     public ServiceRpcException()
     {
@@ -279,7 +284,14 @@ public static class ServiceRpc
     /// <param name="line">The request.</param>
     /// <param name="api">The service.</param>
     /// <returns>The response line (without the newline).</returns>
-    public static string Handle(string line, IServiceApi api)
+    public static string Handle(string line, IServiceApi api) => Handle(line, api, caller: "");
+
+    /// <summary>Handles one request line on the service side. Never throws for bad input: errors become responses.</summary>
+    /// <param name="line">The request.</param>
+    /// <param name="api">The service; protocol v2 methods need <see cref="IServiceApiV2"/>.</param>
+    /// <param name="caller">Account of the client, for the log of profile saves.</param>
+    /// <returns>The response line (without the newline).</returns>
+    public static string Handle(string line, IServiceApi api, string caller)
     {
         ArgumentNullException.ThrowIfNull(api);
         RpcRequest? request;
@@ -300,9 +312,14 @@ public static class ServiceRpc
         try
         {
             var p = request.Params;
+            if (api is IServiceApiV2 v2 && HandleV2(request, p, v2, caller) is { } v2Response)
+            {
+                return v2Response;
+            }
+
             var status = request.Method switch
             {
-                "getStatus" => api.GetStatus(),
+                "getStatus" or "subscribe" => api.GetStatus(),
                 "setProfiles" when p?.Profiles is { } names => api.SetProfiles(names),
                 "pause" => api.PauseApplying(),
                 "resume" => api.ResumeApplying(),
@@ -330,6 +347,10 @@ public static class ServiceRpc
         catch (PolicyException ex)
         {
             return Error(request.Id, Refused, ex.Message);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return Error(request.Id, Refused, $"{request.Method} failed: {ex.Message}");
         }
     }
 
@@ -360,6 +381,138 @@ public static class ServiceRpc
         }
 
         return response?.Result ?? throw new ServiceRpcException("The zSets service answered without a result.");
+    }
+
+    /// <summary>Builds a protocol v2 request line (without the newline).</summary>
+    /// <param name="id">Request ID.</param>
+    /// <param name="method">Method name.</param>
+    /// <param name="name">Name, for <c>getProfile</c> and <c>deleteProfile</c>.</param>
+    /// <param name="profile">Profile, for <c>planProfile</c> and <c>saveProfile</c>.</param>
+    /// <param name="since">Sequence number, for <c>getActivity</c>.</param>
+    /// <param name="client">Client name, for <c>hello</c>.</param>
+    /// <returns>JSON text.</returns>
+    public static string RequestV2(int id, string method, string? name = null, Profile? profile = null, long? since = null, string? client = null) =>
+        JsonSerializer.Serialize(
+            new RpcRequest
+            {
+                Id = id,
+                Method = method,
+                Params = name is null && profile is null && since is null && client is null
+                    ? null
+                    : new RpcParams { Name = name, Profile = profile, Since = since, Client = client, Protocol = client is null ? null : Protocol },
+            },
+            ServiceJsonContext.Default.RpcRequest);
+
+    /// <summary>The highest protocol version this build speaks.</summary>
+    public const int Protocol = 2;
+
+    /// <summary>Reads a response line whose result is <typeparamref name="T"/>.</summary>
+    /// <typeparam name="T">Result type, one of the protocol records.</typeparam>
+    /// <param name="line">The response.</param>
+    /// <returns>The result.</returns>
+    /// <exception cref="ServiceRpcException">The service refused the call or the answer is unreadable.</exception>
+    public static T ReadResult<T>(string? line)
+    {
+        if (string.IsNullOrWhiteSpace(line))
+        {
+            throw new ServiceRpcException("The zSets service closed the connection without an answer.");
+        }
+
+        try
+        {
+            using var doc = JsonDocument.Parse(line);
+            var root = doc.RootElement;
+            if (root.TryGetProperty("error", out var error))
+            {
+                var message = error.TryGetProperty("message", out var m) ? m.GetString() : null;
+                var code = error.TryGetProperty("code", out var c) && c.TryGetInt32(out var n) ? n : 0;
+                throw new ServiceRpcException(message ?? "The zSets service refused the call.") { Code = code };
+            }
+
+            if (!root.TryGetProperty("result", out var result))
+            {
+                throw new ServiceRpcException("The zSets service answered without a result.");
+            }
+
+            var info = (JsonTypeInfo<T>)ServiceJsonContext.Default.GetTypeInfo(typeof(T))!;
+            return result.Deserialize(info) ?? throw new ServiceRpcException("The zSets service answered with an empty result.");
+        }
+        catch (JsonException ex)
+        {
+            throw new ServiceRpcException($"Unreadable answer from the zSets service: {ex.Message}", ex);
+        }
+    }
+
+    /// <summary>A status as JSON, for diagnostics.</summary>
+    /// <param name="status">The status.</param>
+    /// <returns>JSON text.</returns>
+    public static string StatusJson(ServiceStatus status) => JsonSerializer.Serialize(status, ServiceJsonContext.Default.ServiceStatus);
+
+    /// <summary>The <c>event</c> notification line pushed to subscribers (without the newline).</summary>
+    /// <param name="notification">The event and status.</param>
+    /// <returns>JSON text.</returns>
+    public static string Notification(EventNotification notification) =>
+        JsonSerializer.Serialize(new RpcNotification { Params = notification }, ServiceJsonContext.Default.RpcNotification);
+
+    /// <summary>Reads a line that may be an <c>event</c> notification.</summary>
+    /// <param name="line">A line from the service.</param>
+    /// <returns>The notification, or null when the line is something else.</returns>
+    public static EventNotification? ReadNotification(string? line)
+    {
+        if (string.IsNullOrWhiteSpace(line) || !line.Contains("\"method\"", StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        try
+        {
+            var n = JsonSerializer.Deserialize(line, ServiceJsonContext.Default.RpcNotification);
+            return n is { Method: "event", Params: { } p } ? p : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>The method of a request line, or null when it does not parse.</summary>
+    /// <param name="line">The request.</param>
+    /// <returns>The method.</returns>
+    public static string? MethodOf(string line)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize(line, ServiceJsonContext.Default.RpcRequest)?.Method;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    private static string? HandleV2(RpcRequest request, RpcParams? p, IServiceApiV2 api, string caller) => request.Method switch
+    {
+        "hello" => Result(request.Id, api.Hello(), ServiceJsonContext.Default.HelloResult),
+        "getTopology" => Result(request.Id, api.GetTopology(), ServiceJsonContext.Default.TopologySnapshot),
+        "listProfiles" => Result(request.Id, api.ListProfiles(), ServiceJsonContext.Default.IReadOnlyListProfileSummary),
+        "getProfile" when p?.Name is { Length: > 0 } name => Result(request.Id, api.GetProfile(name), ServiceJsonContext.Default.Profile),
+        "planProfile" when p?.Profile is { } profile => Result(request.Id, api.PlanProfile(profile), ServiceJsonContext.Default.ProfilePreview),
+        "saveProfile" when p?.Profile is { } profile =>
+            Result(request.Id, api.SaveProfile(profile, caller), ServiceJsonContext.Default.IReadOnlyListProfileSummary),
+        "deleteProfile" when p?.Name is { Length: > 0 } name =>
+            Result(request.Id, api.DeleteProfile(name, caller), ServiceJsonContext.Default.IReadOnlyListProfileSummary),
+        "restoreNow" => Result(request.Id, api.RestoreNow(), ServiceJsonContext.Default.ServiceStatus),
+        "getActivity" => Result(request.Id, api.GetActivity(p?.Since ?? 0), ServiceJsonContext.Default.ActivityPage),
+        "exportDiagnostics" => Result(request.Id, api.ExportDiagnostics(), ServiceJsonContext.Default.DiagnosticsResult),
+        "getProfile" or "planProfile" or "saveProfile" or "deleteProfile" =>
+            Error(request.Id, InvalidParams, $"{request.Method}: missing parameters (see docs/service.md)."),
+        _ => null,
+    };
+
+    private static string Result<T>(int? id, T result, JsonTypeInfo<T> info)
+    {
+        var idText = id is { } n ? n.ToString(System.Globalization.CultureInfo.InvariantCulture) : "null";
+        return $"{{\"jsonrpc\":\"2.0\",\"id\":{idText},\"result\":{JsonSerializer.Serialize(result, info)}}}";
     }
 
     private static string Error(int? id, int code, string message) =>
@@ -408,6 +561,28 @@ internal sealed record RpcParams
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? InstallWhole { get; set; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Profile? Profile { get; set; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public long? Since { get; set; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Client { get; set; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? Protocol { get; set; }
+}
+
+/// <summary>A JSON-RPC 2.0 notification pushed by the service.</summary>
+internal sealed record RpcNotification
+{
+    public string Jsonrpc { get; set; } = "2.0";
+
+    public string Method { get; set; } = "event";
+
+    public EventNotification? Params { get; set; }
 }
 
 /// <summary>A JSON-RPC 2.0 response.</summary>
@@ -439,4 +614,14 @@ internal sealed record RpcError
     AllowTrailingCommas = true)]
 [JsonSerializable(typeof(RpcRequest))]
 [JsonSerializable(typeof(RpcResponse))]
+[JsonSerializable(typeof(RpcNotification))]
+[JsonSerializable(typeof(HelloResult))]
+[JsonSerializable(typeof(TopologySnapshot))]
+[JsonSerializable(typeof(IReadOnlyList<ProfileSummary>))]
+[JsonSerializable(typeof(Profile))]
+[JsonSerializable(typeof(ProfilePreview))]
+[JsonSerializable(typeof(ServiceStatus))]
+[JsonSerializable(typeof(ActivityPage))]
+[JsonSerializable(typeof(ServiceEvent))]
+[JsonSerializable(typeof(DiagnosticsResult))]
 internal sealed partial class ServiceJsonContext : JsonSerializerContext;
