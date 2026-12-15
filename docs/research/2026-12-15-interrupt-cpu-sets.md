@@ -103,6 +103,44 @@ steering provider ([`intsteer-capture.ps1`](../../tools/lab/intsteer-capture.ps1
 So, on this platform, only steering spreads a device's interrupt load over several cores, and only over time (each
 MSI has one destination at a time). Steering takes no per-device input from the registry.
 
+### Where the static blocks come from: x2APIC clusters
+
+The blocks seen with steering off are the CPU's **x2APIC logical clusters**. In x2APIC cluster mode the cluster is
+`APIC ID >> 4`, and an interrupt's logical destination can only name CPUs of one cluster. The ACPI MADT of the lab
+machine ([`apic-topology.ps1`](../../tools/lab/apic-topology.ps1), read-only) gives:
+
+| Cluster | APIC IDs | LPs |
+| --- | --- | --- |
+| 0 | 0, 1, 8, 9 | 0-3 (P-cores 0-1; each P-core takes 8 APIC IDs) |
+| 1 | 16, 17, 24, 25 | 4-7 |
+| 2 | 32, 33, 40, 41 | 8-11 |
+| 3 | 48, 49, 56, 57 | 12-15 |
+| 4 | 64-78 (even) | 16-23 (two E-core modules) |
+| 5 | 80-86 (even) | 24-27 |
+
+That is exactly 0-3, 4-7, 8-11, 12-15, 16-23 and 24-27. It also explains the community rule that an `Affinity Policy`
+mask must be "contiguous, two cores": a mask that crosses clusters cannot be one hardware destination. The HAL picks a
+cluster per device (`HalpInterruptNextCluster` rotates through them, which is why a restarted device can land in
+another block) and the interrupt is delivered to one LP of it. With steering on, the same hardware is used; the kernel
+just rewrites the destination over time. Boot options `MAXAPICCLUSTER` / `MAXPROCSPERCLUSTER` exist in the HAL
+(`HalpInterruptMaxClusterSize`, `HalpInterruptForceClusterMode`) and change the cluster shape; not tested.
+
+### KGroups: simulated hybrid classes
+
+`HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Kernel\KGroups\<NN>` (NN = two-digit processor group) with a
+`SmallProcessorMask` value makes Windows treat those LPs as the efficiency ("small") class. It is read once at boot by
+`PoInitSystem` -> `PopDetectSimulatedHeteroProcessors` -> `PopReadLegacySimulatedArchitecturalClasses`; this build
+accepts `REG_DWORD` or `REG_QWORD` (4 or 8 bytes), so all 64 LPs of a group can be covered. A newer format
+(`PopReadSimulatedHGSClasses`, `PopReadSimulatedProcessorClass`) reads per-processor classes and `Efficiency`,
+`Performance` and `HWFeedback` subkeys. On a dual-CCD Ryzen this could make the hetero scheduler, `HETEROPOLICY`,
+per-class parking and the interrupt partitions treat CCD1 as E-cores. Not needed on the Intel lab machine; filed for
+the AMD phase as #66 ([community notes](https://github.com/zodiacon/WindowsInternals/issues/25)).
+
+The same kernel table (`CmControlVector`) lists other undocumented `Session Manager\Kernel` values close to this work,
+untested: `HeteroSchedulerOptions` / `HeteroSchedulerOptionsMask`, `CacheAwareScheduling`, `HeteroFavoredCoreFallback`,
+`ForceParkingRequested`, `PerfIsoEnabled` / `CacheIsoBitmap`, and the `HgsPlus*` thresholds; under `Power`:
+`HeteroMultiCoreClassesEnabled`, `HeteroMultiClassParkingEnabled`, `BootHeteroPolicyOverride`.
+
 ### Per-device steering exists only for drivers
 
 `IoSteerInterrupt` (exported, undocumented) is the only caller of `KeIntSteerAssignCpuSet`: it gives one interrupt a
@@ -137,7 +175,8 @@ Tooling: [`tools/lab/intcpuset-probe.ps1`](../../tools/lab/intcpuset-probe.ps1) 
 changes routing until reboot or `-Gsiv 0xFFFFFFFF -Mask 0x0`),
 [`intsteer-capture.ps1`](../../tools/lab/intsteer-capture.ps1) (elevated, 30 s ETW capture plus conditions),
 [`intsteer-summary.py`](../../tools/lab/intsteer-summary.py) and
-[`hv-interrupt-probe.ps1`](../../tools/lab/hv-interrupt-probe.ps1) (read-only). Raw data on the lab machine:
+[`hv-interrupt-probe.ps1`](../../tools/lab/hv-interrupt-probe.ps1) and
+[`apic-topology.ps1`](../../tools/lab/apic-topology.ps1) (read-only). Raw data on the lab machine:
 `C:\zsets-lab\outputs\intcpuset-*-20261215-*`, `intsteer.etl` / `.xml`, `intsteer-*-20261215-*` and
 `irq-inventory-*-2026-12-15_*`; kernel and symbols in `C:\zsets-lab\re`.
 
