@@ -11,6 +11,7 @@ unless noted. Full method and raw-data locations are in the linked notes.
 | zSets Game alone +0.9% (H8 holds); Inverse neutral on an idle desktop | [cs2-zsets-policies](../research/2026-12-09-cs2-zsets-policies.md) |
 | Steam on E-cores causes 20-47 ms hitches → `steam*` is built-in never-touch for background; Discord on E is fine | same note |
 | Game chain (launcher + helpers on P): game +5.4%, inverse-game +5.4% with best 0.1% low; Only P-cores + chain +8% | same note, ADR-0014 |
+| Task Manager's leaf needs EcoQoS + Idle: with Inverse (EcoQoS + BelowNormal) all 7 Spotify processes had EcoQoS but only the renderer Chromium had put in Idle showed the leaf. Children started during a session inherited BelowNormal and kept it after restore (fixed: journaled as inherited) | [applying](../applying.md) |
 
 ## Power
 

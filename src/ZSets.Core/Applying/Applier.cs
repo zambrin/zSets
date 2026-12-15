@@ -5,7 +5,7 @@ namespace ZSets.Core.Applying;
 /// <summary>What happened to one planned action.</summary>
 public enum ActionStatus
 {
-    /// <summary>The change was made and recorded in the journal.</summary>
+    /// <summary>The change was made and recorded in the journal (a priority class inherited from a parent zSets lowered is only recorded).</summary>
     Applied,
     /// <summary>The process was already in the wanted state (or lower, for priority); nothing was changed or recorded.</summary>
     AlreadySet,
@@ -224,7 +224,9 @@ public sealed class Applier(IProcessControl control, JournalSession journal, Tim
         // Only ever lower a priority: a process already at or below the target is left as it is.
         if (previous.Value.Rank() <= wanted.Rank())
         {
-            return new ActionOutcome(action, ActionStatus.AlreadySet);
+            return InheritedPriority(key, action, previous.Value) is { } inherited
+                ? Change(action, inherited, () => ControlResult.Ok)
+                : new ActionOutcome(action, ActionStatus.AlreadySet);
         }
 
         var entry = new PriorityEntry
@@ -238,6 +240,47 @@ public sealed class Applier(IProcessControl control, JournalSession journal, Tim
             Applied = wanted,
         };
         return Change(action, entry, () => control.SetPriorityClass(key, wanted));
+    }
+
+    /// <summary>
+    /// Windows gives a new process its parent's class when the parent is Idle or BelowNormal, and Normal otherwise. A
+    /// process started after zSets lowered its parent, still holding the class zSets set on the parent, got it from zSets:
+    /// the returned entry records it with the class it would have had, so restore puts that back. Nothing is changed.
+    /// </summary>
+    private PriorityEntry? InheritedPriority(ProcessKey key, SetPriorityAction action, PriorityClass current)
+    {
+        var parent = action.Process.ParentId;
+        if (parent is 0 or 4 || parent == key.ProcessId)
+        {
+            return null;
+        }
+
+        var lowered = journal.Entries
+            .OfType<PriorityEntry>()
+            .LastOrDefault(e => e.ProcessId == parent
+                && e.CreationTime <= key.CreationTime
+                && e.RecordedAtUtc.UtcDateTime.ToFileTimeUtc() <= key.CreationTime);
+        if (lowered is null || lowered.Applied != current)
+        {
+            return null;
+        }
+
+        var natural = lowered.Previous is PriorityClass.Idle or PriorityClass.BelowNormal ? lowered.Previous : PriorityClass.Normal;
+        if (natural == current)
+        {
+            return null;
+        }
+
+        return new PriorityEntry
+        {
+            RecordedAtUtc = time.GetUtcNow(),
+            ProcessId = key.ProcessId,
+            CreationTime = key.CreationTime,
+            ProcessName = action.Process.Name,
+            Side = PlanSide.Background,
+            Previous = natural,
+            Applied = current,
+        };
     }
 
     private ActionOutcome Change(PolicyAction action, JournalEntry entry, Func<ControlResult> change)

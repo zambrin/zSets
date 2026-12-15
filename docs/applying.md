@@ -41,6 +41,15 @@ The game only ever gets its CPU Set. Every call reads the current value first, c
 reused process ID is never touched) and closes the handle before returning. A process is opened once per session:
 while it keeps running, later passes skip it.
 
+A process started while the session runs, by a parent that zSets lowered, gets that lowered class from Windows (a
+child inherits Idle or BelowNormal; any other parent class gives Normal). zSets records such a process's priority in the
+journal with the class it would have had, without changing it, so the restore puts it back like any other change. A
+child that changed its own class, or was started before the parent was lowered, is left alone.
+
+Task Manager's "Efficiency mode" leaf shows only for EcoQoS **and** the Idle class, which is what Task Manager sets
+itself. The Inverse default (EcoQoS + BelowNormal) does not show the leaf even though EcoQoS is on; read the state with
+`GetProcessInformation(ProcessPowerThrottling)` or the journal instead.
+
 ## One action, step by step
 
 ```mermaid
