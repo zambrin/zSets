@@ -118,6 +118,9 @@ public sealed partial class MainWindow : Window
     /// <summary>False when the tray icon could not be created: closing the window then ends the app.</summary>
     internal bool HasTray { get; set; } = true;
 
+    /// <summary>Raised after the window was shown (its taskbar button is created again).</summary>
+    internal event EventHandler? Shown;
+
     /// <summary>Shows the window and brings it to the front.</summary>
     internal void ShowWindow()
     {
@@ -128,6 +131,7 @@ public sealed partial class MainWindow : Window
         }
 
         Activate();
+        Shown?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>Closes the window for good (Exit in the tray menu).</summary>

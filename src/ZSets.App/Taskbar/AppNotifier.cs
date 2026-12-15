@@ -1,16 +1,14 @@
 using System.Runtime.InteropServices;
 using Microsoft.Windows.AppNotifications;
 using Microsoft.Windows.AppNotifications.Builder;
-using Microsoft.Windows.BadgeNotifications;
 using ZSets.App.ViewModels;
 
 namespace ZSets.App.Taskbar;
 
 /// <summary>
-/// App notifications and the taskbar badge through the Windows App SDK (unpackaged: registered at start, unregistered
-/// at exit). Failures are written to the crash log and never stop the app: a notification is a courtesy.
+/// App notifications through the Windows App SDK (unpackaged: registered at start, unregistered at exit). Failures are written to the crash log and never stop the app: a notification is a courtesy.
 /// </summary>
-internal sealed class AppNotifier : INotifier, ITaskbarBadge
+internal sealed class AppNotifier : INotifier
 {
     private bool _registered;
 
@@ -48,7 +46,6 @@ internal sealed class AppNotifier : INotifier, ITaskbarBadge
 
         try
         {
-            SetPlaying(false);
             AppNotificationManager.Default.Unregister();
         }
         catch (Exception ex) when (IsWinRtFailure(ex))
@@ -85,23 +82,4 @@ internal sealed class AppNotifier : INotifier, ITaskbarBadge
     /// <summary>What a Windows App SDK call throws when the feature is not there (class not registered, no identity).</summary>
     private static bool IsWinRtFailure(Exception ex) =>
         ex is COMException or InvalidOperationException or UnauthorizedAccessException or NotSupportedException or FileNotFoundException or TypeLoadException;
-
-    public void SetPlaying(bool playing)
-    {
-        try
-        {
-            if (playing)
-            {
-                BadgeNotificationManager.Current.SetBadgeAsGlyph(BadgeNotificationGlyph.Playing);
-            }
-            else
-            {
-                BadgeNotificationManager.Current.ClearBadge();
-            }
-        }
-        catch (Exception ex) when (IsWinRtFailure(ex))
-        {
-            App.WriteLog("The taskbar badge did not change", ex);
-        }
-    }
 }

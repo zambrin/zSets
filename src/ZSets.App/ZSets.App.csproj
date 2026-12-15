@@ -36,7 +36,7 @@
   </ItemGroup>
   <ItemGroup>
     <!-- The tray, window and jump list icon, read from disk (unpackaged). -->
-    <Content Include="Assets\zsets.ico" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Assets\zsets.ico;Assets\playing.ico" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\ZSets.App.ViewModels\ZSets.App.ViewModels.csproj" />

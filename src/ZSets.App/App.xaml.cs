@@ -13,7 +13,7 @@ using ExtendedKind = Microsoft.Windows.AppLifecycle.ExtendedActivationKind;
 namespace ZSets.App;
 
 /// <summary>Composition root: one client, one store, the view models, the window and the tray icon.</summary>
-[System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1001:Types that own disposable fields should be disposable", Justification = "The Application lives as long as the process; ExitApp disposes the tray icon.")]
+[System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1001:Types that own disposable fields should be disposable", Justification = "The Application lives as long as the process; ExitApp disposes the tray icon and the badge.")]
 public partial class App : Application
 {
     /// <summary>The Windows service's name (ServicePaths.ServiceName in the service project).</summary>
@@ -23,6 +23,7 @@ public partial class App : Application
     private TrayIcon? _tray;
     private AppNotifier? _notifier;
     private TaskbarViewModel? _taskbar;
+    private TaskbarOverlayBadge? _badge;
 
     /// <summary>Creates the app.</summary>
     public App()
@@ -106,7 +107,10 @@ public partial class App : Application
         // Notifications register before the window: a click on one that started the app arrives as this launch.
         _notifier = new AppNotifier();
         _notifier.Register();
-        _taskbar = new TaskbarViewModel(state, home, store, _notifier, _notifier, new ShellJumpList(appPath));
+        _badge = new TaskbarOverlayBadge(
+            () => _window is { AppWindow.IsVisible: true } w ? WinRT.Interop.WindowNative.GetWindowHandle(w) : 0,
+            Path.Combine(AppContext.BaseDirectory, "Assets", "playing.ico"));
+        _taskbar = new TaskbarViewModel(state, home, store, _notifier, _badge, new ShellJumpList(appPath));
         _notifier.Invoked += (_, command) => queue.TryEnqueue(() => _ = _taskbar.RunAsync(command));
 
         _window = new MainWindow(
@@ -120,6 +124,9 @@ public partial class App : Application
             new OnboardingViewModel(state, installer),
             _taskbar);
         _taskbar.ExitRequested += (_, _) => ExitApp();
+
+        // A shown window gets a new taskbar button: put the badge back once it exists.
+        _window.Shown += (_, _) => queue.TryEnqueue(DispatcherQueuePriority.Low, _badge.Apply);
 
         try
         {
@@ -164,6 +171,7 @@ public partial class App : Application
         _tray?.Dispose();
         _tray = null;
         _notifier?.Unregister();
+        _badge?.Dispose();
         _window?.CloseForExit();
         Exit();
     }
