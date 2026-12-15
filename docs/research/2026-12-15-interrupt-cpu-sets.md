@@ -78,7 +78,9 @@ steering provider ([`intsteer-capture.ps1`](../../tools/lab/intsteer-capture.ps1
 
 `HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Kernel\InterruptSteeringFlags` (REG_DWORD, read at boot) feeds
 `KiInterruptSteeringFlags` through the `CmControlVector`. It is undocumented. Bits found in `KiIntSteerInit` and
-`IntPartGetProcessorEfficiencyClass`, then tested:
+`IntPartGetProcessorEfficiencyClass`, then tested. `0x10` makes `IntPartGetProcessorEfficiencyClass` return class 0 for every LP, so
+the interrupt partitions stop seeing P and E (it does not restrict interrupts to P-cores); `0x4` changes the argument
+`KiIntSteerInit` passes to `IntPartCreate`; `0x1` makes `KiIntSteerInit` skip setup.
 
 | Value | Effect measured | Scope |
 | --- | --- | --- |
@@ -87,6 +89,7 @@ steering provider ([`intsteer-capture.ps1`](../../tools/lab/intsteer-capture.ps1
 | `0x2` | No change (skips the active-group check; only matters past 64 LPs) | global |
 | `0x4` | **No partitions**: every device's set is `0xFFFFFFF`; steering still runs, retargets ~15x more often and uses one thread per P-core | global |
 | `0x10` | Changes the efficiency class used for interrupts: under `HETEROPOLICY` 4 device interrupts go back to P-cores (P 33% -> 72%) | global |
+| `0x14` | Both: one partition (`0xFFFFFFF`) and class-blind. Steering masks are mostly one thread per P-core (plus at most one E-core), P 72% / E 28%, and the busy group barely moves (4 retargets in 30 s, LP 0 <-> LP 2); LP 0 showed 15.5% DPC time right after boot | global |
 
 ### Affinity Policy against steering
 
