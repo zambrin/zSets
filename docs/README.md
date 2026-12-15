@@ -2,6 +2,7 @@
 
 | Section | What is there |
 | --- | --- |
+| [context/](context/README.md) | Short digests: project state, lab findings, lab and GitHub workflow (start here) |
 | [architecture.md](architecture.md) | Modules, the life of a game session, data flow and the topology model, with diagrams |
 | [policies.md](policies.md) | Policies, core layouts on the i7-14700K, profile format, never-touch list |
 | [power.md](power.md) | The session power plan: modes, settings, `zsets power`, crash and reboot safety |
