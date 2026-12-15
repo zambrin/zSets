@@ -130,7 +130,7 @@ jobs:
           -p:DebugType=embedded
           --output artifacts/app
 
-      - name: App smoke test (starts and stays up, zsets.exe next to it)
+      - name: App smoke test (starts and stays up, one instance, --tray, zsets.exe next to it)
         shell: pwsh
         run: |
           # The app installs the service by running the zsets.exe next to it, so the folder ships both.
@@ -149,7 +149,26 @@ jobs:
               ForEach-Object { $_.Message }
             Write-Error "ZSets.App.exe exited with code $($p.ExitCode)"; exit 1
           }
+          # One app per session: a second launch (as a jump list task starts it) hands its arguments to the first
+          # and ends at once instead of opening a second window and tray icon.
+          $second = Start-Process -FilePath (Resolve-Path artifacts/app/ZSets.App.exe) -ArgumentList '--page', 'activity' -PassThru
+          $null = $second.Handle
+          if (-not $second.WaitForExit(15000)) { Stop-Process -Id $second.Id -Force; Write-Error "a second launch did not hand over to the running app"; exit 1 }
+          if ($p.HasExited) { Write-Error "the running app ended when a second launch handed over (code $($p.ExitCode))"; exit 1 }
           Stop-Process -Id $p.Id -Force
+          $p.WaitForExit()
+          # Started at sign-in: --tray keeps the window hidden and the app stays up in the tray.
+          $tray = Start-Process -FilePath (Resolve-Path artifacts/app/ZSets.App.exe) -ArgumentList '--tray' -PassThru
+          $null = $tray.Handle
+          Start-Sleep -Seconds 8
+          if ($tray.HasExited) {
+            $log = Join-Path $env:LOCALAPPDATA 'zSets\logs\app-crash.log'
+            if (Test-Path $log) { Get-Content $log }
+            Write-Error "ZSets.App.exe --tray exited with code $($tray.ExitCode)"; exit 1
+          }
+          Stop-Process -Id $tray.Id -Force
+          $log = Join-Path $env:LOCALAPPDATA 'zSets\logs\app-crash.log'
+          if (Test-Path $log) { "app log (notifications, badge, jump list, tray):"; Get-Content $log }
           "{0:N1} MB" -f ((Get-ChildItem artifacts/app -Recurse | Measure-Object Length -Sum).Sum / 1MB)
 
       - name: Short commit id

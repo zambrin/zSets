@@ -29,6 +29,31 @@
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                 Margin="16,4,0,0" />
 
+            <TextBlock Text="Start-up and notifications" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,16,0,4" />
+            <toolkit:SettingsCard Header="Start with Windows" Description="Wait in the tray from sign-in, ready when a game starts. Closing the window keeps zSets in the tray.">
+                <toolkit:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE7E8;" />
+                </toolkit:SettingsCard.HeaderIcon>
+                <ToggleSwitch IsOn="{x:Bind ViewModel.StartWithWindows, Mode=TwoWay}" />
+            </toolkit:SettingsCard>
+            <TextBlock
+                Text="{x:Bind ViewModel.StartupError, Mode=OneWay}"
+                Visibility="{x:Bind local:Ui.ShowText(ViewModel.StartupError), Mode=OneWay}"
+                Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                Margin="16,4,0,0" />
+            <toolkit:SettingsCard Header="Notifications" Description="Say when a game is optimized and when it ends. Problems are always shown.">
+                <toolkit:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xEA8F;" />
+                </toolkit:SettingsCard.HeaderIcon>
+                <ToggleSwitch IsOn="{x:Bind ViewModel.Notifications, Mode=TwoWay}" />
+            </toolkit:SettingsCard>
+            <toolkit:SettingsCard Header="Taskbar badge" Description="Show a badge on the zSets taskbar button while a game is optimized.">
+                <toolkit:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE7C4;" />
+                </toolkit:SettingsCard.HeaderIcon>
+                <ToggleSwitch IsOn="{x:Bind ViewModel.TaskbarBadge, Mode=TwoWay}" />
+            </toolkit:SettingsCard>
+
             <TextBlock Text="Appearance" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,16,0,4" />
             <toolkit:SettingsCard Header="Theme" Description="Follow Windows, or always light or dark.">
                 <toolkit:SettingsCard.HeaderIcon>

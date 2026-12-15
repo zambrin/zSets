@@ -7,13 +7,15 @@ using ZSets.Core.Watching;
 
 namespace ZSets.App.ViewModels;
 
-/// <summary>Settings: the app and the service (ui-design.md "Screens"). Tray, notifications and start-up come in part 5.</summary>
+/// <summary>Settings: the app and the service (ui-design.md "Screens"), with start-up, notifications and the badge.</summary>
 public sealed class SettingsViewModel : ObservableObject
 {
     private readonly AppState _state;
     private readonly AppSettingsStore _store;
     private readonly IServiceInstaller _installer;
-    private AppSettings _settings;
+    private readonly StartWithWindows _startup;
+    private bool _startWithWindows;
+    private string? _startupError;
     private string _serviceState = "";
     private string _serviceDetail = "";
     private string _processorName = "";
@@ -24,16 +26,26 @@ public sealed class SettingsViewModel : ObservableObject
     /// <param name="state">The app's store.</param>
     /// <param name="store">Where the app's own settings live.</param>
     /// <param name="installer">Runs the elevated service install.</param>
+    /// <param name="startup">The start-with-Windows value.</param>
     /// <param name="appVersion">The app's version.</param>
-    public SettingsViewModel(AppState state, AppSettingsStore store, IServiceInstaller installer, string appVersion)
+    public SettingsViewModel(AppState state, AppSettingsStore store, IServiceInstaller installer, StartWithWindows startup, string appVersion)
     {
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(installer);
+        ArgumentNullException.ThrowIfNull(startup);
         _state = state;
         _store = store;
         _installer = installer;
-        _settings = store.Load();
+        _startup = startup;
+        _startWithWindows = startup.IsOn;
+        if (_startWithWindows && !store.Current.StartupAsked)
+        {
+            // Turned on before (an older version or by hand): nothing to ask.
+            _ = store.Update(s => s with { StartupAsked = true });
+        }
+
+        _store.Changed += (_, _) => OnSettingsChanged();
         AppVersion = appVersion;
         RepairCommand = new AsyncRelayCommand(RepairAsync);
         _state.PropertyChanged += OnStateChanged;
@@ -64,19 +76,74 @@ public sealed class SettingsViewModel : ObservableObject
     /// <summary>The colour theme; saved on change.</summary>
     public AppTheme Theme
     {
-        get => _settings.Theme;
+        get => _store.Current.Theme;
         set
         {
-            if (_settings.Theme == value)
+            if (Theme == value)
             {
                 return;
             }
 
-            _settings = _settings with { Theme = value };
-            _ = _store.Save(_settings);
-            OnPropertyChanged();
-            OnPropertyChanged(nameof(ThemeIndex));
+            _ = _store.Update(s => s with { Theme = value });
             ThemeChanged?.Invoke(this, value);
+        }
+    }
+
+    /// <summary>Start zSets in the tray at sign-in.</summary>
+    public bool StartWithWindows
+    {
+        get => _startWithWindows;
+        set
+        {
+            if (value == _startWithWindows)
+            {
+                return;
+            }
+
+            if (_startup.Set(value))
+            {
+                StartupError = null;
+                SetProperty(ref _startWithWindows, value);
+            }
+            else
+            {
+                StartupError = "Windows did not let zSets change its start-up setting.";
+
+                // The switch already moved: tell it to read the real value back.
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    /// <summary>Why the start-up setting could not change, or null.</summary>
+    public string? StartupError { get => _startupError; private set => SetProperty(ref _startupError, value); }
+
+    /// <summary>Notify when a game is optimized and when it ends.</summary>
+    public bool Notifications
+    {
+        get => _store.Current.Notifications;
+        set => _ = _store.Update(s => s with { Notifications = value });
+    }
+
+    /// <summary>Show a badge on the taskbar button while a game is optimized.</summary>
+    public bool TaskbarBadge
+    {
+        get => _store.Current.TaskbarBadge;
+        set => _ = _store.Update(s => s with { TaskbarBadge = value });
+    }
+
+    /// <summary>First run: the window asks once whether zSets starts with Windows (opt-in).</summary>
+    public bool ShouldAskStartup => !_store.Current.StartupAsked;
+
+    /// <summary>Takes the answer to the first-run question.</summary>
+    /// <param name="on">Start with Windows.</param>
+    public void AnswerStartup(bool on)
+    {
+        StartWithWindows = on;
+        if (StartWithWindows == on)
+        {
+            // A yes that Windows refused is asked again next time rather than silently lost.
+            _ = _store.Update(s => s with { StartupAsked = true });
         }
     }
 
@@ -106,6 +173,15 @@ public sealed class SettingsViewModel : ObservableObject
             ServiceInstallOutcome.NotFound => "zsets.exe was not found next to the app. Reinstall zSets.",
             _ => $"Repair failed: {result.Message}",
         });
+    }
+
+    private void OnSettingsChanged()
+    {
+        OnPropertyChanged(nameof(Theme));
+        OnPropertyChanged(nameof(ThemeIndex));
+        OnPropertyChanged(nameof(Notifications));
+        OnPropertyChanged(nameof(TaskbarBadge));
+        OnPropertyChanged(nameof(ShouldAskStartup));
     }
 
     private void OnStateChanged(object? sender, PropertyChangedEventArgs e)

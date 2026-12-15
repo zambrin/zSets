@@ -93,6 +93,9 @@ internal sealed class FakeClient : IZSetsClient
         EventReceived?.Invoke(this, new EventNotification(new ServiceEvent(seq, kind, DateTimeOffset.UnixEpoch, profile, kind), status));
     }
 
+    /// <summary>Pushes an event with the current status.</summary>
+    public void Push(ServiceEvent e) => EventReceived?.Invoke(this, new EventNotification(e, Status ?? TestData.Status()));
+
     /// <summary>Runs inside a call, before it returns: lets a test push an event while a command is in flight.</summary>
     public Action<string>? OnCall { get; set; }
 
