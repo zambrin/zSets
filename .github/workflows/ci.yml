@@ -121,6 +121,29 @@ jobs:
           for ($i = 0; $i -lt 20 -and (Get-Service zSets -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Milliseconds 500 }
           if (Get-Service zSets -ErrorAction SilentlyContinue) { Write-Error "service still registered"; exit 1 }
 
+      - name: Publish the app (win-x64, self-contained, untrimmed: WinUI is not trim-safe)
+        run: >
+          dotnet publish src/ZSets.App/ZSets.App.csproj
+          --configuration Release
+          --runtime win-x64
+          -p:Platform=x64
+          -p:DebugType=embedded
+          --output artifacts/app
+
+      - name: App smoke test (starts and stays up, zsets.exe next to it)
+        shell: pwsh
+        run: |
+          # The app installs the service by running the zsets.exe next to it, so the folder ships both.
+          Copy-Item artifacts/publish/zsets.exe artifacts/app/
+          foreach ($f in 'ZSets.App.exe', 'zsets.exe') { if (-not (Test-Path "artifacts/app/$f")) { Write-Error "$f missing"; exit 1 } }
+          # The service was uninstalled above, so the app starts on its first-run dialog. A XAML or start-up
+          # error ends the process; a healthy app is still running after a few seconds.
+          $p = Start-Process -FilePath (Resolve-Path artifacts/app/ZSets.App.exe) -PassThru
+          Start-Sleep -Seconds 10
+          if ($p.HasExited) { Write-Error "ZSets.App.exe exited with code $($p.ExitCode)"; exit 1 }
+          Stop-Process -Id $p.Id -Force
+          "{0:N1} MB" -f ((Get-ChildItem artifacts/app -Recurse | Measure-Object Length -Sum).Sum / 1MB)
+
       - name: Short commit id
         id: sha
         shell: pwsh
@@ -133,5 +156,13 @@ jobs:
         with:
           name: zsets-${{ steps.sha.outputs.short }}
           path: artifacts/publish/zsets.exe
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload the app
+        uses: actions/upload-artifact@v7
+        with:
+          name: zsets-app-${{ steps.sha.outputs.short }}
+          path: artifacts/app
           if-no-files-found: error
           retention-days: 30
