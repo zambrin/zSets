@@ -44,6 +44,20 @@ public partial class App : Application
         }
     }
 
+    /// <summary>Steam's folder from <c>HKCU\Software\Valve\Steam\SteamPath</c>, or null when Steam is not installed.</summary>
+    private static string? SteamFolder()
+    {
+        try
+        {
+            using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Valve\Steam");
+            return key?.GetValue("SteamPath") is string { Length: > 0 } path ? Path.GetFullPath(path) : null;
+        }
+        catch (Exception ex) when (ex is System.Security.SecurityException or UnauthorizedAccessException or IOException or ArgumentException)
+        {
+            return null;
+        }
+    }
+
     /// <inheritdoc />
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
@@ -56,6 +70,7 @@ public partial class App : Application
             state,
             new ShellViewModel(state),
             new HomeViewModel(state),
+            new GamesViewModel(state, new SteamLibrary(SteamFolder())),
             new SettingsViewModel(state, new AppSettingsStore(settingsFolder), installer, Version),
             new OnboardingViewModel(state, installer));
         _window.Activate();

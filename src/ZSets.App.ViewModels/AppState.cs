@@ -29,6 +29,8 @@ public sealed class AppState : ObservableObject
     private long _events;
     private bool _installed;
     private readonly Func<bool>? _serviceInstalled;
+    private IReadOnlyList<string>? _pendingAuto;
+    private long _autoRequest;
 
     /// <summary>Creates the store.</summary>
     /// <param name="client">The service client.</param>
@@ -184,6 +186,131 @@ public sealed class AppState : ObservableObject
             SetStatus(status, refreshGame: false);
         }
     });
+
+    /// <summary>Takes a profile list a call returned (<c>saveProfile</c>, <c>deleteProfile</c>) without waiting for the event.</summary>
+    /// <param name="profiles">The profiles.</param>
+    public void UseProfiles(IReadOnlyList<ProfileSummary> profiles)
+    {
+        ArgumentNullException.ThrowIfNull(profiles);
+        _ui.Post(() => Profiles = profiles);
+    }
+
+    /// <summary>
+    /// Whether the service looks after this profile's game now (its name is in <c>setProfiles</c>), counting a change
+    /// that is still on its way.
+    /// </summary>
+    /// <param name="name">Profile name.</param>
+    /// <returns>True when on.</returns>
+    public bool IsAuto(string name) => (_pendingAuto ?? Status?.Profiles)?.Contains(name, StringComparer.OrdinalIgnoreCase) ?? false;
+
+    /// <summary>
+    /// Turns "Optimize automatically" on or off for a profile. A profile turned on goes first, so the user's latest
+    /// choice wins over another profile for the same exe. Changes made before the previous reply arrived build on it,
+    /// so none is lost. Call on the UI thread.
+    /// </summary>
+    /// <param name="name">Profile name.</param>
+    /// <param name="on">On or off.</param>
+    /// <returns>The service's words when it failed, else null.</returns>
+    public async Task<string?> SetAutoAsync(string name, bool on)
+    {
+        if ((_pendingAuto ?? Status?.Profiles) is not { } current)
+        {
+            // Without the service's list, sending one would replace every game on auto with this one.
+            return "zSets is still connecting to the service. Try again in a moment.";
+        }
+
+        if (IsAuto(name) == on)
+        {
+            return null;
+        }
+
+        IReadOnlyList<string> next = on ? [name, .. current] : [.. current.Where(n => !string.Equals(n, name, StringComparison.OrdinalIgnoreCase))];
+        _pendingAuto = next;
+        var request = ++_autoRequest;
+        var ticket = BeginCommand();
+        ServiceStatus? reply = null;
+        var error = await TryAsync(async c => reply = await c.SetProfilesAsync(next).ConfigureAwait(false)).ConfigureAwait(false);
+        var done = new TaskCompletionSource();
+        _ui.Post(() =>
+        {
+            // Only the newest change settles the list: an older reply would undo a newer change.
+            if (request == _autoRequest)
+            {
+                _pendingAuto = null;
+                if (reply is not null && _events == ticket)
+                {
+                    SetStatus(reply, refreshGame: false);
+                }
+
+                OnPropertyChanged(nameof(Status));
+            }
+
+            done.SetResult();
+        });
+        await done.Task.ConfigureAwait(false);
+        return error;
+    }
+
+    /// <summary>Runs work on the UI thread and passes on its result or failure (from any thread).</summary>
+    /// <typeparam name="T">The result type.</typeparam>
+    /// <param name="work">The work; it starts on the UI thread.</param>
+    /// <returns>Its result.</returns>
+    public Task<T> OnUiAsync<T>(Func<Task<T>> work)
+    {
+        ArgumentNullException.ThrowIfNull(work);
+        var result = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ui.Post(() =>
+        {
+            Task<T> task;
+            try
+            {
+                task = work();
+            }
+#pragma warning disable CA1031 // Passed on to the caller, not swallowed.
+            catch (Exception ex)
+#pragma warning restore CA1031
+            {
+                result.TrySetException(ex);
+                return;
+            }
+
+            _ = task.ContinueWith(
+                t =>
+                {
+                    if (t.IsFaulted)
+                    {
+                        result.TrySetException(t.Exception!.InnerExceptions);
+                    }
+                    else if (t.IsCanceled)
+                    {
+                        result.TrySetCanceled();
+                    }
+                    else
+                    {
+                        result.TrySetResult(t.Result);
+                    }
+                },
+                TaskScheduler.Default);
+        });
+        return result.Task;
+    }
+
+    /// <summary>Runs a call and turns the errors a call can have into the service's words.</summary>
+    /// <param name="call">The call.</param>
+    /// <returns>The error message, or null when it worked.</returns>
+    public async Task<string?> TryAsync(Func<IZSetsClient, Task> call)
+    {
+        ArgumentNullException.ThrowIfNull(call);
+        try
+        {
+            await call(Client).ConfigureAwait(false);
+            return null;
+        }
+        catch (Exception ex) when (ex is ServiceRpcException or IOException or TimeoutException)
+        {
+            return ex.Message;
+        }
+    }
 
     /// <summary>Adds a load sample (from the sampler's thread).</summary>
     /// <param name="sample">Load per logical processor.</param>

@@ -26,7 +26,7 @@ public sealed class ShellViewModel : ObservableObject
         Pages =
         [
             new("home", "Home", "", true),
-            new("games", "Games", "", false),
+            new("games", "Games", "", true),
             new("apps", "Apps", "", false),
             new("powerPlans", "Power plans", "", false),
             new("activity", "Activity", "", false),
