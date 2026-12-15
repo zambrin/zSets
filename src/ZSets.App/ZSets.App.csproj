@@ -14,7 +14,8 @@
     <UseWinUI>true</UseWinUI>
     <WinUISDKReferences>false</WinUISDKReferences>
     <WindowsPackageType>None</WindowsPackageType>
-    <EnableMsixTooling>false</EnableMsixTooling>
+    <!-- Unpackaged still needs the MSIX tooling targets: they build ZSets.App.pri, which XAML resources load from. -->
+    <EnableMsixTooling>true</EnableMsixTooling>
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
     <SelfContained>true</SelfContained>
     <!-- WinUI is not trim-safe: the app ships untrimmed, unlike zsets.exe. -->

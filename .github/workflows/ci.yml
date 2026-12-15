@@ -144,6 +144,7 @@ jobs:
           if ($p.HasExited) {
             $log = Join-Path $env:LOCALAPPDATA 'zSets\logs\app-crash.log'
             if (Test-Path $log) { Get-Content $log }
+            Get-ChildItem artifacts/app -Recurse -Include *.pri, *.xbf | ForEach-Object { "{0} {1}" -f $_.Length, $_.FullName }
             Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Level = 2; StartTime = (Get-Date).AddMinutes(-2) } -ErrorAction SilentlyContinue |
               ForEach-Object { $_.Message }
             Write-Error "ZSets.App.exe exited with code $($p.ExitCode)"; exit 1
