@@ -24,7 +24,7 @@ public sealed partial class MainWindow : Window
     private bool _closed;
     private ContentDialog? _dialog;
 
-    internal MainWindow(AppState state, ShellViewModel shell, HomeViewModel home, SettingsViewModel settings, OnboardingViewModel onboarding)
+    internal MainWindow(AppState state, ShellViewModel shell, HomeViewModel home, GamesViewModel games, SettingsViewModel settings, OnboardingViewModel onboarding)
     {
         _state = state;
         _shell = shell;
@@ -37,6 +37,7 @@ public sealed partial class MainWindow : Window
         AppWindow.Resize(new SizeInt32(1180, 800));
 
         _pages["home"] = new HomePage(home);
+        _pages["games"] = new GamesPage(games, () => WinRT.Interop.WindowNative.GetWindowHandle(this));
         _pages["settings"] = new SettingsPage(settings);
         foreach (var page in shell.Pages)
         {

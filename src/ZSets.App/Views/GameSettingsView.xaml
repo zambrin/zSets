@@ -1,0 +1,154 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="ZSets.App.Views.GameSettingsView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:ZSets.App.Views"
+    xmlns:toolkit="using:CommunityToolkit.WinUI.Controls">
+    <ScrollViewer>
+        <StackPanel Padding="36,24,36,36" Spacing="4" MaxWidth="1000" HorizontalAlignment="Stretch">
+            <BreadcrumbBar x:Name="Crumbs" ItemClicked="OnCrumbClicked" Margin="0,0,0,12" />
+
+            <Grid Height="140" CornerRadius="8" Margin="0,0,0,12" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
+                <Image Source="{x:Bind local:Ui.HeroOf(ViewModel.Art)}" Stretch="UniformToFill" VerticalAlignment="Center" />
+                <Rectangle>
+                    <Rectangle.Fill>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                            <GradientStop Color="#CC000000" Offset="0" />
+                            <GradientStop Color="#00000000" Offset="0.7" />
+                        </LinearGradientBrush>
+                    </Rectangle.Fill>
+                </Rectangle>
+                <StackPanel VerticalAlignment="Bottom" Padding="20" Spacing="2">
+                    <TextBlock Text="{x:Bind ViewModel.Title}" Foreground="White" Style="{StaticResource SubtitleTextBlockStyle}" />
+                    <TextBlock Text="{x:Bind ViewModel.Name}" Foreground="#DDFFFFFF" Style="{StaticResource CaptionTextBlockStyle}" />
+                </StackPanel>
+            </Grid>
+
+            <InfoBar
+                IsOpen="True"
+                IsClosable="False"
+                Severity="Error"
+                Title="That did not work"
+                Message="{x:Bind ViewModel.ErrorText, Mode=OneWay}"
+                Visibility="{x:Bind local:Ui.ShowText(ViewModel.ErrorText), Mode=OneWay}" />
+            <InfoBar
+                IsOpen="True"
+                IsClosable="False"
+                Severity="Success"
+                Message="{x:Bind ViewModel.Notice, Mode=OneWay}"
+                Visibility="{x:Bind local:Ui.ShowText(ViewModel.Notice), Mode=OneWay}" />
+            <InfoBar
+                IsOpen="True"
+                IsClosable="False"
+                Severity="Informational"
+                Title="Built-in settings"
+                Message="These settings come with zSets. Duplicate them to make your own copy you can change."
+                Visibility="{x:Bind local:Ui.ShowBoth(ViewModel.IsLoaded, ViewModel.IsShipped), Mode=OneWay}">
+                <InfoBar.ActionButton>
+                    <Button Content="Duplicate" Command="{x:Bind ViewModel.DuplicateCommand}" />
+                </InfoBar.ActionButton>
+            </InfoBar>
+
+            <toolkit:SettingsCard Header="Optimize automatically" Description="zSets looks after this game every time it starts.">
+                <toolkit:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE7FC;" />
+                </toolkit:SettingsCard.HeaderIcon>
+                <ToggleSwitch x:Name="AutoSwitch" IsEnabled="{x:Bind ViewModel.IsLoaded, Mode=OneWay}" Toggled="OnAutoToggled" />
+            </toolkit:SettingsCard>
+
+            <TextBlock Text="How zSets helps" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,16,0,4" />
+            <toolkit:SettingsCard Header="Optimization" Description="What zSets moves while the game runs.">
+                <toolkit:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE945;" />
+                </toolkit:SettingsCard.HeaderIcon>
+                <RadioButtons SelectedIndex="{x:Bind ViewModel.ModeIndex, Mode=TwoWay}" IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}">
+                    <x:String>Game on performance cores (recommended)</x:String>
+                    <x:String>Quiet background apps</x:String>
+                    <x:String>Both</x:String>
+                </RadioButtons>
+            </toolkit:SettingsCard>
+
+            <toolkit:SettingsExpander Header="Cores for the game" Description="All performance cores, plus what you add here." IsExpanded="True">
+                <toolkit:SettingsExpander.HeaderIcon>
+                    <FontIcon Glyph="&#xE950;" />
+                </toolkit:SettingsExpander.HeaderIcon>
+                <toolkit:SettingsExpander.Items>
+                    <toolkit:SettingsCard Header="Use both threads of each performance core (Hyper-Threading)">
+                        <ToggleSwitch IsOn="{x:Bind ViewModel.HyperThreading, Mode=TwoWay}" IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}" />
+                    </toolkit:SettingsCard>
+                    <toolkit:SettingsCard
+                        Header="Add efficiency core groups"
+                        Description="Each group is 4 efficiency cores."
+                        Visibility="{x:Bind local:Ui.ShowIfAny(ViewModel.MaxEfficiencyGroups), Mode=OneWay}">
+                        <NumberBox
+                            Value="{x:Bind ViewModel.EfficiencyGroups, Mode=TwoWay}"
+                            Minimum="0"
+                            Maximum="{x:Bind local:Ui.AsDouble(ViewModel.MaxEfficiencyGroups), Mode=OneWay}"
+                            SmallChange="1"
+                            SpinButtonPlacementMode="Inline"
+                            IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}" />
+                    </toolkit:SettingsCard>
+                    <toolkit:SettingsCard Header="Include the launcher and helpers" Description="Steam or another launcher, and the apps the game starts, run with the game.">
+                        <ToggleSwitch IsOn="{x:Bind ViewModel.IncludeLauncher, Mode=TwoWay}" IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}" />
+                    </toolkit:SettingsCard>
+                </toolkit:SettingsExpander.Items>
+            </toolkit:SettingsExpander>
+
+            <toolkit:SettingsCard Header="Boost while playing" Description="Uses the zSets Boost power plan while the game runs; your plan comes back when it closes.">
+                <toolkit:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE945;" />
+                </toolkit:SettingsCard.HeaderIcon>
+                <ToggleSwitch IsOn="{x:Bind ViewModel.BoostWhilePlaying, Mode=TwoWay}" IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}" />
+            </toolkit:SettingsCard>
+
+            <toolkit:SettingsExpander Header="Apps to leave alone" Description="Steam, audio and Windows processes are always protected. Add more, one per line (such as obs64.exe).">
+                <toolkit:SettingsExpander.HeaderIcon>
+                    <FontIcon Glyph="&#xE72E;" />
+                </toolkit:SettingsExpander.HeaderIcon>
+                <toolkit:SettingsExpander.Items>
+                    <toolkit:SettingsCard ContentAlignment="Vertical" HorizontalContentAlignment="Stretch">
+                        <TextBox
+                            Text="{x:Bind ViewModel.AppsToLeaveAlone, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                            AcceptsReturn="True"
+                            TextWrapping="Wrap"
+                            MinHeight="80"
+                            PlaceholderText="obs64.exe"
+                            IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}" />
+                    </toolkit:SettingsCard>
+                </toolkit:SettingsExpander.Items>
+            </toolkit:SettingsExpander>
+
+            <toolkit:SettingsExpander Header="Advanced" Description="Check the settings against what runs now, see the profile file, or start over.">
+                <toolkit:SettingsExpander.HeaderIcon>
+                    <FontIcon Glyph="&#xE90F;" />
+                </toolkit:SettingsExpander.HeaderIcon>
+                <toolkit:SettingsExpander.Items>
+                    <toolkit:SettingsCard Header="Preview" Description="What zSets would change if the game started now.">
+                        <Button Content="Preview" Command="{x:Bind ViewModel.PreviewCommand}" />
+                    </toolkit:SettingsCard>
+                    <toolkit:SettingsCard ContentAlignment="Vertical" HorizontalContentAlignment="Stretch" Visibility="{x:Bind local:Ui.ShowText(ViewModel.PreviewText), Mode=OneWay}">
+                        <TextBlock Text="{x:Bind ViewModel.PreviewText, Mode=OneWay}" FontFamily="Cascadia Mono, Consolas" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                    </toolkit:SettingsCard>
+                    <toolkit:SettingsCard Header="Profile file" ContentAlignment="Vertical" HorizontalContentAlignment="Stretch">
+                        <TextBlock Text="{x:Bind ViewModel.ProfileText, Mode=OneWay}" FontFamily="Cascadia Mono, Consolas" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                    </toolkit:SettingsCard>
+                    <toolkit:SettingsCard Header="Undo changes" Description="Go back to the last saved settings.">
+                        <Button Content="Undo changes" Command="{x:Bind ViewModel.ResetCommand}" />
+                    </toolkit:SettingsCard>
+                    <toolkit:SettingsCard Header="Make a copy" Description="Save these settings under a new name.">
+                        <Button Content="Duplicate" Command="{x:Bind ViewModel.DuplicateCommand}" />
+                    </toolkit:SettingsCard>
+                    <toolkit:SettingsCard Header="Remove this game" Description="Turns off Optimize automatically and deletes these settings.">
+                        <Button Content="Remove" Click="OnDelete" IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}" />
+                    </toolkit:SettingsCard>
+                </toolkit:SettingsExpander.Items>
+            </toolkit:SettingsExpander>
+
+            <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,16,0,0" HorizontalAlignment="Right">
+                <Button Content="Back" Click="OnBack" />
+                <Button Content="Save" Style="{StaticResource AccentButtonStyle}" Command="{x:Bind ViewModel.SaveCommand}" />
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

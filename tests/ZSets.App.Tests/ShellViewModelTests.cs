@@ -26,7 +26,7 @@ public sealed class ShellViewModelTests
     [Fact]
     public void Only_built_pages_are_ready()
     {
-        Assert.Equal(["home", "settings"], _shell.Pages.Concat(_shell.FooterPages).Where(p => p.Ready).Select(p => p.Key));
+        Assert.Equal(["home", "games", "settings"], _shell.Pages.Concat(_shell.FooterPages).Where(p => p.Ready).Select(p => p.Key));
     }
 
     [Fact]

@@ -1,5 +1,7 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Imaging;
 using ZSets.App.ViewModels;
 
 namespace ZSets.App.Views;
@@ -57,4 +59,70 @@ public static class Ui
     /// <param name="load">Load, 0 to 100.</param>
     /// <returns>Such as "42%".</returns>
     public static string Percent(double load) => $"{Math.Round(load):0}%";
+
+    /// <summary>Visible when both are true.</summary>
+    /// <param name="a">First flag.</param>
+    /// <param name="b">Second flag.</param>
+    /// <returns>The visibility.</returns>
+    public static Visibility ShowBoth(bool a, bool b) => Show(a && b);
+
+    /// <summary>Visible when the count is above zero.</summary>
+    /// <param name="count">The count.</param>
+    /// <returns>The visibility.</returns>
+    public static Visibility ShowIfAny(int count) => Show(count > 0);
+
+    /// <summary>An int as a double, for <c>NumberBox</c> limits.</summary>
+    /// <param name="value">The value.</param>
+    /// <returns>The same value.</returns>
+    public static double AsDouble(int value) => value;
+
+    /// <summary>Visible when there is a card.</summary>
+    /// <param name="card">The card, or null.</param>
+    /// <returns>The visibility.</returns>
+    public static Visibility ShowCard(GameCard? card) => Show(card is not null);
+
+    /// <summary>An image file as a source, decoded at <paramref name="width"/> pixels; null when there is no file.</summary>
+    /// <param name="path">The file, or null.</param>
+    /// <param name="width">Decode width (0 = full size).</param>
+    /// <returns>The image, or null.</returns>
+    public static ImageSource? Image(string? path, int width = 0)
+    {
+        if (string.IsNullOrEmpty(path) || !Uri.TryCreate(path, UriKind.Absolute, out var uri))
+        {
+            return null;
+        }
+
+        // A missing or broken file just shows nothing (ImageFailed); art never blocks (ui-design.md "Game art").
+        return new BitmapImage(uri) { DecodePixelWidth = width };
+    }
+
+    /// <summary>A card's cover.</summary>
+    /// <param name="art">The game's art.</param>
+    /// <returns>The image, or null.</returns>
+    public static ImageSource? Cover(GameArt art) => Image(art?.Cover, 360);
+
+    /// <summary>The hero art of a game, or null.</summary>
+    /// <param name="art">The game's art.</param>
+    /// <returns>The image, or null.</returns>
+    public static ImageSource? HeroOf(GameArt art) => Image(art?.Hero ?? art?.Header);
+
+    /// <summary>The featured game's hero art.</summary>
+    /// <param name="card">The card, or null.</param>
+    /// <returns>The image, or null.</returns>
+    public static ImageSource? Hero(GameCard? card) => card is null ? null : HeroOf(card.Art);
+
+    /// <summary>The featured game's logo.</summary>
+    /// <param name="card">The card, or null.</param>
+    /// <returns>The image, or null.</returns>
+    public static ImageSource? Logo(GameCard? card) => Image(card?.Art.Logo);
+
+    /// <summary>The line under the featured game's logo.</summary>
+    /// <param name="card">The card, or null.</param>
+    /// <returns>The text.</returns>
+    public static string FeaturedText(GameCard? card) => card switch
+    {
+        null => "",
+        { IsPlaying: true } => $"{card.Title}: playing now, optimized",
+        _ => $"{card.Title}: optimized automatically",
+    };
 }
