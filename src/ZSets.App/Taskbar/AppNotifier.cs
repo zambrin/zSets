@@ -6,10 +6,14 @@ using ZSets.App.ViewModels;
 namespace ZSets.App.Taskbar;
 
 /// <summary>
-/// App notifications through the Windows App SDK (unpackaged: registered at start, unregistered at exit). Failures are written to the crash log and never stop the app: a notification is a courtesy.
+/// App notifications through the Windows App SDK (unpackaged: registered with a name and icon at start, unregistered at exit). Failures are written to the crash log and never stop the app: a notification is a courtesy.
 /// </summary>
 internal sealed class AppNotifier : INotifier
 {
+    private const string DisplayName = "zSets";
+
+    private static readonly string IconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "zsets.ico");
+
     private bool _registered;
 
     /// <summary>Raised (on a background thread) when the user clicks a notification or its button.</summary>
@@ -27,8 +31,14 @@ internal sealed class AppNotifier : INotifier
                     Invoked?.Invoke(this, command);
                 }
             };
-            AppNotificationManager.Default.Register();
+            // An unpackaged app has no Start menu shortcut to take a name and icon from: without them Windows
+            // keeps the toast out of the notification center (the lab PC showed none), so pass both.
+            AppNotificationManager.Default.Register(DisplayName, new Uri(IconPath));
             _registered = true;
+            if (AppNotificationManager.Default.Setting is var setting and not AppNotificationSetting.Enabled)
+            {
+                App.WriteLog($"Windows has notifications off for zSets ({setting})", null);
+            }
         }
         catch (Exception ex) when (IsWinRtFailure(ex))
         {
@@ -81,5 +91,5 @@ internal sealed class AppNotifier : INotifier
 
     /// <summary>What a Windows App SDK call throws when the feature is not there (class not registered, no identity).</summary>
     private static bool IsWinRtFailure(Exception ex) =>
-        ex is COMException or InvalidOperationException or UnauthorizedAccessException or NotSupportedException or FileNotFoundException or TypeLoadException;
+        ex is COMException or ArgumentException or InvalidOperationException or UnauthorizedAccessException or NotSupportedException or FileNotFoundException or TypeLoadException;
 }
