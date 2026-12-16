@@ -147,7 +147,7 @@ public sealed class SettingsViewModelTests : IDisposable
 
         var elevated = new SettingsViewModel(_state, _store, _installer, Startup(), "0.7.0", runningElevated: true);
 
-        Assert.Equal("Windows does not show notifications from apps run as administrator. Close zSets and open it normally.", elevated.NotificationsNote);
+        Assert.Equal("Windows does not show notifications from apps run as administrator. Choose Exit in the zSets tray menu, then open zSets again from Start or Explorer.", elevated.NotificationsNote);
     }
 
     [Fact]

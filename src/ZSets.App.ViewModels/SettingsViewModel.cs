@@ -49,7 +49,7 @@ public sealed class SettingsViewModel : ObservableObject
         _store.Changed += (_, _) => OnSettingsChanged();
         AppVersion = appVersion;
         NotificationsNote = runningElevated
-            ? "Windows does not show notifications from apps run as administrator. Close zSets and open it normally."
+            ? "Windows does not show notifications from apps run as administrator. Choose Exit in the zSets tray menu, then open zSets again from Start or Explorer."
             : null;
         RepairCommand = new AsyncRelayCommand(RepairAsync);
         _state.PropertyChanged += OnStateChanged;

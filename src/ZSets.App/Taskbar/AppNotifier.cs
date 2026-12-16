@@ -19,11 +19,23 @@ internal sealed class AppNotifier : INotifier
     /// <summary>Raised (on a background thread) when the user clicks a notification or its button.</summary>
     public event EventHandler<AppCommand>? Invoked;
 
-    /// <summary>
-    /// The app runs elevated (high integrity), where the Windows App SDK skips every notification call without an
-    /// error. Asked of the SDK itself, since an administrator token with UAC off or a SAFER-restricted one still counts.
-    /// </summary>
-    public static bool RunningElevated => !AppNotificationManager.IsSupported();
+    private static readonly Lazy<bool> Elevated = new(() =>
+    {
+        try
+        {
+            // The SDK's IsSupported is "not elevated" (high integrity, so also an administrator with UAC off): ask
+            // it rather than the token, so the answer matches what Register and Show will do.
+            return !AppNotificationManager.IsSupported();
+        }
+        catch (Exception ex) when (IsWinRtFailure(ex))
+        {
+            // No notification runtime at all: Register logs that, and elevation is not the reason.
+            return false;
+        }
+    });
+
+    /// <summary>The app runs elevated, where the Windows App SDK skips every notification call without an error.</summary>
+    public static bool RunningElevated => Elevated.Value;
 
     /// <summary>Registers the app with Windows. Call once, before the window shows.</summary>
     public void Register()
@@ -48,7 +60,7 @@ internal sealed class AppNotifier : INotifier
             AppNotificationManager.Default.Register(DisplayName, new Uri(IconPath));
             _registered = true;
             // One line per start: the lab and CI read it to see what Windows said, since failures here are silent.
-            App.WriteLog($"Notifications registered ({AppNotificationManager.Default.Setting}, supported {AppNotificationManager.IsSupported()})", null);
+            App.WriteLog($"Notifications registered ({AppNotificationManager.Default.Setting})", null);
         }
         catch (Exception ex) when (IsWinRtFailure(ex))
         {

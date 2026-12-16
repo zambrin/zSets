@@ -168,15 +168,12 @@ jobs:
           for ($i = 0; $i -lt 30 -and -not (Get-ItemProperty $pathKey -ErrorAction SilentlyContinue).NotificationGUID; $i++) { Start-Sleep -Milliseconds 500 }
           Start-Sleep -Seconds 3
           $guid = (Get-ItemProperty $pathKey -ErrorAction SilentlyContinue).NotificationGUID
-          whoami /groups | Select-String 'Mandatory Label'
           Get-Process ZSets.App -ErrorAction SilentlyContinue | ForEach-Object { "ZSets.App pid $($_.Id) $($_.Path)" }
           Get-Process ZSets.App -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$plain*" } | Stop-Process -Force
           if (-not $guid) { Write-Error "no NotificationGUID under $pathKey"; exit 1 }
           $reg = Get-ItemProperty "HKCU:\Software\Classes\AppUserModelId\$guid" -ErrorAction SilentlyContinue
           $log = Join-Path $env:LOCALAPPDATA 'zSets\logs\app-crash.log'
           "app log ($log):"; Get-Content $log -ErrorAction SilentlyContinue
-          Get-ChildItem 'C:\Users' -Directory | ForEach-Object { Join-Path $_.FullName 'AppData\Local\zSets\logs\app-crash.log' } |
-            Where-Object { Test-Path $_ } | ForEach-Object { "found $_"; Get-Content $_ }
           "AppUserModelId ${guid}:"; $reg | Format-List DisplayName, IconUri, CustomActivator | Out-String
           if ($reg.DisplayName -ne 'zSets') { Write-Error "notification display name is '$($reg.DisplayName)', expected zSets"; exit 1 }
           if (-not $reg.IconUri -or -not (Test-Path $reg.IconUri)) { Write-Error "notification icon '$($reg.IconUri)' missing"; exit 1 }
