@@ -170,6 +170,8 @@ jobs:
           Get-Process ZSets.App -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$plain*" } | Stop-Process -Force
           if (-not $guid) { Write-Error "no NotificationGUID under $pathKey"; exit 1 }
           $reg = Get-ItemProperty "HKCU:\Software\Classes\AppUserModelId\$guid" -ErrorAction SilentlyContinue
+          $log = Join-Path $env:LOCALAPPDATA 'zSets\logs\app-crash.log'
+          if (Test-Path $log) { "app log so far:"; Get-Content $log }
           "AppUserModelId ${guid}:"; $reg | Format-List DisplayName, IconUri, CustomActivator | Out-String
           if ($reg.DisplayName -ne 'zSets') { Write-Error "notification display name is '$($reg.DisplayName)', expected zSets"; exit 1 }
           if (-not $reg.IconUri -or -not (Test-Path $reg.IconUri)) { Write-Error "notification icon '$($reg.IconUri)' missing"; exit 1 }
