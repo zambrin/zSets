@@ -54,3 +54,5 @@ the project state, lab findings and working rules so you do not have to reread e
   page when redirected (PR #48).
 - The WinUI app (`src/ZSets.App`, not in `zSets.slnx`) only builds on Windows; CI is its compiler. Unpackaged, it still
   needs `EnableMsixTooling=true` (builds the `.pri`); its crashes land in `%LocalAppData%\zSets\logs\app-crash.log`.
+- App notifications (Windows App SDK) silently do nothing in an elevated process: open the app from Explorer, not an
+  admin shell. CI starts a medium-integrity copy with `tools/ci/Start-MediumIntegrity.ps1` to check them.

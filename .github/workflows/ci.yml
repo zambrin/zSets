@@ -157,6 +157,27 @@ jobs:
           if ($p.HasExited) { Write-Error "the running app ended when a second launch handed over (code $($p.ExitCode))"; exit 1 }
           Stop-Process -Id $p.Id -Force
           $p.WaitForExit()
+          # Notifications: the Windows App SDK does nothing in an elevated process, and the runner is elevated, so
+          # start a copy of the folder at medium integrity (as Explorer would) and check what it registered. An unpackaged app
+          # maps its exe path to a GUID key that must name it and point to a registered COM activator.
+          $plain = Join-Path $env:RUNNER_TEMP 'app-plain'
+          Copy-Item artifacts/app $plain -Recurse
+          $plainPid = ./tools/ci/Start-MediumIntegrity.ps1 -CommandLine "`"$plain\ZSets.App.exe`" --tray"
+          "medium-integrity copy: pid $plainPid"
+          $pathKey = 'HKCU:\Software\Classes\AppUserModelId\' + ("$plain\ZSets.App.exe" -replace '\\', '.')
+          for ($i = 0; $i -lt 30 -and -not (Get-ItemProperty $pathKey -ErrorAction SilentlyContinue).NotificationGUID; $i++) { Start-Sleep -Milliseconds 500 }
+          Start-Sleep -Seconds 3
+          $guid = (Get-ItemProperty $pathKey -ErrorAction SilentlyContinue).NotificationGUID
+          Get-Process ZSets.App -ErrorAction SilentlyContinue | ForEach-Object { "ZSets.App pid $($_.Id) $($_.Path)" }
+          Get-Process ZSets.App -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$plain*" } | Stop-Process -Force
+          if (-not $guid) { Write-Error "no NotificationGUID under $pathKey"; exit 1 }
+          $reg = Get-ItemProperty "HKCU:\Software\Classes\AppUserModelId\$guid" -ErrorAction SilentlyContinue
+          $log = Join-Path $env:LOCALAPPDATA 'zSets\logs\app-crash.log'
+          "app log ($log):"; Get-Content $log -ErrorAction SilentlyContinue
+          "AppUserModelId ${guid}:"; $reg | Format-List DisplayName, IconUri, CustomActivator | Out-String
+          if ($reg.DisplayName -ne 'zSets') { Write-Error "notification display name is '$($reg.DisplayName)', expected zSets"; exit 1 }
+          if (-not $reg.IconUri -or -not (Test-Path $reg.IconUri)) { Write-Error "notification icon '$($reg.IconUri)' missing"; exit 1 }
+          if (-not (Test-Path "HKCU:\Software\Classes\CLSID\$($reg.CustomActivator)\LocalServer32")) { Write-Error "notification activator '$($reg.CustomActivator)' not registered"; exit 1 }
           # Started at sign-in: --tray keeps the window hidden and the app stays up in the tray.
           $tray = Start-Process -FilePath (Resolve-Path artifacts/app/ZSets.App.exe) -ArgumentList '--tray' -PassThru
           $null = $tray.Handle

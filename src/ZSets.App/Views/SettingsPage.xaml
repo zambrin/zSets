@@ -47,6 +47,12 @@
                 </toolkit:SettingsCard.HeaderIcon>
                 <ToggleSwitch IsOn="{x:Bind ViewModel.Notifications, Mode=TwoWay}" />
             </toolkit:SettingsCard>
+            <TextBlock
+                Text="{x:Bind ViewModel.NotificationsNote}"
+                Visibility="{x:Bind local:Ui.ShowText(ViewModel.NotificationsNote)}"
+                Foreground="{ThemeResource SystemFillColorCautionBrush}"
+                TextWrapping="Wrap"
+                Margin="16,4,0,0" />
             <toolkit:SettingsCard Header="Taskbar badge" Description="Show a badge on the zSets taskbar button while a game is optimized.">
                 <toolkit:SettingsCard.HeaderIcon>
                     <FontIcon Glyph="&#xE7C4;" />

@@ -28,7 +28,8 @@ public sealed class SettingsViewModel : ObservableObject
     /// <param name="installer">Runs the elevated service install.</param>
     /// <param name="startup">The start-with-Windows value.</param>
     /// <param name="appVersion">The app's version.</param>
-    public SettingsViewModel(AppState state, AppSettingsStore store, IServiceInstaller installer, StartWithWindows startup, string appVersion)
+    /// <param name="runningElevated">The app runs as administrator, where Windows shows none of its notifications.</param>
+    public SettingsViewModel(AppState state, AppSettingsStore store, IServiceInstaller installer, StartWithWindows startup, string appVersion, bool runningElevated = false)
     {
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(store);
@@ -47,6 +48,9 @@ public sealed class SettingsViewModel : ObservableObject
 
         _store.Changed += (_, _) => OnSettingsChanged();
         AppVersion = appVersion;
+        NotificationsNote = runningElevated
+            ? "Windows does not show notifications from apps run as administrator. Choose Exit in the zSets tray menu, then open zSets again from Start or Explorer."
+            : null;
         RepairCommand = new AsyncRelayCommand(RepairAsync);
         _state.PropertyChanged += OnStateChanged;
         Update();
@@ -117,6 +121,9 @@ public sealed class SettingsViewModel : ObservableObject
 
     /// <summary>Why the start-up setting could not change, or null.</summary>
     public string? StartupError { get => _startupError; private set => SetProperty(ref _startupError, value); }
+
+    /// <summary>Why notifications cannot show right now, or null when they can.</summary>
+    public string? NotificationsNote { get; }
 
     /// <summary>Notify when a game is optimized and when it ends.</summary>
     public bool Notifications
