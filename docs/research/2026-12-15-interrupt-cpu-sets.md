@@ -159,6 +159,25 @@ trace ([`isr-capture.ps1`](../../tools/lab/isr-capture.ps1), [`isr-summary.py`](
 
 The limit of 1 is NVIDIA's default; whether raising it is stable long-term is not known yet.
 
+### How policy 5 (spread) picks a processor
+
+Read from `pci.sys` / `acpi.sys` 10.0.26100.10248 / .9818 with public symbols (lab copies in `C:\zsets-lab\re`):
+
+- `pci.sys` owns the decision: `PciPopulateMsiRequirements` -> `PciGetMessagePolicy` -> `PciGetMessageDevicePolicy`
+  reads `Interrupt Management\Affinity Policy`.
+- `DevicePolicy` 5 with one message becomes `IrqPolicyOneCloseProcessor`, or `MachineDefault` when steering is on.
+  With several messages, each message becomes `IrqPolicySpecifiedProcessors` with a single-bit mask.
+- The bit comes from `PciGetMessageAffinityMask`: a global rotor (`PciRoundRobinIndex`) over NUMA nodes, each node
+  with a "current CPU" cursor that advances to the next active LP and wraps. All spread devices share it; it is
+  rebuilt only when the active CPU count changes. There is no efficiency class filter, so E-cores get messages.
+- `acpi.sys` (IRQ arbiter, `ProcessorpFindIdtEntriesApic`) only picks the IDT vector on that CPU. Partition and
+  class-aware selection (`ProcessorpSelectProcessorSetFromPartitions`, `IntPartArbInit`) runs only for steered
+  interrupts with policy 6 (`AllProcessorsInMachineWhenSteered`).
+
+So the spread map is deterministic but depends on how many messages earlier devices took and on every device
+restart. On the lab the NVMe started at LP 0 and the GPU (9 messages) at LP 18, so its busy messages landed on
+E-cores. Spread is not a way to choose P-cores.
+
 ### Per-device steering exists only for drivers
 
 `IoSteerInterrupt` (exported, undocumented) is the only caller of `KeIntSteerAssignCpuSet`: it gives one interrupt a
