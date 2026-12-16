@@ -19,15 +19,11 @@ internal sealed class AppNotifier : INotifier
     /// <summary>Raised (on a background thread) when the user clicks a notification or its button.</summary>
     public event EventHandler<AppCommand>? Invoked;
 
-    /// <summary>The app runs as administrator: the Windows App SDK then skips every notification call without an error.</summary>
-    public static bool RunningElevated
-    {
-        get
-        {
-            using var identity = System.Security.Principal.WindowsIdentity.GetCurrent();
-            return new System.Security.Principal.WindowsPrincipal(identity).IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator);
-        }
-    }
+    /// <summary>
+    /// The app runs elevated (high integrity), where the Windows App SDK skips every notification call without an
+    /// error. Asked of the SDK itself, since an administrator token with UAC off or a SAFER-restricted one still counts.
+    /// </summary>
+    public static bool RunningElevated => !AppNotificationManager.IsSupported();
 
     /// <summary>Registers the app with Windows. Call once, before the window shows.</summary>
     public void Register()

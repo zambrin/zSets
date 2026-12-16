@@ -158,11 +158,12 @@ jobs:
           Stop-Process -Id $p.Id -Force
           $p.WaitForExit()
           # Notifications: the Windows App SDK does nothing in an elevated process, and the runner is elevated, so
-          # start a copy of the folder at basic-user trust and check what it registered. An unpackaged app
+          # start a copy of the folder at medium integrity (as Explorer would) and check what it registered. An unpackaged app
           # maps its exe path to a GUID key that must name it and point to a registered COM activator.
           $plain = Join-Path $env:RUNNER_TEMP 'app-plain'
           Copy-Item artifacts/app $plain -Recurse
-          runas /trustlevel:0x20000 "`"$plain\ZSets.App.exe`" --tray"
+          $plainPid = ./tools/ci/Start-MediumIntegrity.ps1 -CommandLine "`"$plain\ZSets.App.exe`" --tray"
+          "medium-integrity copy: pid $plainPid"
           $pathKey = 'HKCU:\Software\Classes\AppUserModelId\' + ("$plain\ZSets.App.exe" -replace '\\', '.')
           for ($i = 0; $i -lt 30 -and -not (Get-ItemProperty $pathKey -ErrorAction SilentlyContinue).NotificationGUID; $i++) { Start-Sleep -Milliseconds 500 }
           Start-Sleep -Seconds 3
