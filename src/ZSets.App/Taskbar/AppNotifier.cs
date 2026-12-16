@@ -19,9 +19,25 @@ internal sealed class AppNotifier : INotifier
     /// <summary>Raised (on a background thread) when the user clicks a notification or its button.</summary>
     public event EventHandler<AppCommand>? Invoked;
 
+    /// <summary>The app runs as administrator: the Windows App SDK then skips every notification call without an error.</summary>
+    public static bool RunningElevated
+    {
+        get
+        {
+            using var identity = System.Security.Principal.WindowsIdentity.GetCurrent();
+            return new System.Security.Principal.WindowsPrincipal(identity).IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator);
+        }
+    }
+
     /// <summary>Registers the app with Windows. Call once, before the window shows.</summary>
     public void Register()
     {
+        if (RunningElevated)
+        {
+            App.WriteLog("Notifications are off: zSets runs as administrator, and Windows shows no notifications from it", null);
+            return;
+        }
+
         try
         {
             AppNotificationManager.Default.NotificationInvoked += (_, e) =>

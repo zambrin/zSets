@@ -120,7 +120,7 @@ public partial class App : Application
             new GamesViewModel(state, new SteamLibrary(SteamFolder())),
             new ActivityViewModel(state, new Views.ZipSavePicker(() => WinRT.Interop.WindowNative.GetWindowHandle(_window!))),
             new PcCheckViewModel(state, () => ZSets.Core.SystemChecks.SystemCheckList.RunAll(checks)),
-            new SettingsViewModel(state, store, installer, startup, Version),
+            new SettingsViewModel(state, store, installer, startup, Version, AppNotifier.RunningElevated),
             new OnboardingViewModel(state, installer),
             _taskbar);
         _taskbar.ExitRequested += (_, _) => ExitApp();
