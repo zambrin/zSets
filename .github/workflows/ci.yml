@@ -149,6 +149,17 @@ jobs:
               ForEach-Object { $_.Message }
             Write-Error "ZSets.App.exe exited with code $($p.ExitCode)"; exit 1
           }
+          # Notifications: an unpackaged app shows toasts only when its AppUserModelId key names it and points to a
+          # COM activator (the lab PC had a key with neither, and no toast ever appeared).
+          $aumid = Get-ChildItem 'HKCU:\Software\Classes\AppUserModelId' -ErrorAction SilentlyContinue |
+            Where-Object { $_.PSChildName -like '*ZSets.App.exe' } | Select-Object -First 1
+          if (-not $aumid) { Write-Error "no AppUserModelId key for ZSets.App.exe"; exit 1 }
+          $reg = Get-ItemProperty $aumid.PSPath
+          "AppUserModelId $($aumid.PSChildName):"; $reg | Format-List DisplayName, IconUri, CustomActivator, NotificationGUID | Out-String
+          if ($reg.DisplayName -ne 'zSets') { Write-Error "notification display name is '$($reg.DisplayName)', expected zSets"; exit 1 }
+          if (-not $reg.IconUri -or -not (Test-Path $reg.IconUri)) { Write-Error "notification icon '$($reg.IconUri)' missing"; exit 1 }
+          if (-not $reg.CustomActivator) { Write-Error "no notification COM activator"; exit 1 }
+          if (-not (Test-Path "HKCU:\Software\Classes\CLSID\$($reg.CustomActivator)\LocalServer32")) { Write-Error "activator $($reg.CustomActivator) not registered"; exit 1 }
           # One app per session: a second launch (as a jump list task starts it) hands its arguments to the first
           # and ends at once instead of opening a second window and tray icon.
           $second = Start-Process -FilePath (Resolve-Path artifacts/app/ZSets.App.exe) -ArgumentList '--page', 'activity' -PassThru
