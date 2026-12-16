@@ -144,6 +144,26 @@ untested: `HeteroSchedulerOptions` / `HeteroSchedulerOptionsMask`, `CacheAwareSc
 `ForceParkingRequested`, `PerfIsoEnabled` / `CacheIsoBitmap`, and the `HgsPlus*` thresholds; under `Power`:
 `HeteroMultiCoreClassesEnabled`, `HeteroMultiClassParkingEnabled`, `BootHeteroPolicyOverride`.
 
+### Steering load threshold (`PERPROCLOAD`)
+
+Power setting `SUB_INTSTEER` (`48672f38-7a9a-4bb2-8bf8-3d85be19de4e`) / `PERPROCLOAD`
+(`73cde64d-d720-4bb2-a860-c755afe77ef2`), in tenths of a percent, default 50. With `InterruptSteeringFlags` 0x14,
+`HETEROPOLICY` 0 and CS2 running, lower values spread interrupts sooner:
+
+| PERPROCLOAD | Retargets / 30 s | LP 0 interrupt / DPC |
+| --- | --- | --- |
+| 50 | 0 | 4.4% / 10.8% |
+| 20 | 0 | 6.3% / 8.6% |
+| 10 | 16 | 4.5% / 5.8% |
+| 5 | 104 | 2.6% / 2.9% |
+
+`MODE` 1 (any processor) was worse: one mask of all 28 LPs, LP 0 at 10.4% / 13.4%.
+
+> **Warning:** `PERPROCLOAD` **0** crashed the lab PC and it no longer booted (2026-12-16). Recovery: WinRE command
+> prompt, `reg load` the offline `SYSTEM` hive and delete the setting's key under
+> `ControlSet00x\Control\Power\User\PowerSchemes\<scheme>\48672f38-...\73cde64d-...`. Anything in zSets that writes
+> this value must clamp it (minimum 5).
+
 ### MSI-X messages and steering
 
 The GPU exposes 9 MSI-X messages, but its `MessageNumberLimit` is 1 by default. With the limit raised to 9 (registry
