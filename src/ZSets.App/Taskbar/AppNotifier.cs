@@ -51,10 +51,8 @@ internal sealed class AppNotifier : INotifier
             // keeps the toast out of the notification center (the lab PC showed none), so pass both.
             AppNotificationManager.Default.Register(DisplayName, new Uri(IconPath));
             _registered = true;
-            if (AppNotificationManager.Default.Setting is var setting and not AppNotificationSetting.Enabled)
-            {
-                App.WriteLog($"Windows has notifications off for zSets ({setting})", null);
-            }
+            // One line per start: the lab and CI read it to see what Windows said, since failures here are silent.
+            App.WriteLog($"Notifications registered ({AppNotificationManager.Default.Setting}, supported {AppNotificationManager.IsSupported()})", null);
         }
         catch (Exception ex) when (IsWinRtFailure(ex))
         {
