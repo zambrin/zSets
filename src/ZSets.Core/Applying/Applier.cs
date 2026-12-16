@@ -5,7 +5,7 @@ namespace ZSets.Core.Applying;
 /// <summary>What happened to one planned action.</summary>
 public enum ActionStatus
 {
-    /// <summary>The change was made and recorded in the journal.</summary>
+    /// <summary>The change was made and recorded in the journal (a priority class inherited from a parent zSets lowered is only recorded).</summary>
     Applied,
     /// <summary>The process was already in the wanted state (or lower, for priority); nothing was changed or recorded.</summary>
     AlreadySet,
@@ -44,7 +44,7 @@ public sealed class Applier(IProcessControl control, JournalSession journal, Tim
     /// <summary>Applies the actions of a plan to processes not handled yet.</summary>
     /// <param name="plan">The plan.</param>
     /// <param name="running">Every running process ID; handled processes that are gone are forgotten.</param>
-    /// <returns>The outcome of every action that was tried in this call, in plan order.</returns>
+    /// <returns>The outcome of every action that was tried in this call, oldest process first, each process's actions in plan order.</returns>
     public IReadOnlyList<ActionOutcome> Apply(PolicyPlan plan, IEnumerable<int> running)
     {
         ArgumentNullException.ThrowIfNull(plan);
@@ -54,7 +54,7 @@ public sealed class Applier(IProcessControl control, JournalSession journal, Tim
     /// <summary>Applies actions to processes not handled yet (Process Sets use it with their own actions, ADR-0019).</summary>
     /// <param name="actions">The actions, in order.</param>
     /// <param name="running">Every running process ID; handled processes that are gone are forgotten.</param>
-    /// <returns>The outcome of every action that was tried in this call, in order.</returns>
+    /// <returns>The outcome of every action that was tried in this call, oldest process first, each process's actions in order.</returns>
     public IReadOnlyList<ActionOutcome> Apply(IReadOnlyList<PolicyAction> actions, IEnumerable<int> running)
     {
         ArgumentNullException.ThrowIfNull(actions);
@@ -62,7 +62,9 @@ public sealed class Applier(IProcessControl control, JournalSession journal, Tim
         _handled.IntersectWith(running);
 
         var outcomes = new List<ActionOutcome>();
-        foreach (var group in actions.GroupBy(a => a.Process.Id))
+        // Oldest process first: a parent is always created before its children, so an inherited priority can be traced
+        // to a parent handled earlier in the same pass.
+        foreach (var group in actions.GroupBy(a => a.Process.Id).OrderBy(g => g.First().Process.CreationTime))
         {
             if (!_handled.Add(group.Key))
             {
@@ -208,12 +210,7 @@ public sealed class Applier(IProcessControl control, JournalSession journal, Tim
 
     private ActionOutcome ApplyPriority(ProcessKey key, SetPriorityAction action)
     {
-        var wanted = action.Priority switch
-        {
-            BackgroundPriority.BelowNormal => PriorityClass.BelowNormal,
-            BackgroundPriority.Idle => PriorityClass.Idle,
-            _ => throw new InvalidOperationException($"Priority action with {action.Priority}."),
-        };
+        var wanted = Wanted(action);
 
         var previous = control.GetPriorityClass(key);
         if (!previous.IsOk)
@@ -224,7 +221,9 @@ public sealed class Applier(IProcessControl control, JournalSession journal, Tim
         // Only ever lower a priority: a process already at or below the target is left as it is.
         if (previous.Value.Rank() <= wanted.Rank())
         {
-            return new ActionOutcome(action, ActionStatus.AlreadySet);
+            return InheritedPriority(key, action, previous.Value) is { } inherited
+                ? Change(action, inherited, () => ControlResult.Ok)
+                : new ActionOutcome(action, ActionStatus.AlreadySet);
         }
 
         var entry = new PriorityEntry
@@ -239,6 +238,79 @@ public sealed class Applier(IProcessControl control, JournalSession journal, Tim
         };
         return Change(action, entry, () => control.SetPriorityClass(key, wanted));
     }
+
+    /// <summary>
+    /// Windows gives a new process its parent's class when the parent is Idle or BelowNormal, and Normal otherwise. A
+    /// process that got its lowered class that way from zSets is journaled with the class it would have had, so restore
+    /// puts that back. Nothing is changed on the process. It counts as inherited from zSets when it holds the class zSets
+    /// set and either its parent has a priority entry recorded before the process started, or it was started during the
+    /// session by a parent that has already exited (a launcher or broker that zSets never saw).
+    /// </summary>
+    private PriorityEntry? InheritedPriority(ProcessKey key, SetPriorityAction action, PriorityClass current)
+    {
+        var parent = action.Process.ParentId;
+        if (parent is 0 or 4 || parent == key.ProcessId)
+        {
+            return null;
+        }
+
+        PriorityClass natural;
+        var lowered = journal.Entries
+            .OfType<PriorityEntry>()
+            .LastOrDefault(e => e.ProcessId == parent && e.CreationTime <= key.CreationTime);
+        if (lowered is not null)
+        {
+            var loweredSince = lowered.Inherited ? lowered.CreationTime : FileTime(lowered.RecordedAtUtc);
+            if (lowered.Applied != current || loweredSince > key.CreationTime)
+            {
+                return null;
+            }
+
+            natural = lowered.Previous is PriorityClass.Idle or PriorityClass.BelowNormal ? lowered.Previous : PriorityClass.Normal;
+        }
+        else if (current == Wanted(action) && FileTime(journal.StartedAtUtc) <= key.CreationTime && ParentExited(parent, key))
+        {
+            natural = PriorityClass.Normal;
+        }
+        else
+        {
+            return null;
+        }
+
+        if (natural == current)
+        {
+            return null;
+        }
+
+        return new PriorityEntry
+        {
+            RecordedAtUtc = time.GetUtcNow(),
+            ProcessId = key.ProcessId,
+            CreationTime = key.CreationTime,
+            ProcessName = action.Process.Name,
+            Side = PlanSide.Background,
+            Previous = natural,
+            Applied = current,
+            Inherited = true,
+        };
+    }
+
+    /// <summary>True when the parent is gone, or its ID now belongs to a process started after the child.</summary>
+    private bool ParentExited(int parent, ProcessKey child)
+    {
+        var identity = control.Identify(parent);
+        return identity.Status == ControlStatus.Gone
+            || (identity.IsOk && identity.Value.CreationTime > child.CreationTime);
+    }
+
+    private static long FileTime(DateTimeOffset utc) => utc.UtcDateTime.ToFileTimeUtc();
+
+    private static PriorityClass Wanted(SetPriorityAction action) => action.Priority switch
+    {
+        BackgroundPriority.BelowNormal => PriorityClass.BelowNormal,
+        BackgroundPriority.Idle => PriorityClass.Idle,
+        _ => throw new InvalidOperationException($"Priority action with {action.Priority}."),
+    };
 
     private ActionOutcome Change(PolicyAction action, JournalEntry entry, Func<ControlResult> change)
     {

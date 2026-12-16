@@ -91,6 +91,12 @@ public sealed record PriorityEntry : ProcessJournalEntry
 
     /// <summary>Priority class zSets set.</summary>
     public PriorityClass Applied { get; set; }
+
+    /// <summary>
+    /// True when zSets did not set the class itself: the process inherited it at start from a parent zSets lowered.
+    /// <see cref="Previous"/> is then the class it would have had.
+    /// </summary>
+    public bool Inherited { get; set; }
 }
 
 /// <summary>
