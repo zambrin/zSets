@@ -53,6 +53,7 @@ public sealed class InheritedPriorityTests
         var entry = Assert.Single(_store.Current!.Entries.OfType<PriorityEntry>(), e => e.ProcessId == child.Id);
         Assert.Equal(PriorityClass.Normal, entry.Previous);
         Assert.Equal(PriorityClass.BelowNormal, entry.Applied);
+        Assert.True(entry.Inherited);
 
         Restorer.Restore(_control, _journal);
 
@@ -104,12 +105,13 @@ public sealed class InheritedPriorityTests
     }
 
     [Fact]
-    public void A_child_of_a_parent_zsets_did_not_lower_is_left_alone()
+    public void A_child_of_a_running_parent_zsets_did_not_lower_is_left_alone()
     {
+        _control.Add(7000, created: T0.AddHours(-2).ToFileTime()).Priority = PriorityClass.BelowNormal;
         var child = StartChild(5001, T0.AddSeconds(20), PriorityClass.BelowNormal, parent: 7000);
         Apply(Lower(Parent), Parent.Id);
 
-        var outcome = Assert.Single(Apply(Lower(child), Parent.Id, child.Id));
+        var outcome = Assert.Single(Apply(Lower(child), Parent.Id, child.Id, 7000));
 
         Assert.Equal(ActionStatus.AlreadySet, outcome.Status);
         Assert.DoesNotContain(_store.Current!.Entries.OfType<PriorityEntry>(), e => e.ProcessId == child.Id);
@@ -125,6 +127,61 @@ public sealed class InheritedPriorityTests
 
         Assert.Equal(ActionStatus.AlreadySet, outcome.Status);
         Assert.DoesNotContain(_store.Current!.Entries.OfType<PriorityEntry>(), e => e.ProcessId == child.Id);
+    }
+
+    [Fact]
+    public void A_child_whose_short_lived_parent_already_exited_is_journaled_and_restored()
+    {
+        // Lab 2026-12-16: WindowsTerminal was started through a launcher process that inherited BelowNormal from the
+        // lowered explorer and exited before zSets saw it.
+        Apply(Lower(Parent), Parent.Id);
+        var child = StartChild(5001, T0.AddSeconds(20), PriorityClass.BelowNormal, parent: 7000);
+        _time.Now = T0.AddSeconds(30);
+
+        var outcome = Assert.Single(Apply(Lower(child), Parent.Id, child.Id));
+
+        Assert.Equal(ActionStatus.Applied, outcome.Status);
+        Restorer.Restore(_control, _journal);
+        Assert.Equal(PriorityClass.Normal, _control[child.Id].Priority);
+    }
+
+    [Fact]
+    public void A_child_whose_parent_id_was_reused_counts_as_having_an_exited_parent()
+    {
+        Apply(Lower(Parent), Parent.Id);
+        _control.Add(7000, created: T0.AddSeconds(25).ToFileTime());
+        var child = StartChild(5001, T0.AddSeconds(20), PriorityClass.BelowNormal, parent: 7000);
+
+        Apply(Lower(child), Parent.Id, child.Id, 7000);
+        Restorer.Restore(_control, _journal);
+
+        Assert.Equal(PriorityClass.Normal, _control[child.Id].Priority);
+    }
+
+    [Fact]
+    public void A_child_with_an_exited_parent_started_before_the_session_is_left_alone()
+    {
+        var child = StartChild(5001, T0.AddSeconds(-20), PriorityClass.BelowNormal, parent: 7000);
+        Apply(Lower(Parent), Parent.Id);
+
+        var outcome = Assert.Single(Apply(Lower(child), Parent.Id, child.Id));
+
+        Assert.Equal(ActionStatus.AlreadySet, outcome.Status);
+    }
+
+    [Fact]
+    public void A_parent_and_its_child_in_the_same_pass_are_handled_parent_first()
+    {
+        Apply(Lower(Parent), Parent.Id);
+        var middle = StartChild(5002, T0.AddSeconds(20), PriorityClass.BelowNormal);
+        var child = StartChild(5001, T0.AddSeconds(25), PriorityClass.BelowNormal, parent: middle.Id);
+        _time.Now = T0.AddSeconds(30);
+
+        Apply([.. Lower(child), .. Lower(middle)], Parent.Id, child.Id, middle.Id);
+        Restorer.Restore(_control, _journal);
+
+        Assert.Equal(PriorityClass.Normal, _control[middle.Id].Priority);
+        Assert.Equal(PriorityClass.Normal, _control[child.Id].Priority);
     }
 
     private sealed class SteppedTime(DateTimeOffset now) : TimeProvider

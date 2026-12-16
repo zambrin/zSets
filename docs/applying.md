@@ -43,8 +43,13 @@ while it keeps running, later passes skip it.
 
 A process started while the session runs, by a parent that zSets lowered, gets that lowered class from Windows (a
 child inherits Idle or BelowNormal; any other parent class gives Normal). zSets records such a process's priority in the
-journal with the class it would have had, without changing it, so the restore puts it back like any other change. A
-child that changed its own class, or was started before the parent was lowered, is left alone.
+journal with the class it would have had (`"inherited": true`), without changing it, so the restore puts it back like
+any other change. It counts as inherited when it holds the class zSets sets and either its parent has a priority entry
+from before the child started, or it started during the session from a parent that already exited (launchers and
+brokers often start a program and quit, as when Windows Terminal opens from the lowered Explorer). Processes are handled
+oldest first so a chain started in one burst is traced parent to child. A child that changed its own class, was started
+before the parent was lowered, or whose running parent zSets did not lower is left alone. A process already lowered
+before the session started (for example by an older build) cannot be told apart and stays as it is until it closes.
 
 Task Manager's "Efficiency mode" leaf shows only for EcoQoS **and** the Idle class, which is what Task Manager sets
 itself. The Inverse default (EcoQoS + BelowNormal) does not show the leaf even though EcoQoS is on; read the state with
